@@ -14,6 +14,6 @@ description = "Optional isolated software verification component for Fe11"
 crate-type = ["cdylib"]
 
 [dependencies]
-fe11-verify-engine-api = { version = "=0.1.0", path = "../verify-engine-api" }
+fe11-verify-engine-api = { version = "=0.2.0", path = "../verify-engine-api" }
 openssl-sys = { version = "=0.9.117", default-features = false }
 zeroize = "=1.8.2"

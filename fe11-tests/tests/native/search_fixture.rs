@@ -110,11 +110,14 @@ impl Case {
         ];
         session.create_native_object(
             &template,
-            AttributeTemplateLimits {
-                maximum_depth: 0,
-                maximum_attributes: template.len(),
-                maximum_value_bytes: N + 22 + self.label.len(),
-            },
+            Some(&fe11::ResourceOverrides {
+                templates: Some(AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: template.len(),
+                    maximum_value_bytes: N + 22 + self.label.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )
     }
     pub fn identity(

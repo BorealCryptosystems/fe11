@@ -609,11 +609,15 @@ impl AdvancedSession {
     /// Start a bounded native multipart SHA-256 operation. All input bytes are
     /// owned before Init; no hash substitution or implicit polling is performed.
     /// Retrieve completion exactly once with poll, even for synchronous sessions.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_sha256(
         &self,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
             parts,
@@ -626,11 +630,15 @@ impl AdvancedSession {
     /// Capture CKS_LAST_VALIDATION_OK after this digest, under the same session
     /// ownership and before publication. No capability probe or fallback occurs.
     /// A native refusal remains an error; an absent function is Unavailable.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_sha256_with_validation(
         &self,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
             parts,
@@ -644,12 +652,16 @@ impl AdvancedSession {
     /// The module decides support at C_DigestInit. Inputs remain owned until
     /// completion or cleanup; there is no software substitution or implicit poll.
     /// Poll returns OperationProgress::Digest exactly once on success.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest(
         &self,
         algorithm: crate::HashAlgorithm,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
             parts,
@@ -663,12 +675,16 @@ impl AdvancedSession {
     /// Hash as in digest and capture the native last-operation validation flags
     /// under the same session ownership before publishing DigestWithValidation.
     /// Missing validation support remains Unavailable; a native error is preserved.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_with_validation(
         &self,
         algorithm: crate::HashAlgorithm,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
             parts,

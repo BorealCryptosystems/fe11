@@ -24,7 +24,14 @@ impl Fixture {
     ) -> std::result::Result<(), Failure> {
         require(self.old_closed, "length_guard_live_old_owner")?;
         let before = module.call_counts()?;
-        let positive = ParsedRecord::parse(module, &self.bytes, LIMITS)?;
+        let positive = ParsedRecord::parse(
+            module,
+            &self.bytes,
+            Some(&fe11::ResourceOverrides {
+                records: Some(LIMITS),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         require(
             positive.as_bytes() == self.bytes,
             "length_guard_positive_bytes",
@@ -109,7 +116,14 @@ impl Fixture {
             negative.len() == self.bytes.len() && negative != self.bytes,
             "recovery_mutation_identity",
         )?;
-        match ParsedRecord::parse(module, &negative, LIMITS) {
+        match ParsedRecord::parse(
+            module,
+            &negative,
+            Some(&fe11::ResourceOverrides {
+                records: Some(LIMITS),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ) {
             Err(Error::Rejected(actual)) if actual == reason => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("recovery_inconsistent_length_accepted")),

@@ -8,13 +8,17 @@ use fe11_sys::*;
 impl Session {
     /// Sign the original message or external prehash according to the explicit
     /// parameters. No public proof, local hash, sizing call, fallback or retry.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_pqc(
         &self,
         key: &PqcSigningKey,
         parameters: &PqcSignatureParameters,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PqcSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = super::frame::SigningDiagnostics::default();
         self.sign_pqc_selected(key, parameters, message, limits, None, &mut diagnostics)
     }
@@ -22,14 +26,18 @@ impl Session {
     /// Sign after one explicit contextual login between Init and Sign.
     /// Authentication is independent of the cryptographic signature context.
     /// A refused login retains the initialized operation for session closure.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_pqc_with_context(
         &self,
         key: &PqcSigningKey,
         parameters: &PqcSignatureParameters,
         message: &[u8],
-        limits: InputLimits,
         authentication: crate::ContextAuthentication,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PqcSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = super::frame::SigningDiagnostics::default();
         self.sign_pqc_selected(
             key,
@@ -140,14 +148,18 @@ impl Session {
 
     /// Verify the explicitly selected PQC mode on the module, without treating a successful
     /// mathematical check as identity, authorization or certificate trust.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pqc(
         &self,
         key: &PqcVerificationKey,
         parameters: &PqcSignatureParameters,
         message: &[u8],
         signature: &PqcSignature,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         super::parameters::validate_message(
             limits,
             self.inner.crypto_options.limits,

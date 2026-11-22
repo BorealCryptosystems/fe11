@@ -111,9 +111,12 @@ pub fn invoke(
     if identity_check && super::ticket_identity_dispatch::expected(method).is_some() {
         return super::ticket_identity_dispatch::invoke(owner, method, ticket);
     }
-    let limits = InputLimits {
-        maximum_parts: 1,
-        maximum_total_bytes: 128,
+    let resources = ResourceOverrides {
+        input: Some(InputLimits {
+            maximum_parts: 1,
+            maximum_total_bytes: 128,
+        }),
+        ..ResourceOverrides::default()
     };
     let parameters = MessageAeadParameters::Gcm(AeadNonce::Provided([0; 12]));
     let aead = MessageAeadInput {
@@ -142,42 +145,44 @@ pub fn invoke(
                 "take_signature_ticket" => $session.take_signature_ticket().map(|_| ()),
                 "take_aead_message_ticket" => $session.take_aead_message_ticket().map(|_| ()),
                 "take_native_message_ticket" => $session.take_native_message_ticket().map(|_| ()),
-                "cipher_update" => $session.cipher_update(ticket, b"abc", limits).map(|_| ()),
+                "cipher_update" => $session
+                    .cipher_update(ticket, b"abc", Some(&resources))
+                    .map(|_| ()),
                 "finish_cipher_stream" => $session.finish_cipher_stream(ticket).map(|_| ()),
                 "take_cipher_stream_output" => {
                     $session.take_cipher_stream_output(ticket).map(|_| ())
                 }
                 "submit_aead_message" => $session
-                    .submit_aead_message(ticket, aead, b"abc", limits)
+                    .submit_aead_message(ticket, aead, b"abc", Some(&resources))
                     .map(|_| ()),
                 "begin_aead_message" => $session
-                    .begin_aead_message(ticket, aead, limits)
+                    .begin_aead_message(ticket, aead, Some(&resources))
                     .map(|_| ()),
                 "update_aead_message" => $session
-                    .update_aead_message(ticket, b"abc", limits)
+                    .update_aead_message(ticket, b"abc", Some(&resources))
                     .map(|_| ()),
                 "finish_aead_message" => $session
-                    .finish_aead_message(ticket, b"abc", None, limits)
+                    .finish_aead_message(ticket, b"abc", None, Some(&resources))
                     .map(|_| ()),
                 "finish_aead_messages" => $session.finish_aead_messages(ticket).map(|_| ()),
                 "signature_update" => $session
-                    .signature_update(ticket, b"abc", limits)
+                    .signature_update(ticket, b"abc", Some(&resources))
                     .map(|_| ()),
                 "finish_signature_stream" => {
                     $session.finish_signature_stream(ticket, None).map(|_| ())
                 }
                 "finish_signature_single" => $session
-                    .finish_signature_single(ticket, b"abc", None, limits)
+                    .finish_signature_single(ticket, b"abc", None, Some(&resources))
                     .map(|_| ()),
                 "submit_signature_message" => $session
-                    .submit_signature_message(ticket, b"abc", None, limits)
+                    .submit_signature_message(ticket, b"abc", None, Some(&resources))
                     .map(|_| ()),
                 "begin_signature_message" => $session.begin_signature_message(ticket).map(|_| ()),
                 "update_signature_message" => $session
-                    .update_signature_message(ticket, b"abc", limits)
+                    .update_signature_message(ticket, b"abc", Some(&resources))
                     .map(|_| ()),
                 "finish_signature_message" => $session
-                    .finish_signature_message(ticket, b"abc", None, limits)
+                    .finish_signature_message(ticket, b"abc", None, Some(&resources))
                     .map(|_| ()),
                 "finish_signature_messages" => {
                     $session.finish_signature_messages(ticket).map(|_| ())
@@ -189,14 +194,14 @@ pub fn invoke(
                         NativeMessageAction::Sign {
                             output_capacity: 64,
                         },
-                        limits,
+                        Some(&resources),
                     )
                     .map(|_| ()),
                 "begin_native_message" => $session
-                    .begin_native_message(ticket, None, limits)
+                    .begin_native_message(ticket, None, Some(&resources))
                     .map(|_| ()),
                 "update_native_message" => $session
-                    .update_native_message(ticket, part, limits)
+                    .update_native_message(ticket, part, Some(&resources))
                     .map(|_| ()),
                 "finish_native_message" => $session
                     .finish_native_message(
@@ -205,7 +210,7 @@ pub fn invoke(
                         NativeMessageAction::Sign {
                             output_capacity: 64,
                         },
-                        limits,
+                        Some(&resources),
                     )
                     .map(|_| ()),
                 "finish_native_messages" => $session.finish_native_messages(ticket).map(|_| ()),

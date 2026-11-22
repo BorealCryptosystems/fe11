@@ -8,13 +8,29 @@ their aggregate bytes, within the module's configured `CryptoLimits`.
 use fe11::*;
 
 pub fn sha256(session: &Session, message: &[u8], limits: InputLimits) -> Result<PreparedDigest> {
-    session.digest(HashAlgorithm::Sha256, message, limits)
+    session.digest(
+        HashAlgorithm::Sha256,
+        message,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )
 }
 
 pub fn sha256_parts(
-    session: &Session, parts: &[&[u8]], limits: InputLimits,
+    session: &Session,
+    parts: &[&[u8]],
+    limits: InputLimits,
 ) -> Result<PreparedDigest> {
-    session.digest_multipart(HashAlgorithm::Sha256, parts, limits)
+    session.digest_multipart(
+        HashAlgorithm::Sha256,
+        parts,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )
 }
 
 pub fn random_bytes(session: &Session, length: usize) -> Result<SecretBytes> {

@@ -21,9 +21,12 @@ pub(super) fn check(
             parameters(),
             MessageRoute::Single,
             &parts,
-            limits,
             16,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if mac.as_bytes().len() != 16 {
             return Err(Failure::Oracle("generated_secret_mac_width"));
@@ -34,8 +37,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &parts,
             mac.as_bytes(),
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         return Ok(());
     }
@@ -59,7 +65,10 @@ pub(super) fn check(
         parameters,
         MessageRoute::Single,
         &[&input[..width]],
-        limits,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if encrypted.as_bytes().len() != width {
         return Err(Failure::Oracle("generated_secret_cipher_width"));
@@ -69,7 +78,10 @@ pub(super) fn check(
         parameters,
         MessageRoute::Single,
         &[encrypted.as_bytes()],
-        limits,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if plain.as_bytes() != &input[..width] {
         return Err(Failure::Oracle("generated_secret_cipher_roundtrip"));

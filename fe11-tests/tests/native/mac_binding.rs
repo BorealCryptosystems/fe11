@@ -23,12 +23,30 @@ pub(super) fn general<W: Write>(
             output_bytes: vector.width as u64,
         };
         let signed = match owner {
-            Owner::Session(s) => {
-                s.compute_native_mac(key, parameters(), route, &parts, limits, vector.width, None)
-            }
-            Owner::Advanced(s) => {
-                s.compute_native_mac(key, parameters(), route, &parts, limits, vector.width, None)
-            }
+            Owner::Session(s) => s.compute_native_mac(
+                key,
+                parameters(),
+                route,
+                &parts,
+                vector.width,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.compute_native_mac(
+                key,
+                parameters(),
+                route,
+                &parts,
+                vector.width,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         };
         refusal(
             signed.map(|_| ()),
@@ -41,12 +59,30 @@ pub(super) fn general<W: Write>(
         // truncated MAC or as evidence of native truncation support.
         let expected = &vector.tag[..vector.width];
         let verified = match owner {
-            Owner::Session(s) => {
-                s.verify_native_mac(key, parameters(), route, &parts, expected, limits, None)
-            }
-            Owner::Advanced(s) => {
-                s.verify_native_mac(key, parameters(), route, &parts, expected, limits, None)
-            }
+            Owner::Session(s) => s.verify_native_mac(
+                key,
+                parameters(),
+                route,
+                &parts,
+                expected,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.verify_native_mac(
+                key,
+                parameters(),
+                route,
+                &parts,
+                expected,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         };
         refusal(
             verified,

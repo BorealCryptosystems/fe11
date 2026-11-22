@@ -289,10 +289,13 @@ fn check(
         session.digest_update(
             ticket,
             b"abc",
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         let digest = session.finish_native_digest(ticket)?;
         if digest.as_bytes() != case.expected_digest {
@@ -344,11 +347,14 @@ pub fn execute<W: Write>(
             ];
             object = Some(owner.create_native_object(
                 &template,
-                AttributeTemplateLimits {
-                    maximum_depth: 0,
-                    maximum_attributes: 4,
-                    maximum_value_bytes: std::mem::size_of::<fe11_sys::CK_ULONG>() + 3,
-                },
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(AttributeTemplateLimits {
+                        maximum_depth: 0,
+                        maximum_attributes: 4,
+                        maximum_value_bytes: std::mem::size_of::<fe11_sys::CK_ULONG>() + 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?);
             let mut read = owner.read_flat_attribute(
                 object.as_ref().ok_or(Failure::Input("guard_data_object"))?,

@@ -78,10 +78,13 @@ impl SingleKeyCase for Case {
                     parameters,
                     MessageRoute::Single,
                     &[&[0]],
-                    InputLimits {
-                        maximum_parts: 1,
-                        maximum_total_bytes: 1,
-                    },
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(InputLimits {
+                            maximum_parts: 1,
+                            maximum_total_bytes: 1,
+                        }),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map(|_| ()),
             Owner::Advanced(session) => session

@@ -21,9 +21,12 @@ pub(super) fn check(
             mechanism,
             MessageRoute::Multipart,
             &parts,
-            input,
             signature.len(),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(input),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if result.as_bytes() != signature {
             return Err(Failure::Oracle("edwards_multipart_signature_changed"));
@@ -34,8 +37,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &[b"abc"],
             result.as_bytes(),
-            limits(),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
     } else {
         owner.verify_native(
@@ -44,8 +50,11 @@ pub(super) fn check(
             MessageRoute::Multipart,
             &parts,
             signature,
-            input,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(input),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
     }
     // A module refusal remains a failed nominal multipart operation. It must

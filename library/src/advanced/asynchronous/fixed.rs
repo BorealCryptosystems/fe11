@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Aligned fixed outputs for the existing PKCS#11 control signatures.
 use super::JoinedResult;
+use crate::allocation::native::NativeAllocation;
 
 use crate::{bounds, symmetric::memory::Credit, Error, Result};
 use fe11_sys::{
@@ -8,8 +9,8 @@ use fe11_sys::{
 };
 
 enum Value {
-    Info(Box<CK_SESSION_INFO>),
-    Flags(Box<CK_FLAGS>),
+    Info(NativeAllocation<CK_SESSION_INFO>),
+    Flags(NativeAllocation<CK_FLAGS>),
 }
 pub(super) struct FixedOutput {
     value: Value,
@@ -46,14 +47,14 @@ impl FixedOutput {
         };
         let credit = prepaid.split(size)?;
         let value = if function == "C_GetSessionInfo" {
-            Value::Info(Box::new(CK_SESSION_INFO {
+            Value::Info(NativeAllocation::from_box(Box::new(CK_SESSION_INFO {
                 slotID: 0,
                 state: CK_UNAVAILABLE_INFORMATION,
                 flags: 0,
                 ulDeviceError: 0,
-            }))
+            })))
         } else {
-            Value::Flags(Box::new(0))
+            Value::Flags(NativeAllocation::from_box(Box::new(0)))
         };
         Ok(Some(Self {
             value,
@@ -69,8 +70,8 @@ impl FixedOutput {
     }
     pub(super) fn pointer(&mut self) -> CK_BYTE_PTR {
         match &mut self.value {
-            Value::Info(value) => (&mut **value as *mut CK_SESSION_INFO).cast(),
-            Value::Flags(value) => (&mut **value as *mut CK_FLAGS).cast(),
+            Value::Info(value) => value.as_ptr().cast(),
+            Value::Flags(value) => value.as_ptr().cast(),
         }
     }
     fn matches(&self, function: &str) -> bool {
@@ -121,7 +122,11 @@ impl JoinedResult {
                 Some(FixedOutput {
                     value: Value::Info(info),
                     ..
-                }) => Some(*info),
+                }) => {
+                    // SAFETY: JoinedResult follows memory return; project_fixed
+                    // accepted the successful exact output shape.
+                    Some(*unsafe { info.into_box() })
+                }
                 None => None,
                 _ => unreachable!(),
             },
@@ -135,7 +140,10 @@ impl JoinedResult {
                 Some(FixedOutput {
                     value: Value::Flags(flags),
                     ..
-                }) => Some(*flags),
+                }) => {
+                    // SAFETY: the completed result owns this returned scalar.
+                    Some(*unsafe { flags.into_box() })
+                }
                 None => None,
                 _ => unreachable!(),
             },

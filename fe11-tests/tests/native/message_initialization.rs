@@ -115,9 +115,12 @@ impl SingleKeyCase for Case {
                 256
             }
         ];
-        let limits = InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
+        let resources = ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..ResourceOverrides::default()
         };
         let parameters =
             || NativeSignatureParameters::Parameterless(NativeSignatureAlgorithm::RSA_PKCS);
@@ -140,8 +143,8 @@ impl SingleKeyCase for Case {
                             MessageRoute::Single,
                             &[b"abc"],
                             &signature,
-                            limits,
                             None,
+                            Some(&resources),
                         )
                         .map(|_| ()),
                     _ => s
@@ -167,8 +170,8 @@ impl SingleKeyCase for Case {
                                     signature: &signature,
                                 }
                             },
-                            limits,
                             None,
+                            Some(&resources),
                         )
                         .map(|_| ()),
                 }

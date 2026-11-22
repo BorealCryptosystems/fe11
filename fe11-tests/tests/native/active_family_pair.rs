@@ -133,7 +133,15 @@ fn finish_original(
             )
             .map_err(Failure::Input)?;
             let signature = matches!(first, Family::Verify).then_some(expected.as_slice());
-            match session.finish_signature_single(&mut ticket, b"abc", signature, limits)? {
+            match session.finish_signature_single(
+                &mut ticket,
+                b"abc",
+                signature,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )? {
                 OperationProgress::NativeSignature(result) => {
                     matches!(first, Family::Sign) && result.as_bytes() == expected
                 }
@@ -167,10 +175,13 @@ fn start<'a>(
                 NativeRsaCipherParameters::Pkcs1v15,
                 b"abc",
                 256,
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(Active::Crypto),
         Family::Sign => session
@@ -178,7 +189,10 @@ fn start<'a>(
                 mac,
                 mac_parameters,
                 SignatureOutputPlan::Buffer { capacity: 32 },
-                32,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(32),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(Active::Crypto),
         Family::Verify => session
@@ -187,12 +201,18 @@ fn start<'a>(
         Family::Search => session
             .iter_native_objects(
                 &[],
-                AttributeTemplateLimits {
-                    maximum_depth: 0,
-                    maximum_attributes: 1,
-                    maximum_value_bytes: 1,
-                },
-                NonZeroUsize::MIN,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(AttributeTemplateLimits {
+                        maximum_depth: 0,
+                        maximum_attributes: 1,
+                        maximum_value_bytes: 1,
+                    }),
+                    search: Some(fe11::SearchPlan {
+                        maximum_objects: None,
+                        batch_size: NonZeroUsize::MIN,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(Active::Search),
     }

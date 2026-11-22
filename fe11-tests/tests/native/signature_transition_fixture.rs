@@ -84,10 +84,13 @@ impl Fixture {
         let result = self.subject()?.signature_update(
             &mut ticket,
             bytes,
-            InputLimits {
-                maximum_parts: 8,
-                maximum_total_bytes: 4096,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 8,
+                    maximum_total_bytes: 4096,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         );
         self.ticket = Some(ticket);
         let result = result?;
@@ -128,10 +131,13 @@ impl Fixture {
                 } else {
                     Some(case.expected(1)?)
                 },
-                InputLimits {
-                    maximum_parts: 8,
-                    maximum_total_bytes: 4096,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 8,
+                        maximum_total_bytes: 4096,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
         } else {
             self.subject()?.finish_signature_stream(

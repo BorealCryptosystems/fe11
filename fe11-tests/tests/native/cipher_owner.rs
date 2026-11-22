@@ -18,14 +18,20 @@ impl Owner {
                 parameters,
                 route,
                 parts,
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Self::Advanced(session) => session.encrypt_cipher(
                 CipherKeyReference::Secret(key),
                 parameters,
                 route,
                 parts,
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }
     }
@@ -44,14 +50,20 @@ impl Owner {
                 parameters,
                 route,
                 parts,
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Self::Advanced(session) => session.decrypt_cipher(
                 CipherKeyReference::Secret(key),
                 parameters,
                 route,
                 parts,
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }
     }

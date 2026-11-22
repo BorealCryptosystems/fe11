@@ -41,7 +41,14 @@ fn idle(owner: &Owner) -> std::result::Result<(), Failure> {
     match owner {
         Owner::Session(session) => {
             if session
-                .digest(HashAlgorithm::Sha256, b"abc", limits)?
+                .digest(
+                    HashAlgorithm::Sha256,
+                    b"abc",
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )?
                 .as_bytes()
                 != expected
             {
@@ -49,8 +56,14 @@ fn idle(owner: &Owner) -> std::result::Result<(), Failure> {
             }
         }
         Owner::Advanced(session) => {
-            let mut ticket =
-                session.digest_native(NativeDigestAlgorithm::Sha256, &[b"abc"], limits)?;
+            let mut ticket = session.digest_native(
+                NativeDigestAlgorithm::Sha256,
+                &[b"abc"],
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             // Bound synchronous protocol transitions, not execution time.
             for _ in 0..8 {
                 match session.poll(&mut ticket)? {
@@ -163,10 +176,13 @@ pub fn execute<W: Write>(
                                 aad: &[],
                             },
                             &[&[0; 16]],
-                            InputLimits {
-                                maximum_parts: 1,
-                                maximum_total_bytes: 16,
-                            },
+                            Some(&fe11::ResourceOverrides {
+                                input: Some(InputLimits {
+                                    maximum_parts: 1,
+                                    maximum_total_bytes: 16,
+                                }),
+                                ..fe11::ResourceOverrides::default()
+                            }),
                         )
                         .map(|_| ()),
                     RejectionReason::CombinedOperations(
@@ -211,7 +227,10 @@ pub fn execute<W: Write>(
                                 key,
                                 if empty { &[] } else { &message },
                                 MessageRoute::Single,
-                                limits,
+                                Some(&fe11::ResourceOverrides {
+                                    input: Some(limits),
+                                    ..fe11::ResourceOverrides::default()
+                                }),
                             )
                             .map(|_| ()),
                         RejectionReason::AeadMessages(if empty {

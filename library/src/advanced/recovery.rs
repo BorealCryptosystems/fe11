@@ -67,12 +67,16 @@ impl StreamAeadRecoveryRecord {
 impl AdvancedSession {
     /// Capture inputs and completed authenticated prefixes without exporting
     /// pending output or opaque native state. The family must match the ticket.
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn capture_stream_aead_recovery(
         &self,
         ticket: &OperationTicket,
-        limits: RecordLimits,
         algorithm: crate::StreamAeadAlgorithm,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<StreamAeadRecoveryRecord> {
+        let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
         self.capture_aead_recovery(ticket, limits, CipherKind::from_stream(algorithm))
             .map(StreamAeadRecoveryRecord)
     }
@@ -94,20 +98,28 @@ impl AdvancedSession {
     /// Capture recovery inputs and authenticated prefix without pausing or cancelling
     /// native work. No pending output or opaque native state is exported.
     /// A pending validation/control must first reach a coherent boundary.
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn capture_gcm_recovery(
         &self,
         ticket: &OperationTicket,
-        limits: RecordLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<GcmRecoveryRecord> {
+        let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
         self.capture_aead_recovery(ticket, limits, CipherKind::Gcm)
     }
     /// Capture CCM recovery inputs and the completed authenticated prefix under the
     /// same ownership and persistence contract as GCM, without native replay.
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn capture_ccm_recovery(
         &self,
         ticket: &OperationTicket,
-        limits: RecordLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmRecoveryRecord> {
+        let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
         self.capture_aead_recovery(ticket, limits, CipherKind::Ccm)
             .map(CcmRecoveryRecord)
     }

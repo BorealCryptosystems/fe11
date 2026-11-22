@@ -358,9 +358,9 @@ impl InputTemplate {
                     (leaf.value.pointer(), leaf.value.capacity())
                 }
                 Referent::Template { start, count } => {
-                    // SAFETY: constructor checked and retained this owned range.
+                    // The constructor checked and retained this owned descriptor range.
                     (
-                        unsafe { base.add(start) }.cast(),
+                        base.wrapping_add(start).cast(),
                         count * size_of::<CK_ATTRIBUTE>(),
                     )
                 }

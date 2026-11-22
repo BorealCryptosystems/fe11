@@ -259,7 +259,8 @@ impl crate::Module {
 pub enum ExtensionDirection {
     /// The complete block, including all pointer relocations, must be unchanged.
     Input,
-    /// Writable native storage. Only explicitly declared output regions escape.
+    /// Writable native storage except immutable [relocation fields](ExtensionPointer).
+    /// Only explicitly declared output regions escape; they cannot overlap those fields.
     Output,
     /// Initialized input/output storage, with pointers still immutable.
     InOut,
@@ -289,6 +290,10 @@ pub enum ExtensionPointerTarget {
 }
 /// Replace one pointer placeholder with an address derived solely from an owner.
 /// Unaligned fields are supported for explicitly asserted packed ABIs.
+/// Relocated pointer bytes are immutable to native code for the entire time it
+/// retains the graph, irrespective of the block direction. These are supplied
+/// addresses, not slots for returned pointers. No native thread may write them
+/// during inspection, even when adjacent output bytes are mutable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExtensionPointer {
     /// Block containing the pointer field.
@@ -550,13 +555,17 @@ impl crate::Session {
     /// explicitly before further use. This exclusion covers this Fe11 instance,
     /// not independent libraries/processes. A failure after success is reported
     /// as OperationCompleted, without publishing partial output.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn execute_extension(
         &self,
         request: ExtensionRequest<'_>,
         input: ExtensionInput<'_>,
-        limits: crate::InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.execute_extension_with_diagnostics(
@@ -590,13 +599,17 @@ impl crate::Session {
 }
 impl crate::AdvancedSession {
     /// Synchronous route through the same owner. No native asynchronous mode or hidden thread.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn execute_extension(
         &self,
         request: ExtensionRequest<'_>,
         input: ExtensionInput<'_>,
-        limits: crate::InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.execute_extension_with_diagnostics(

@@ -11,12 +11,12 @@ use fe11::*;
 use fe11_sys::*;
 use std::io::{self, Write};
 
+#[path = "absent_agreement_selectors.rs"]
+pub(super) mod agreement;
 #[path = "absent_cipher_parameters.rs"]
 mod cipher;
 #[path = "absent_legacy_key_selectors.rs"]
 pub(super) mod legacy;
-#[path = "absent_agreement_selectors.rs"]
-pub(super) mod agreement;
 #[path = "absent_rsa_selectors.rs"]
 mod rsa;
 
@@ -178,7 +178,10 @@ pub(super) fn execute<W: Write>(
                     cipher::parameters(number)?,
                     MessageRoute::Single,
                     &parts,
-                    limits,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 "C_EncryptInit",
                 &mut report,
@@ -187,7 +190,18 @@ pub(super) fn execute<W: Write>(
         if let Some(k) = &key {
             for route in [MessageRoute::Single, MessageRoute::Multipart] {
                 refusal(
-                    session.compute_native_mac(k, mac(number)?, route, &parts, limits, 64, None),
+                    session.compute_native_mac(
+                        k,
+                        mac(number)?,
+                        route,
+                        &parts,
+                        64,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
                     "C_SignInit",
                     &mut report,
                 )?;
@@ -195,12 +209,26 @@ pub(super) fn execute<W: Write>(
         } else {
             let alg = digest(number)?;
             refusal(
-                session.digest_native_single(alg, parts[0], limits),
+                session.digest_native_single(
+                    alg,
+                    parts[0],
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
                 "C_DigestInit",
                 &mut report,
             )?;
             refusal(
-                session.digest_native(alg, &parts, limits),
+                session.digest_native(
+                    alg,
+                    &parts,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
                 "C_DigestInit",
                 &mut report,
             )?;

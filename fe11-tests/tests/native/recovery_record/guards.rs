@@ -78,10 +78,13 @@ impl Fixture {
             new.digest_update(
                 ticket,
                 b"abc",
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             let OperationProgress::Digest(value) = new.finish_digest(ticket)? else {
                 return Err(Failure::Oracle("recovery_guard_digest_publication"));

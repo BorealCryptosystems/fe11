@@ -7,28 +7,11 @@ import sys
 import tomllib
 
 from common import digest, extract, save
-from candidate_inputs import ARCHIVES, EXPECTED
+from candidate_inputs import ARCHIVES, EXPECTED, archive_path
+from candidate_packages import overrides, check_graph
 
 
 MAX_CRATE_BYTES = 10_000_000
-
-
-def use_packed_library(lockfile):
-    """Keep the packaged resolution, replacing only the Fe11 registry origin with its local crate."""
-    text = lockfile.read_text(encoding="utf-8")
-    sections = text.split("[[package]]")
-    matches = [i for i, section in enumerate(sections[1:], 1)
-               if tomllib.loads(section).get("name") == "fe11"]
-    if len(matches) != 1:
-        raise ValueError("Missing unique Fe11 dependency in packaged lockfile")
-    i = matches[0]
-    record = tomllib.loads(sections[i])
-    if (record["version"] != "0.1.1" or record["checksum"] != EXPECTED["fe11"]
-            or record["source"] != "registry+https://github.com/rust-lang/crates.io-index"):
-        raise ValueError("Packaged test lockfile selects a different Fe11 archive")
-    sections[i] = "".join(line for line in sections[i].splitlines(keepends=True)
-                          if not line.startswith(("source = ", "checksum = ")))
-    lockfile.write_text("[[package]]".join(sections), encoding="utf-8", newline="\n")
 
 
 def test_sources(root):
@@ -50,8 +33,8 @@ def check_host_isolation(job):
 
     manifest, = (job.root / "standalone-fe11-tests").glob("*/Cargo.toml")
     library, = (job.root / "standalone-fe11").glob("*/Cargo.toml")
-    override = "patch.crates-io.fe11.path=" + json.dumps(library.parent.as_posix())
-    log = job.run("locate-local-harness", [job.toolchain / "bin/cargo", "--config", override, "test",
+    override = overrides(job, manifest.parent)
+    log = job.run("locate-local-harness", [job.toolchain / "bin/cargo", *override, "test",
                   "--locked", "--release", "--test", "local", "--no-run", "--message-format=json"], cwd=manifest.parent)
     messages = [json.loads(line) for line in log.read_text().splitlines() if line.startswith("{")]
     binary, = [Path(obj["executable"]) for obj in messages if obj.get("reason") == "compiler-artifact"
@@ -69,18 +52,16 @@ def check_host_isolation(job):
 
 def check_packages(job, archives, expected_tests, native_only=False):
     suffix = ".exe" if os.name == "nt" else ""
-    extracted = {}
+    if archives != ARCHIVES:
+        raise ValueError("Only the sealed composition may be exercised")
+    extracted = job.candidate_packages
     records = {}
-    for name in ("fe11", "fe11-tests"):
-        candidates = list(archives.glob(name + "-[0-9]*.crate"))
-        if len(candidates) != 1 or candidates[0].stat().st_size > MAX_CRATE_BYTES:
-            raise ValueError(f"expected one {name} archive of at most 10,000,000 bytes")
-        archive = candidates[0]
+    for name in extracted:
+        archive = archive_path(name)
+        if archive.stat().st_size > MAX_CRATE_BYTES:
+            raise ValueError(f"expected {name} archive of at most 10,000,000 bytes")
         if digest(archive) != EXPECTED[name]:
             raise ValueError(f"Archive identity mismatch: {name}")
-        destination = job.root / ("standalone-" + name)
-        extract(archive, destination)
-        extracted[name] = destination / archive.stem
         records[name] = {"sha256": digest(archive), "bytes": archive.stat().st_size}
     library, package = extracted["fe11"], extracted["fe11-tests"]
     if (library / "tests").exists():
@@ -91,16 +72,12 @@ def check_packages(job, archives, expected_tests, native_only=False):
     if files != expected_tests:
         raise ValueError("packaged tests or inputs differ from the frozen checkout")
     cargo = job.toolchain / "bin" / ("cargo" + suffix)
-    # A local override exercises the packed library before either package is released.
-    # Both extractions are outside the checkout and the published manifest retains =0.1.1.
-    override = ["--config", "patch.crates-io.fe11.path=" + json.dumps(library.as_posix())]
-    use_packed_library(package / "Cargo.lock")
+    # Exercise the exact extracted composition, with only member origins projected.
+    override = overrides(job, package)
     graph = job.run("check-packed-graph", [cargo, *override, "metadata", "--locked", "--format-version=1"], cwd=package)
     metadata, = (json.loads(line) for line in graph.read_text(encoding="utf-8").splitlines()
                  if line.startswith("{"))
-    selected = [Path(p["manifest_path"]).resolve() for p in metadata["packages"] if p["name"] == "fe11"]
-    if selected != [(library / "Cargo.toml").resolve()]:
-        raise ValueError("tests resolved a different library")
+    check_graph(job, metadata, package)
     if not native_only:
         job.run("packaged-local-contracts", [cargo, *override, "test", "--release", "--locked", "--test", "local"],
                 cwd=package)
@@ -123,7 +100,7 @@ def check_packages(job, archives, expected_tests, native_only=False):
              "engine.so": digest(target_engine), "suite.crate": digest(suite)})
     if native_only:
         return
-    artifacts = job.run("packaged-library", [cargo, "build", "--locked", "--release", "--lib",
+    artifacts = job.run("packaged-library", [cargo, *overrides(job, library), "build", "--locked", "--release", "--lib",
                                              "--message-format=json"], cwd=library)
     compiler_outputs = [json.loads(line) for line in artifacts.read_text(encoding="utf-8").splitlines()
                         if line.startswith("{")]

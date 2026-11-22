@@ -73,35 +73,42 @@ impl Session {
     /// Initialize standalone AES encryption and stop after C_EncryptInit.
     /// Contextual authentication may be supplied before poll_aes consumes data.
     /// No digest/MAC or nonce generation is implicit; output remains owned.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_encrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
         self.begin_encrypt_aes_with_output_plan(
             key,
             parameters,
             route,
             parts,
-            limits,
             CipherOutputPlan::MechanismBound,
+            resources,
         )
     }
     /// Select the first AES output call's buffer strategy explicitly.
     /// CipherBufferRequired preserves the native operation and input step. Choose
     /// storage with resize_aes_output before polling again; no automatic retry.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_encrypt_aes_with_output_plan(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
             self,
@@ -119,35 +126,42 @@ impl Session {
     }
     /// Initialize standalone AES decryption without publishing intermediate bytes.
     /// The completed plaintext is explicitly unauthenticated.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_decrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
         self.begin_decrypt_aes_with_output_plan(
             key,
             parameters,
             route,
             parts,
-            limits,
             CipherOutputPlan::MechanismBound,
+            resources,
         )
     }
     /// Select the first AES output call's buffer strategy explicitly.
     /// CipherBufferRequired preserves the native operation and input step. Choose
     /// storage with resize_aes_output before polling again; no automatic retry.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_decrypt_aes_with_output_plan(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
             self,
@@ -212,35 +226,42 @@ impl AdvancedSession {
     }
     /// Start standalone AES encryption with the selected pacing and validation.
     /// Cooperative pacing stops after Init; no auxiliary authentication operation.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_encrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
         self.start_encrypt_aes_with_output_plan(
             key,
             parameters,
             route,
             parts,
-            limits,
             CipherOutputPlan::MechanismBound,
+            resources,
         )
     }
     /// Select the first AES output call's buffer strategy explicitly.
     /// CipherBufferRequired preserves the native operation and input step. Choose
     /// storage with resize_aes_output before polling again; no automatic retry.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_encrypt_aes_with_output_plan(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
             &self.session,
@@ -258,35 +279,42 @@ impl AdvancedSession {
     }
     /// Start standalone AES decryption; poll publishes only complete plaintext.
     /// Captured validation flags do not turn an unauthenticated cipher into AEAD.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_decrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
         self.start_decrypt_aes_with_output_plan(
             key,
             parameters,
             route,
             parts,
-            limits,
             CipherOutputPlan::MechanismBound,
+            resources,
         )
     }
     /// Select the first AES output call's buffer strategy explicitly.
     /// CipherBufferRequired preserves the native operation and input step. Choose
     /// storage with resize_aes_output before polling again; no automatic retry.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_decrypt_aes_with_output_plan(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
             &self.session,
@@ -365,15 +393,19 @@ impl Session {
     /// Initialize native cipher encryption and stop after Init.
     /// The key argument is explicit; the module decides whether it is accepted.
     /// IVs, output storage and route are explicit; no fallback or auxiliary MAC.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_encrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
             self,
@@ -394,14 +426,18 @@ impl Session {
     /// returns Error::CipherBufferRequired: take_cipher_ticket retrieves its
     /// continuation once. The session remains occupied until completion or cleanup.
     /// Decryption establishes no authenticity; caller copies have independent lifetimes.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Ciphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
             self,
@@ -423,15 +459,19 @@ impl Session {
     /// Initialize native cipher decryption and stop after Init.
     /// The key argument is explicit; the module decides whether it is accepted.
     /// IVs, output storage and route are explicit; no fallback or auxiliary MAC.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_decrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
             self,
@@ -452,14 +492,18 @@ impl Session {
     /// returns Error::CipherBufferRequired: take_cipher_ticket retrieves its
     /// continuation once. The session remains occupied until completion or cleanup.
     /// Decryption establishes no authenticity; caller copies have independent lifetimes.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::UnauthenticatedCipherPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
             self,
@@ -488,15 +532,19 @@ impl AdvancedSession {
     /// Start the selected native cipher with this facade's pacing and validation.
     /// Generic poll returns CipherEncrypted, CipherDecrypted or CipherBufferRequired.
     /// Validation observations do not authenticate an unauthenticated cipher.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_encrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
             &self.session,
@@ -514,29 +562,36 @@ impl AdvancedSession {
     }
     /// Complete the native route synchronously through the same session owner.
     /// Use start_encrypt_cipher and poll for paced execution and validation capture.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Ciphertext> {
         self.session
-            .encrypt_cipher(key, parameters, route, parts, limits)
+            .encrypt_cipher(key, parameters, route, parts, resources)
     }
     /// Start the selected native cipher with this facade's pacing and validation.
     /// Generic poll returns CipherEncrypted, CipherDecrypted or CipherBufferRequired.
     /// Validation observations do not authenticate an unauthenticated cipher.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_decrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
             &self.session,
@@ -554,16 +609,19 @@ impl AdvancedSession {
     }
     /// Complete the native route synchronously through the same session owner.
     /// Use start_decrypt_cipher and poll for paced execution and validation capture.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_cipher(
         &self,
         key: CipherKeyReference<'_>,
         parameters: CipherParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::UnauthenticatedCipherPlaintext> {
         self.session
-            .decrypt_cipher(key, parameters, route, parts, limits)
+            .decrypt_cipher(key, parameters, route, parts, resources)
     }
 }
 

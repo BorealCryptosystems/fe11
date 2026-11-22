@@ -83,5 +83,73 @@
     "oracle": "Closed SHA256 batch a/b/c: actual native Init-only for Cooperative or Init+3Update+Final for Eager. Drop observer; second Init remains locally Busy without dispatch or quota change. Explicit owner close restores zero session reservations.",
     "scope": "Public session reservations only. Eager native sequence has completed but output is unpublished; Cooperative sequence remains active. No private byte-balance assertion.",
     "source": "stage1 CASE-PARAMETERS resources.failure_releases_local_credits and progression.drop_observer; SHA256 abc reference from FIPS180-4."
+  },
+  {
+    "id": "resource.preferences.input-3",
+    "file": "f45ab3d67cae2d7af3b3b3289c54365908dc1437b90234875fb91296190a253c.txt",
+    "sha256": "f45ab3d67cae2d7af3b3b3289c54365908dc1437b90234875fb91296190a253c",
+    "worker_mode": "builder-runtime-choices",
+    "contexts": [
+      "linux.1.81.0.openssl-full.file.Legacy240",
+      "linux.1.81.0.openssl-full.file.Standard32",
+      "linux.1.81.0.openssl-full.db.Legacy240",
+      "linux.1.81.0.openssl-full.db.Standard32",
+      "linux.1.100.0.openssl-full.file.Legacy240",
+      "linux.1.100.0.openssl-full.file.Standard32",
+      "linux.1.100.0.openssl-full.db.Legacy240",
+      "linux.1.100.0.openssl-full.db.Standard32"
+    ],
+    "expected_native_calls": [
+      "C_Initialize",
+      "C_OpenSession",
+      "C_DigestInit",
+      "C_DigestUpdate",
+      "C_DigestFinal",
+      "C_DigestInit",
+      "C_DigestUpdate",
+      "C_DigestFinal",
+      "C_DigestInit",
+      "C_DigestUpdate",
+      "C_DigestFinal",
+      "C_CloseSession",
+      "C_Finalize"
+    ],
+    "oracle": "Module, Session and AdvancedSession retain all configured resource preferences and input ceiling 3. None, empty overrides and unused zero-valued fields preserve SHA256 abc. Explicit input byte bounds 0 and 2 refuse with CryptoTotalCeiling; a selected bound above the module ceiling refuses with CryptoInputCeilings. All refusals leave native counters, quota and preferences unchanged; close restores the initial quota.",
+    "scope": "Real native digest and public resource ownership; caller-selected input and override behavior. No timing assertion or private byte-balance claim.",
+    "source": "Fe11 public resource preference and input ceiling contracts; FIPS 180-4 SHA-256 abc known-answer control."
+  },
+  {
+    "id": "resource.preferences.input-4",
+    "file": "78cc5add4eff8842f2984f0b91d6effeb4667d0b3cd81d52232fab84b0a3a07e.txt",
+    "sha256": "78cc5add4eff8842f2984f0b91d6effeb4667d0b3cd81d52232fab84b0a3a07e",
+    "worker_mode": "builder-runtime-choices",
+    "contexts": [
+      "linux.1.81.0.openssl-full.file.Legacy240",
+      "linux.1.81.0.openssl-full.file.Standard32",
+      "linux.1.81.0.openssl-full.db.Legacy240",
+      "linux.1.81.0.openssl-full.db.Standard32",
+      "linux.1.100.0.openssl-full.file.Legacy240",
+      "linux.1.100.0.openssl-full.file.Standard32",
+      "linux.1.100.0.openssl-full.db.Legacy240",
+      "linux.1.100.0.openssl-full.db.Standard32"
+    ],
+    "expected_native_calls": [
+      "C_Initialize",
+      "C_OpenSession",
+      "C_DigestInit",
+      "C_DigestUpdate",
+      "C_DigestFinal",
+      "C_DigestInit",
+      "C_DigestUpdate",
+      "C_DigestFinal",
+      "C_DigestInit",
+      "C_DigestUpdate",
+      "C_DigestFinal",
+      "C_CloseSession",
+      "C_Finalize"
+    ],
+    "oracle": "Module, Session and AdvancedSession retain all configured resource preferences and input ceiling 4. None, empty overrides and unused zero-valued fields preserve SHA256 abc. Explicit input byte bounds 0 and 2 refuse with CryptoTotalCeiling; a selected bound above the module ceiling refuses with CryptoInputCeilings. All refusals leave native counters, quota and preferences unchanged; close restores the initial quota.",
+    "scope": "Real native digest and public resource ownership; caller-selected input and override behavior. No timing assertion or private byte-balance claim.",
+    "source": "Fe11 public resource preference and input ceiling contracts; FIPS 180-4 SHA-256 abc known-answer control."
   }
 ]

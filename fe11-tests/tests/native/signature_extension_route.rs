@@ -86,18 +86,50 @@ impl<const STREAM: bool> SingleKeyCase for Route<STREAM> {
         };
         let output = SignatureOutputPlan::Buffer { capacity: 256 };
         let result = match (owner, STREAM) {
-            (Owner::Session(s), true) => {
-                s.begin_extension_signature_stream(key, request, None, limits, output, 256)
-            }
-            (Owner::Advanced(s), true) => {
-                s.begin_extension_signature_stream(key, request, None, limits, output, 256)
-            }
-            (Owner::Session(s), false) => {
-                s.begin_extension_signature_single(key, request, None, limits, output, 256)
-            }
-            (Owner::Advanced(s), false) => {
-                s.begin_extension_signature_single(key, request, None, limits, output, 256)
-            }
+            (Owner::Session(s), true) => s.begin_extension_signature_stream(
+                key,
+                request,
+                None,
+                output,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    maximum_output: Some(256),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            (Owner::Advanced(s), true) => s.begin_extension_signature_stream(
+                key,
+                request,
+                None,
+                output,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    maximum_output: Some(256),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            (Owner::Session(s), false) => s.begin_extension_signature_single(
+                key,
+                request,
+                None,
+                output,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    maximum_output: Some(256),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            (Owner::Advanced(s), false) => s.begin_extension_signature_single(
+                key,
+                request,
+                None,
+                output,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    maximum_output: Some(256),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         };
         let expected = if STREAM {
             SignatureContinuationRejection::SignatureStreamExtensionRoute

@@ -324,6 +324,9 @@ impl Session {
     /// Historical public verification over the exact message. The caller chooses
     /// the hash route. RustSoftware supports DSA SHA2 here; SHA1/MD5 are absent
     /// from that engine. Missing capabilities never trigger another route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_historical(
         &self,
         key: &VerificationKey,
@@ -331,8 +334,9 @@ impl Session {
         execution: HashExecution,
         message: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<HistoricalVerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_historical_parts(
@@ -349,6 +353,9 @@ impl Session {
     /// Verify finite bounded pieces. A combined route uses VerifyUpdate/Final;
     /// native digest-then-primitive uses DigestUpdate/Final then one Verify.
     /// RustSoftware hashes the pieces before acquiring session guards.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_historical_multipart(
         &self,
         key: &VerificationKey,
@@ -356,8 +363,9 @@ impl Session {
         execution: HashExecution,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<HistoricalVerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_historical_parts(

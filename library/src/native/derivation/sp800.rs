@@ -362,9 +362,9 @@ impl Sp800Frame {
             self.additional.push(CK_DERIVED_KEY {
                 pTemplate: self.templates[index].as_mut_ptr(),
                 ulAttributeCount: self.templates[index].count(),
-                // SAFETY: index is below templates.len() == handles.len();
+                // index is below templates.len() == handles.len();
                 // the initialized handle allocation cannot move during this loan.
-                phKey: unsafe { handles.add(index) },
+                phKey: handles.wrapping_add(index),
             });
         }
         let params = if self.descriptors.is_empty() {

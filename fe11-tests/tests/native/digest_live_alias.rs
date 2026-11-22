@@ -92,13 +92,43 @@ fn check(
             fragments: 1,
         };
         let result = match action {
-            "gcm" => session.capture_gcm_recovery(ticket, limits).map(|_| ()),
-            "ccm" => session.capture_ccm_recovery(ticket, limits).map(|_| ()),
+            "gcm" => session
+                .capture_gcm_recovery(
+                    ticket,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
+                .map(|_| ()),
+            "ccm" => session
+                .capture_ccm_recovery(
+                    ticket,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
+                .map(|_| ()),
             "chacha" => session
-                .capture_stream_aead_recovery(ticket, limits, StreamAeadAlgorithm::ChaCha20)
+                .capture_stream_aead_recovery(
+                    ticket,
+                    StreamAeadAlgorithm::ChaCha20,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             "salsa" => session
-                .capture_stream_aead_recovery(ticket, limits, StreamAeadAlgorithm::Salsa20)
+                .capture_stream_aead_recovery(
+                    ticket,
+                    StreamAeadAlgorithm::Salsa20,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             _ => return Err(Failure::Input("digest_alias_action")),
         };

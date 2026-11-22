@@ -550,13 +550,17 @@ impl Session {
         Ok(finish(key, spec, publication_spki, permissions, report))
     }
     /// Sign with an introduced private key and an explicit hash route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_introduced(
         &self,
         key: &IntroducedSigningKey,
         request: SigningRequest,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts(
@@ -569,13 +573,17 @@ impl Session {
         )
     }
     /// Multipart signing with an introduced private key.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_introduced_multipart(
         &self,
         key: &IntroducedSigningKey,
         request: SigningRequest,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts(key.inner.view(), request, parts, true, limits, diagnostics)
@@ -596,14 +604,18 @@ impl Session {
     /// Sign with an introduced protected key and a single-use contextual login.
     /// Authentication follows SignInit; refusal retains the active frame until
     /// successful session closure, as in Session::sign_pss_with_context.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_introduced_with_context(
         &self,
         key: &IntroducedSigningKey,
         request: SigningRequest,
         message: &[u8],
-        limits: InputLimits,
         authentication: crate::ContextAuthentication,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts_with_context(
@@ -619,14 +631,18 @@ impl Session {
     /// Sign with an introduced protected key and a single-use contextual login.
     /// Authentication follows SignInit; refusal retains the active frame until
     /// successful session closure, as in Session::sign_pss_with_context.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_introduced_multipart_with_context(
         &self,
         key: &IntroducedSigningKey,
         request: SigningRequest,
         parts: &[&[u8]],
-        limits: InputLimits,
         authentication: crate::ContextAuthentication,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts_with_context(

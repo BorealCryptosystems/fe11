@@ -109,12 +109,30 @@ pub fn check(owner: &Owner, key: &NativeObjectRef, v: &Vector) -> std::result::R
     for &route in routes {
         let parameters = NativeSignatureParameters::Parameterless(v.algorithm);
         let signature = match owner {
-            Owner::Session(s) => {
-                s.sign_native(key, parameters, route, &parts, limits, 2 * v.width, None)
-            }
-            Owner::Advanced(s) => {
-                s.sign_native(key, parameters, route, &parts, limits, 2 * v.width, None)
-            }
+            Owner::Session(s) => s.sign_native(
+                key,
+                parameters,
+                route,
+                &parts,
+                2 * v.width,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.sign_native(
+                key,
+                parameters,
+                route,
+                &parts,
+                2 * v.width,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         }?;
         if signature.as_bytes().len() != 2 * v.width {
             return Err(Failure::Oracle("classical_signature_width"));

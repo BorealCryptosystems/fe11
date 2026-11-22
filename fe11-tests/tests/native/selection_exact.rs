@@ -103,7 +103,13 @@ pub fn prepare(
                 + key.iter().take(count).map(Vec::len).sum::<usize>(),
         };
         // Retain each creation before the next fallible call, including partial setup.
-        owned.push(session.create_native_object(&template, limits)?);
+        owned.push(session.create_native_object(
+            &template,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?);
     }
     Ok(())
 }

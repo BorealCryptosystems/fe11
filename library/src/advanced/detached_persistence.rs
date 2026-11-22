@@ -3,7 +3,7 @@
 
 use super::{
     persistence, AdvancedSession, AdvancedSessionMode, CallerAssertedAuthenticatedRecord,
-    DetachedOperation, RecordLimits, StateProvenance,
+    DetachedOperation, StateProvenance,
 };
 
 use crate::symmetric::memory::{Buffer, Credit};
@@ -33,10 +33,21 @@ impl DetachedOperation {
     /// to the persistence service. It does not terminate the detached native job.
     /// Local refusal returns the original operation. Export does not change the
     /// continuation's native authentication state or release any retained output.
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent records inherits the bounds retained by this operation.
     pub fn export_detached(
         self,
-        limits: RecordLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> std::result::Result<DetachedOperationRecord, DetachedExportFailure> {
+        let limits = crate::ResourceOverrides::records(
+            resources,
+            crate::RecordLimits {
+                bytes: self.limits.bytes,
+                messages: self.limits.messages,
+                fragments: self.limits.fragments,
+            },
+        );
         let checked = (|| -> Result<()> {
             let limits = limits.checked()?;
             persistence::detached_context(self.record.as_slice(), limits).map(|_| ())

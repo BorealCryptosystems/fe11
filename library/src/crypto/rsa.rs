@@ -209,6 +209,9 @@ pub(super) fn encoded_digest_info_length(oid: &str, length: usize) -> Result<usi
 
 impl Session {
     /// Verify PSS over the original message, with exact parameters and hash route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_rsa_pss(
         &self,
         key: &VerificationKey,
@@ -216,8 +219,9 @@ impl Session {
         execution: HashExecution,
         message: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_rsa_pss_parts(
@@ -232,6 +236,9 @@ impl Session {
         )
     }
     /// Verify with actual native Update/Final when the requested route uses them.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_rsa_pss_multipart(
         &self,
         key: &VerificationKey,
@@ -239,8 +246,9 @@ impl Session {
         execution: HashExecution,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_rsa_pss_parts(
@@ -442,6 +450,9 @@ impl Session {
         }
     }
     /// Verify RSA PKCS1v1.5 over an exact message with explicit hashing route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_rsa_pkcs1(
         &self,
         key: &VerificationKey,
@@ -449,8 +460,9 @@ impl Session {
         execution: HashExecution,
         message: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_rsa_parts(
@@ -465,6 +477,9 @@ impl Session {
         )
     }
     /// Real native Update/Final when requested; no concatenation or fallback.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_rsa_pkcs1_multipart(
         &self,
         key: &VerificationKey,
@@ -472,8 +487,9 @@ impl Session {
         execution: HashExecution,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_rsa_parts(

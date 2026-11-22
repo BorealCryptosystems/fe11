@@ -1,4 +1,4 @@
-# Fe11 0.1.1
+# Fe11 0.2.0
 
 [![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
 
@@ -11,21 +11,31 @@ cryptographic compatibility and policy. Fe11 checks interface representation,
 buffer capacities and ownership. The application establishes trust in the native
 module and its loader configuration.
 
+## Resource configuration in 0.2.0
+
+Configure resource preferences once when opening a module. Operations use the
+same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
+for a reusable override. Explicit capacities, operation plans and native
+parameters retain their contracts. See [resource configuration and migration](library/docs/resources.md).
+
+This source version is under development. Validation results below identify the
+published version they cover.
+
 ## Packages and installation
 
 | Package | Version | Purpose |
 | --- | --- | --- |
-| `fe11` | 0.1.1 | Rust PKCS#11 API with owned sessions, objects and operations |
-| `fe11-tests` | 0.1.1 | Public API contracts, native scenarios and attributed reference vectors |
-| `fe11-verify-engine-api` | 0.1.0 | C ABI shared with the optional verification component |
-| `fe11-verify-engine` | 0.1.0 | Software public-key signature verification and hashing |
-| `fe11-sys` | 0.1.0 | Raw bindings, maintained in the [Fe11-sys repository](https://github.com/BorealCryptosystems/fe11-sys) |
+| `fe11` | 0.2.0 | Rust PKCS#11 API with owned sessions, objects and operations |
+| `fe11-tests` | 0.2.0 | Public API contracts, native scenarios and attributed reference vectors |
+| `fe11-verify-engine-api` | 0.2.0 | C ABI shared with the optional verification component |
+| `fe11-verify-engine` | 0.2.0 | Software public-key signature verification and hashing |
+| `fe11-sys` | 0.2.0 | Raw bindings, maintained in the [Fe11-sys repository](https://github.com/BorealCryptosystems/fe11-sys) |
 
 Add the library to your application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-fe11 = "0.1.1"
+fe11 = "0.2.0"
 ```
 
 Supported targets are Linux x86_64 GNU and Windows x86_64 MSVC; minimum Rust is
@@ -38,7 +48,7 @@ hashing through an explicitly loaded component. Its private static OpenSSL build
 provides the software algorithms; PKCS#11 operations continue to use the application's
 selected native module. See [engine services, supported algorithms and deployment](verify-engine/README.md).
 
-## Changes in 0.1.1
+## Previous release: 0.1.1
 
 This release corrects session coordination for searches, authentication and
 simultaneous classic cryptographic operations. Each accepted operation retains
@@ -49,8 +59,8 @@ creation or key generation. The [changelog](CHANGELOG.md) describes each change
 and the added public methods.
 
 The release adds a separately packaged public test suite and GitHub validation
-with Rust 1.81 and 1.100. The verification packages and raw bindings remain at
-0.1.0. [Documentation for 0.1.0](https://borealcryptosystems.github.io/fe11/0.1.0/index.html)
+with Rust 1.81 and 1.100. That release used verification packages and raw bindings at
+0.1.0; the 0.2.0 source composition aligns all components at 0.2.0. [Documentation for 0.1.0](https://borealcryptosystems.github.io/fe11/0.1.0/index.html)
 remains available.
 
 ## Documentation

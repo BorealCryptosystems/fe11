@@ -185,8 +185,8 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `self.result.ulVersion != 0 || self.capacity().is_some() && self.result.pValue != self.output_pointer()`.
-- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `self.result.ulVersion != 0 || self.capacity().is_some() && self.result.pValue != self.output_pointer()`.
+- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `result.ulVersion != 0 || self.capacity().is_some() && result.pValue != self.output_pointer()`.
+- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `result.ulVersion != 0 || self.capacity().is_some() && result.pValue != self.output_pointer()`.
 
 
 <a id="cause-JoinedFixedOutputAbsent"></a>
@@ -231,8 +231,8 @@ protocol can establish release; an available cleanup is not promised.
 
 Local detection/handling phase and implementation owner:
 
-- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `fixed_length.is_some_and(|length| self.result.ulValue != length)`.
-- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `self.result.ulValue != fixed_length`.
+- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `fixed_length.is_some_and(|length| result.ulValue != length)`.
+- `JoinedCall::poll` — `src/advanced/asynchronous.rs`. Enclosing true branch: `result.ulValue != fixed_length`.
 
 
 <a id="cause-JoinedFixedResultShape"></a>

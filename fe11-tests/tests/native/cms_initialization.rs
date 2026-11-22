@@ -127,9 +127,12 @@ impl SingleKeyCase for Case {
                     parameters(),
                     MessageRoute::Single,
                     &parts,
-                    limits,
                     4096,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map(|_| ()),
             (Owner::Advanced(s), true, false) => s
@@ -138,9 +141,12 @@ impl SingleKeyCase for Case {
                     parameters(),
                     MessageRoute::Single,
                     &parts,
-                    limits,
                     4096,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map(|_| ()),
             (Owner::Session(s), false, false) => s.verify_native_cms(
@@ -149,7 +155,10 @@ impl SingleKeyCase for Case {
                 MessageRoute::Single,
                 &parts,
                 &self.signature,
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             (Owner::Advanced(s), false, false) => s.verify_native_cms(
                 key,
@@ -157,19 +166,60 @@ impl SingleKeyCase for Case {
                 MessageRoute::Single,
                 &parts,
                 &self.signature,
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             (Owner::Session(s), true, true) => s
-                .sign_native_cms_recover(key, parameters(), &self.message, limits, 4096, None)
+                .sign_native_cms_recover(
+                    key,
+                    parameters(),
+                    &self.message,
+                    4096,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             (Owner::Advanced(s), true, true) => s
-                .sign_native_cms_recover(key, parameters(), &self.message, limits, 4096, None)
+                .sign_native_cms_recover(
+                    key,
+                    parameters(),
+                    &self.message,
+                    4096,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             (Owner::Session(s), false, true) => s
-                .verify_native_cms_recover(key, parameters(), &self.signature, limits, 4096)
+                .verify_native_cms_recover(
+                    key,
+                    parameters(),
+                    &self.signature,
+                    4096,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             (Owner::Advanced(s), false, true) => s
-                .verify_native_cms_recover(key, parameters(), &self.signature, limits, 4096)
+                .verify_native_cms_recover(
+                    key,
+                    parameters(),
+                    &self.signature,
+                    4096,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
         };
         let function = match (self.sign, self.recover) {

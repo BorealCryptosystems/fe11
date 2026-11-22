@@ -236,7 +236,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `InitializationFrame::validate_return` — `src/module/initialization.rs`. Enclosing true branch: `self.args.flags != self.flags || self.args.pReserved != self.pointer || observed.addresses() != expected.addresses() || !self .reserved .as_ref() .map_or(true, InitializationReserved::unchanged)`.
+- `InitializationFrame::validate_return` — `src/module/initialization.rs`. Enclosing true branch: `flags != self.flags || reserved != self.pointer || observed.addresses() != expected.addresses() || !self .reserved .as_ref() .map_or(true, InitializationReserved::unchanged)`.
 
 
 <a id="cause-InvalidOrDuplicateProviderSession"></a>

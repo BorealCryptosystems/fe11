@@ -7,13 +7,17 @@ use super::*;
 impl AdvancedSession {
     /// Sign original messages with native combined RSA-PSS SHA256,
     /// MGF1-SHA256 and salt32. No software hashing or classical-sign fallback.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_pss_sha256_messages(
         &self,
         key: &crate::SigningKey,
         messages: &[SignatureMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(pss_profile())?;
         self.start_pss_messages(
             key.management_reference(),
@@ -28,14 +32,18 @@ impl AdvancedSession {
 
     /// Verify every message with the same fixed PSS profile and native hash.
     /// Invalid rejects the complete batch; no successful prefix is published.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pss_sha256_messages(
         &self,
         key: &crate::VerificationKey,
         messages: &[SignatureMessage<'_>],
         expected: &[&[u8]],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(pss_profile())?;
         self.start_pss_messages(
             key.management_reference(),
@@ -51,14 +59,18 @@ impl AdvancedSession {
     /// Sign original messages with the selected combined RSA-PSS mechanism.
     /// Message hash, MGF1 hash and salt length are independent; native refusal
     /// never selects another profile, hash route or message route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_pss_messages(
         &self,
         key: &crate::SigningKey,
         parameters: crate::RsaPssParameters,
         messages: &[SignatureMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(parameters)?;
         self.start_pss_messages(
             key.management_reference(),
@@ -73,6 +85,9 @@ impl AdvancedSession {
 
     /// Verify a complete batch under the exact caller-selected PSS parameters.
     /// An invalid message prevents publication of a successful batch prefix.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pss_messages(
         &self,
         key: &crate::VerificationKey,
@@ -80,8 +95,9 @@ impl AdvancedSession {
         messages: &[SignatureMessage<'_>],
         expected: &[&[u8]],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(parameters)?;
         self.start_pss_messages(
             key.management_reference(),
@@ -144,27 +160,35 @@ impl AdvancedSession {
 
     /// Sign a bounded batch using the selected native message route and a
     /// protected HMAC-SHA256/384/512 key admitted in this session.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_mac_messages(
         &self,
         key: &SymmetricKey,
         messages: &[MacMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_mac_messages(key, messages, None, route, limits)
     }
 
     /// Verify all messages. Invalid means at least one signature failed; no
     /// successful authentication is published for a partial batch. The native
     /// process is finalized after the first invalid signature, without retries.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_mac_messages(
         &self,
         key: &SymmetricKey,
         messages: &[MacMessage<'_>],
         expected: &[&[u8]],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_mac_messages(key, messages, Some(expected), route, limits)
     }
 

@@ -100,7 +100,12 @@ pub(super) fn image_for_address(address: usize) -> Result<usize> {
     }
     #[cfg(target_os = "linux")]
     {
-        let mut information: libc::Dl_info = unsafe { std::mem::zeroed() };
+        let mut information = libc::Dl_info {
+            dli_fname: std::ptr::null(),
+            dli_fbase: std::ptr::null_mut(),
+            dli_sname: std::ptr::null(),
+            dli_saddr: std::ptr::null_mut(),
+        };
         // SAFETY: dladdr inspects a value, not pointed-to application memory;
         // information is an initialized aligned output and the image stays live.
         if unsafe { libc::dladdr(address as *const _, &mut information) } == 0

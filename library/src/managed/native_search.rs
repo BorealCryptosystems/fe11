@@ -320,13 +320,18 @@ impl Session {
     /// index. No CKA_CLASS, CKA_KEY_TYPE or optional attribute read is added.
     /// The template preserves omission, empty values, ordering and repetitions.
     /// `search` bounds storage and native batch width; it does not assert uniqueness.
+    /// # Resources read
+    /// `templates`, `search`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn find_native_object_at<'a>(
         &self,
         template: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
-        search: SearchPlan,
         index: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectSelection> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
+        let search = crate::ResourceOverrides::search(resources, self.resource_defaults().search);
         match find(
             self,
             template,
@@ -350,12 +355,17 @@ impl Session {
     /// Publication reserves the complete reference quota after the result count
     /// is known. The caller's admission deadline/cancellation applies to waits;
     /// a local refusal never repeats Find or destroys a discovered object.
+    /// # Resources read
+    /// `templates`, `search`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn find_native_objects<'a>(
         &self,
         template: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
-        search: SearchPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectMatches> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
+        let search = crate::ResourceOverrides::search(resources, self.resource_defaults().search);
         match find(self, template, limits, search, SelectionRequest::All)? {
             SearchResult::All(matches) => Ok(matches),
             SearchResult::Index(_) => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(

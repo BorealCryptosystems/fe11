@@ -94,12 +94,34 @@ fn negative(
             fragments: 1,
         };
         let result = match case.action.as_str() {
-            "recovery_ccm" => session.capture_ccm_recovery(ticket, limits).map(|_| ()),
+            "recovery_ccm" => session
+                .capture_ccm_recovery(
+                    ticket,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
+                .map(|_| ()),
             "recovery_chacha" => session
-                .capture_stream_aead_recovery(ticket, limits, StreamAeadAlgorithm::ChaCha20)
+                .capture_stream_aead_recovery(
+                    ticket,
+                    StreamAeadAlgorithm::ChaCha20,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             "recovery_salsa" => session
-                .capture_stream_aead_recovery(ticket, limits, StreamAeadAlgorithm::Salsa20)
+                .capture_stream_aead_recovery(
+                    ticket,
+                    StreamAeadAlgorithm::Salsa20,
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             _ => return Err(Failure::Input("recovery_kind")),
         };
@@ -142,16 +164,19 @@ fn negative(
         expected_tag: None,
         output_capacity: 16,
     };
-    let limits = InputLimits {
-        maximum_parts: 1,
-        maximum_total_bytes: 1,
+    let resources = ResourceOverrides {
+        input: Some(InputLimits {
+            maximum_parts: 1,
+            maximum_total_bytes: 1,
+        }),
+        ..ResourceOverrides::default()
     };
     macro_rules! call {
         ($s:expr) => {
             if case.action == "begin_input_ceiling" {
-                $s.begin_aead_message(ticket, input, limits)
+                $s.begin_aead_message(ticket, input, Some(&resources))
             } else {
-                $s.submit_aead_message(ticket, input, &[], limits)
+                $s.submit_aead_message(ticket, input, &[], Some(&resources))
             }
         };
     }

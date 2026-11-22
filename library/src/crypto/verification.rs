@@ -226,26 +226,34 @@ impl Session {
     /// Verify a pure Edwards signature over the original message. Cryptographic
     /// validity conveys no owner identity, authorization, or certificate trust.
     /// No prior interoperability witness is required, including for pair.public.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pure_eddsa(
         &self,
         key: &VerificationKey,
         message: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_pure_eddsa_parts(key, &[message], false, signature, limits, diagnostics)
     }
     /// Verify pure Edwards through real Update/Final. Native lack of multipart
     /// support is an operation error, never a request to concatenate or prehash.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pure_eddsa_multipart(
         &self,
         key: &VerificationKey,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_pure_eddsa_parts(key, parts, true, signature, limits, diagnostics)
@@ -282,14 +290,18 @@ impl Session {
     /// Verify the original message using an exact RFC 8032 instance/context.
     /// The module performs any instance-specific prehash. Cryptographic validity
     /// does not establish identity, authorization or trust in the public key.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_eddsa(
         &self,
         key: &VerificationKey,
         parameters: super::EdDsaParameters,
         message: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_eddsa_parts(
@@ -305,14 +317,18 @@ impl Session {
 
     /// Use native Update/Final with the same exact instance/context. A native
     /// multipart refusal propagates; no concatenation or alternate instance is tried.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_eddsa_multipart(
         &self,
         key: &VerificationKey,
         parameters: super::EdDsaParameters,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_eddsa_parts(key, parameters, parts, true, signature, limits, diagnostics)
@@ -373,5 +389,3 @@ impl Session {
         self.public_result(&s, result)
     }
 }
-
-

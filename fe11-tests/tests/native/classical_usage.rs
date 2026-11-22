@@ -47,18 +47,24 @@ impl<const SIGN: bool> SingleKeyCase for Usage<SIGN> {
                     parameters,
                     MessageRoute::Single,
                     &parts,
-                    limits,
                     2 * vector.width,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 Owner::Advanced(session) => session.sign_native(
                     key,
                     parameters,
                     MessageRoute::Single,
                     &parts,
-                    limits,
                     2 * vector.width,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
             }
             .map(|_| ())

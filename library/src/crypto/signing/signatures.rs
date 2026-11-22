@@ -87,13 +87,17 @@ impl Session {
 
     /// Sign the exact message under a validated private reference. There is no
     /// caller-prepared ECDSA digest entry, nor raw private handle conversion.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_classical(
         &self,
         key: &SigningKey,
         request: SigningRequest,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts(key.view(), request, &[message], false, limits, diagnostics)
@@ -101,13 +105,17 @@ impl Session {
 
     /// Sign bounded available pieces using actual native Update/Final in
     /// combined or native-digest mode; never concatenate them silently.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_classical_multipart(
         &self,
         key: &SigningKey,
         request: SigningRequest,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts(key.view(), request, parts, true, limits, diagnostics)
@@ -116,14 +124,18 @@ impl Session {
     /// Sign one message with an explicit contextual login after SignInit.
     /// A refusal retains the initialized operation until successful session
     /// closure, as in Session::sign_pss_with_context; credentials are single-use.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_classical_with_context(
         &self,
         key: &SigningKey,
         request: SigningRequest,
         message: &[u8],
-        limits: InputLimits,
         authentication: crate::ContextAuthentication,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts_with_context(
@@ -139,14 +151,18 @@ impl Session {
 
     /// Authenticate once after SignInit and before the first SignUpdate.
     /// A preceding native digest operation receives no contextual login.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_classical_multipart_with_context(
         &self,
         key: &SigningKey,
         request: SigningRequest,
         parts: &[&[u8]],
-        limits: InputLimits,
         authentication: crate::ContextAuthentication,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.sign_classical_parts_with_context(

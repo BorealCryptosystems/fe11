@@ -128,16 +128,22 @@ impl Vector {
                 self.parameters(),
                 &self.ciphertext,
                 self.key[0].len(),
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Owner::Advanced(session) => session.decrypt_native_rsa(
                 key,
                 self.parameters(),
                 &self.ciphertext,
                 self.key[0].len(),
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }
     }

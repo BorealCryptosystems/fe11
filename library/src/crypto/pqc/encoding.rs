@@ -63,14 +63,18 @@ impl PqcPublicKey {
     /// Verify the selected message or prehash through the supplied verification engine.
     /// No PKCS#11 private operation, trust decision or provider fallback occurs.
     /// Input budgets apply to the message; operational engine failures are errors.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent input inherits the engine preference, not an additional ceiling.
     pub fn verify(
         &self,
         engine: &crate::VerifyEngine,
         message: &[u8],
         signature: &PqcSignature,
         parameters: &super::PqcSignatureParameters,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Verification> {
+        let limits = crate::ResourceOverrides::input(resources, engine.input_defaults());
         super::parameters::validate_message(
             limits,
             crate::CryptoLimits {

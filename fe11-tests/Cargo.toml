@@ -1,6 +1,6 @@
 [package]
 name = "fe11-tests"
-version = "0.1.1"
+version = "0.2.0"
 description = "Public API and SoftHSM interoperability tests for Fe11"
 edition.workspace = true
 rust-version.workspace = true
@@ -37,9 +37,9 @@ harness = false
 test = false
 
 [dev-dependencies]
-fe11 = { path = "../library", version = "=0.1.1" }
-fe11-sys = "=0.1.0"
-fe11-verify-engine-api = { path = "../verify-engine-api", version = "=0.1.0" }
+fe11 = { path = "../library", version = "=0.2.0" }
+fe11-sys = "=0.2.0"
+fe11-verify-engine-api = { path = "../verify-engine-api", version = "=0.2.0" }
 libloading = "=0.8.9"
 sha2 = "=0.10.9"
 zeroize = "=1.8.2"

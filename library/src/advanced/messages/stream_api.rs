@@ -150,13 +150,17 @@ impl AdvancedSession {
     /// required for Verify and absent for Sign. Limits apply to this submission,
     /// including expected signature bytes, not to previously consumed input.
     /// A capacity refusal retains this submission: resize and poll, do not resend.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn submit_signature_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
         expected: Option<&[u8]>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -191,12 +195,16 @@ impl AdvancedSession {
 
     /// Submit one intermediate fragment. Native Pending or uncertain completion
     /// keeps its owned bytes; poll that ticket before supplying another fragment.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn update_signature_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -213,13 +221,17 @@ impl AdvancedSession {
     /// Submit the final fragment of the current multipart message, possibly
     /// empty. `expected` is required only for Verify. This closes the message,
     /// leaving the parent open for another Begin or explicit parent Final.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn finish_signature_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
         expected: Option<&[u8]>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -256,13 +268,17 @@ impl Session {
     /// Continue a Single-route message signature ticket, including a restored
     /// ticket. See `AdvancedSession::submit_signature_message` for ownership,
     /// expected-signature and retry rules. Uses eager local scheduling.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn submit_signature_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
         expected: Option<&[u8]>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -293,12 +309,16 @@ impl Session {
         )
     }
     /// Submit an intermediate fragment; see `AdvancedSession::update_signature_message`.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn update_signature_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -312,13 +332,17 @@ impl Session {
         )
     }
     /// Submit the current message's last fragment; see `AdvancedSession::finish_signature_message`.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn finish_signature_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
         expected: Option<&[u8]>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(

@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.2.0 — Unreleased
+
+### Resource configuration and API migration
+
+- Add immutable `ResourceDefaults` to module configuration and borrowed
+  `ResourceOverrides` for individual calls. A single operation method inherits
+  preferences with `None` or uses the supplied fields of `Some(&overrides)`.
+  No parallel family of resource-specific methods is added.
+- Replace explicit resource arguments on 246 existing methods with the common
+  final override argument. Keep native parameters, concrete observation plans,
+  physical output capacities, effect diagnostics and continuation semantics.
+- Expose resource and input preferences on Module, Session and AdvancedSession.
+  The optional verification engine accepts an input preference when opened;
+  standalone verification can override it without introducing a new ceiling.
+- Document fields consumed by each method, including iterator batch-only bounds,
+  explicit output capacities and record restoration behavior. Adapt the existing
+  public suite and examples while preserving their explicit bounds and oracles.
+- Align Fe11, Fe11-sys, both verification-engine crates and fe11-tests at 0.2.0.
+  Preserve Rust 1.81 and the existing native and verification-engine ABI layouts.
+
+### Native interface safety
+
+- Check the `PKCS 11` interface name before copying a selected 3.x function
+  table. Report `NativeInterfacesUnsupported::NonStandardInterface` for another
+  layout, preserving native errors and the existing legacy selection paths.
+- Use safe erasure and pointer-offset operations where no unsafe access is
+  needed, and explicit field initialization for native parameter and output
+  structures. Preserve buffer bounds, memory accounting and native call behavior.
+
+### Retained native memory
+
+- Keep native-addressed allocations under raw ownership across transfers and
+  recovery. Access recovery metadata without borrowing the retained payload;
+  preserve existing memory-return, cleanup, image-retention and quota rules.
+- Inspect immutable graph regions without borrowing adjacent mutable output.
+  Clarify the existing unsafe graph contract: relocation fields remain immutable
+  while native code can retain the graph, including uncertain finalization.
+
 ## 0.1.1
 
 ### Sessions and operations

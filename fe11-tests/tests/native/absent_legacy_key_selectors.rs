@@ -157,9 +157,12 @@ pub(in super::super) fn execute<W: Write>(
                     NativeMacParameters::Gost28147 { iv: &IV },
                     MessageRoute::Single,
                     &parts,
-                    limits,
                     4,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 "C_SignInit",
                 &mut report,
@@ -177,7 +180,10 @@ pub(in super::super) fn execute<W: Write>(
                     parameters,
                     MessageRoute::Single,
                     &parts,
-                    limits,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 "C_EncryptInit",
                 &mut report,

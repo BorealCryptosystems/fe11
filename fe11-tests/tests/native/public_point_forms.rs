@@ -216,11 +216,14 @@ pub(super) fn execute<W: Write>(
             ];
             object = Some(s.create_native_object(
                 &attributes,
-                AttributeTemplateLimits {
-                    maximum_depth: 0,
-                    maximum_attributes: attributes.len(),
-                    maximum_value_bytes: 1024,
-                },
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(AttributeTemplateLimits {
+                        maximum_depth: 0,
+                        maximum_attributes: attributes.len(),
+                        maximum_value_bytes: 1024,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?);
         }
         let key = object.as_ref().ok_or(Failure::Input("point_object"))?;
@@ -243,11 +246,14 @@ pub(super) fn execute<W: Write>(
             MessageRoute::Single,
             &[&case.message],
             &case.signature,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: case.message.len(),
-            },
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: case.message.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         );
         if let Err(error) = &verification {
             outcome::record(&mut report, Phase::Body, &Failure::Product(error.clone()))

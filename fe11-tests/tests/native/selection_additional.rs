@@ -119,7 +119,13 @@ pub fn prepare(
             ),
             attr(StandardAttribute::VALUE, AttributeInputValue::Bytes(b"abc")),
         ];
-        native.push(session.create_native_object(&template, limits(template.len()))?);
+        native.push(session.create_native_object(
+            &template,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(limits(template.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?);
     } else if route == "hkdf" {
         let template = [
             attr(
@@ -163,7 +169,13 @@ pub fn prepare(
                 AttributeInputValue::Bytes(&[0; 32]),
             ),
         ];
-        native.push(session.create_native_object(&template, limits(template.len()))?);
+        native.push(session.create_native_object(
+            &template,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(limits(template.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?);
         let base = session.find_managed(
             ManagedSelector::Key {
                 class: ManagedClass::SecretKey,
@@ -241,9 +253,12 @@ pub fn find(
             ];
             Selected::Native(s.find_native_object_at(
                 &template,
-                limits(template.len()),
-                admission(true).search,
                 0,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(template.len())),
+                    search: Some(admission(true).search),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?)
         }
         (Owner::Advanced(s), "managed-data") => {

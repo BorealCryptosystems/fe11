@@ -15,22 +15,46 @@ with the record. The helpers select the provided 12-byte nonce form and its
 use fe11::*;
 
 pub fn encrypt_record(
-    session: &Session, key: &SymmetricKey, nonce: [u8; 12],
-    aad: &[u8], plaintext: &[u8], limits: InputLimits,
+    session: &Session,
+    key: &SymmetricKey,
+    nonce: [u8; 12],
+    aad: &[u8],
+    plaintext: &[u8],
+    limits: InputLimits,
 ) -> Result<AeadCiphertext> {
     session.encrypt_aead(
-        key, AeadParameters { nonce: AeadNonce::Provided(nonce), aad },
-        plaintext, limits,
+        key,
+        AeadParameters {
+            nonce: AeadNonce::Provided(nonce),
+            aad,
+        },
+        plaintext,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 
 pub fn decrypt_record(
-    session: &Session, key: &SymmetricKey, nonce: [u8; 12],
-    aad: &[u8], ciphertext_and_tag: &[u8], limits: InputLimits,
+    session: &Session,
+    key: &SymmetricKey,
+    nonce: [u8; 12],
+    aad: &[u8],
+    ciphertext_and_tag: &[u8],
+    limits: InputLimits,
 ) -> Result<AeadPlaintext> {
     session.decrypt_aead(
-        key, AeadParameters { nonce: AeadNonce::Provided(nonce), aad },
-        ciphertext_and_tag, limits,
+        key,
+        AeadParameters {
+            nonce: AeadNonce::Provided(nonce),
+            aad,
+        },
+        ciphertext_and_tag,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 ```

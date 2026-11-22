@@ -25,7 +25,10 @@ pub(super) fn import(owner: &Owner, family: &str) -> std::result::Result<NativeO
     }
     match family {
         "rsa-wrap" => Ok(owner.import_rsa_public_usage_enabled(
-            &parts[0], &parts[1], StandardAttribute::WRAP, true,
+            &parts[0],
+            &parts[1],
+            StandardAttribute::WRAP,
+            true,
         )?),
         "rsa-sign" => Ok(owner.import_rsa_private(&parts, StandardAttribute::SIGN)?),
         "rsa-encrypt" => Ok(owner.import_rsa_public_usage_enabled(
@@ -57,7 +60,16 @@ pub(super) fn observe<W: Write>(
             _ => return Err(Failure::Input("rsa_cipher_selector")),
         };
         return refusal(
-            session.encrypt_native_rsa(key, params, &message, 256, limits),
+            session.encrypt_native_rsa(
+                key,
+                params,
+                &message,
+                256,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
             "C_EncryptInit",
             report,
         );
@@ -72,9 +84,12 @@ pub(super) fn observe<W: Write>(
             NativeSignatureParameters::Parameterless(*algorithm),
             MessageRoute::Single,
             &[&message],
-            limits,
             256,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         "C_SignInit",
         report,

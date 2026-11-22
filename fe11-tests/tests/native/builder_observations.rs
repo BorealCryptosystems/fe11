@@ -56,12 +56,15 @@ fn check(config: &Configuration, expected: &Expected) -> std::result::Result<(),
     if expected.interfaces {
         // The independent recipe inventory establishes one standard descriptor.
         // Its version is independent of the builder's later table selection.
-        let inventory = builder.observe_interfaces(InterfaceInventoryLimits {
-            interfaces: 16,
-            attempts: 4,
-            name_bytes: 32,
-            total_name_bytes: 256,
-        })?;
+        let inventory = builder.observe_interfaces(Some(&fe11::ResourceOverrides {
+            interface_inventory: Some(InterfaceInventoryLimits {
+                interfaces: 16,
+                attempts: 4,
+                name_bytes: 32,
+                total_name_bytes: 256,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }))?;
         if inventory.interfaces
             != vec![InterfaceDescriptor {
                 name: b"PKCS 11".to_vec(),

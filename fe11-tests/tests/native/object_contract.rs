@@ -288,7 +288,12 @@ pub fn execute<W: Write>(
                     Case::GostSecret => return gost_secret::check(session, &mut objects),
                     Case::EmptyDate(advanced) => {
                         let owner = crate::object_owner::Owner::open(&module, config, advanced)?;
-                        return dates::check(&module, date_owner.insert(owner), session, &mut objects);
+                        return dates::check(
+                            &module,
+                            date_owner.insert(owner),
+                            session,
+                            &mut objects,
+                        );
                     }
                     Case::Creation(action) => {
                         return creation::execute(session, &mut objects, &action, &mut report);
@@ -313,7 +318,13 @@ pub fn execute<W: Write>(
                     return values::execute(session, &mut objects, &action, &mac, &mut report);
                 }
                 let mut fields = template(&action);
-                objects.push(session.create_native_object(&fields, limits(fields.len()))?);
+                objects.push(session.create_native_object(
+                    &fields,
+                    Some(&fe11::ResourceOverrides {
+                        templates: Some(limits(fields.len())),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )?);
                 if matches!(action.as_str(), "managed-available" | "managed-sensitive") {
                     return comparison::execute(
                         session,
@@ -323,7 +334,13 @@ pub fn execute<W: Write>(
                 }
                 if action == "order" {
                     fields.reverse();
-                    objects.push(session.create_native_object(&fields, limits(fields.len()))?);
+                    objects.push(session.create_native_object(
+                        &fields,
+                        Some(&fe11::ResourceOverrides {
+                            templates: Some(limits(fields.len())),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )?);
                 }
                 checks::execute(session, &mut objects, &action, &mac, &mut report)
             })(),

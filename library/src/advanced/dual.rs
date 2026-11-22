@@ -4,8 +4,8 @@ use super::keys::KeyLease;
 use super::{
     asynchronous, continuation, drive, preparation, reconstruction, record, restoration_keys,
     spend, validation, AdvancedSession, AdvancedSessionMode, CallerAssertedAuthenticatedRecord,
-    MessageRoute, Operation, OperationBody, OperationProgress, OperationTicket, RecordLimits,
-    StateProvenance, StateRestoreKeys, ValidationCaptureMode, ValidationReport,
+    MessageRoute, Operation, OperationBody, OperationProgress, OperationTicket, StateProvenance,
+    StateRestoreKeys, ValidationCaptureMode, ValidationReport,
 };
 
 use crate::module::{SessionEntry, State};

@@ -4,7 +4,7 @@ use super::restoration_keys::BoundKeys;
 
 use super::{
     keys, reconstruction, record, AdvancedSession, CallerAssertedAuthenticatedRecord,
-    OperationTicket, RecordLimits, SavedOperationState, StateProvenance, StateRestoreKeys,
+    OperationTicket, SavedOperationState, StateProvenance, StateRestoreKeys,
 };
 use crate::symmetric::memory::{Buffer, Credit};
 use crate::{Error, Result};
@@ -91,9 +91,12 @@ impl SavedOperationState {
     /// No implicit duplicate, native call, archive encryption or retry occurs.
     /// Pending authentication remains recorded in the continuation. Exporting
     /// these sensitive bytes does not change the conditions for publishing output.
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn export_state(
         self,
-        limits: RecordLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> std::result::Result<NativeStateRecord, StateExportFailure> {
         let result = (|| -> Result<NativeStateRecord> {
             let owner = self.owner.upgrade().ok_or(Error::Rejected(
@@ -101,6 +104,7 @@ impl SavedOperationState {
                     crate::PersistenceRejection::CapturedModuleNoLongerOwned,
                 ),
             ))?;
+            let limits = crate::ResourceOverrides::records(resources, owner.resources.records);
             let limits = limits.checked()?;
             let budget = &owner.symmetric_budget;
             let context = self.checkpoint_context()?;

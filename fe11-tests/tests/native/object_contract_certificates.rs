@@ -165,7 +165,13 @@ pub(super) fn execute<W: Write>(
     } else {
         fe11_sys::CKC_X_509 as u64
     };
-    let object = session.create_native_object(&vector.template(control_kind), vector.limits())?;
+    let object = session.create_native_object(
+        &vector.template(control_kind),
+        Some(&fe11::ResourceOverrides {
+            templates: Some(vector.limits()),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     objects.push(object);
     readback(
         session,
@@ -176,7 +182,13 @@ pub(super) fn execute<W: Write>(
         control_kind,
     )?;
     if !supported {
-        match session.create_native_object(&vector.template(vector.kind), vector.limits()) {
+        match session.create_native_object(
+            &vector.template(vector.kind),
+            Some(&fe11::ResourceOverrides {
+                templates: Some(vector.limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ) {
             Err(
                 error @ Error::Native {
                     function: "C_CreateObject",

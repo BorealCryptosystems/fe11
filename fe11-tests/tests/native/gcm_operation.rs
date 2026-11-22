@@ -86,12 +86,30 @@ fn invoke(
 ) -> std::result::Result<Vec<u8>, Failure> {
     match (owner, v.encrypt) {
         (Owner::Session(s), true) => s
-            .encrypt_classic_aead(key, v.parameters(), route, parts, limits)
+            .encrypt_classic_aead(
+                key,
+                v.parameters(),
+                route,
+                parts,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
             .map(|x| x.as_bytes().to_vec())
             .map_err(Failure::from),
         (Owner::Advanced(s), true) => advanced(s, key, v, route, parts, limits),
         (Owner::Session(s), false) => s
-            .decrypt_classic_aead(key, v.parameters(), route, parts, limits)
+            .decrypt_classic_aead(
+                key,
+                v.parameters(),
+                route,
+                parts,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
             .map(|x| x.as_bytes().to_vec())
             .map_err(Failure::from),
         (Owner::Advanced(s), false) => advanced(s, key, v, route, parts, limits),
@@ -115,8 +133,11 @@ fn advanced(
             v.parameters(),
             route,
             parts,
-            limits,
             CipherOutputPlan::MechanismBound,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?
     } else {
         session.start_decrypt_classic_aead(
@@ -124,8 +145,11 @@ fn advanced(
             v.parameters(),
             route,
             parts,
-            limits,
             CipherOutputPlan::MechanismBound,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?
     };
     match session.poll(&mut ticket)? {

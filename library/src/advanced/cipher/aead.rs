@@ -147,15 +147,19 @@ impl Session {
     /// resize_cipher_output before polling again. No plaintext is published until
     /// terminal verification succeeds. Save/restore uses the ordinary ticket and
     /// requires native Get/SetOperationState support; native refusals are retained.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_encrypt_classic_aead(
         &self,
         key: &NativeObjectRef,
         parameters: ClassicAeadParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
             self,
@@ -177,15 +181,19 @@ impl Session {
     /// resize_cipher_output before polling again. No plaintext is published until
     /// terminal verification succeeds. Save/restore uses the ordinary ticket and
     /// requires native Get/SetOperationState support; native refusals are retained.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_decrypt_classic_aead(
         &self,
         key: &NativeObjectRef,
         parameters: ClassicAeadParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
             self,
@@ -209,15 +217,19 @@ impl AdvancedSession {
     /// resize_cipher_output before polling again. No plaintext is published until
     /// terminal verification succeeds. Save/restore uses the ordinary ticket and
     /// requires native Get/SetOperationState support; native refusals are retained.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_encrypt_classic_aead(
         &self,
         key: &NativeObjectRef,
         parameters: ClassicAeadParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
             &self.session,
@@ -239,15 +251,19 @@ impl AdvancedSession {
     /// resize_cipher_output before polling again. No plaintext is published until
     /// terminal verification succeeds. Save/restore uses the ordinary ticket and
     /// requires native Get/SetOperationState support; native refusals are retained.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_decrypt_classic_aead(
         &self,
         key: &NativeObjectRef,
         parameters: ClassicAeadParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output: CipherOutputPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
             &self.session,
@@ -270,14 +286,18 @@ impl Session {
     /// take_cipher_ticket retrieves the continuation once, without another Init.
     /// Dropping a ticket does not cancel the native operation; explicit cleanup
     /// remains required. The module decides mechanism and multipart support.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_classic_aead(
         &self,
         key: &NativeObjectRef,
         parameters: ClassicAeadParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicAeadCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
             self,
@@ -301,14 +321,18 @@ impl Session {
     /// take_cipher_ticket retrieves the continuation once, without another Init.
     /// Dropping a ticket does not cancel the native operation; explicit cleanup
     /// remains required. The module decides mechanism and multipart support.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_classic_aead(
         &self,
         key: &NativeObjectRef,
         parameters: ClassicAeadParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
             self,

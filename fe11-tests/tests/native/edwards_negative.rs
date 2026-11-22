@@ -148,9 +148,12 @@ pub fn execute<W: Write>(
             mechanism(),
             MessageRoute::Single,
             &parts,
-            limits(),
             *signature_width,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if signature.as_bytes().len() != *signature_width {
             return Err(Failure::Oracle("edwards_negative_signature_width"));
@@ -163,8 +166,11 @@ pub fn execute<W: Write>(
             MessageRoute::Single,
             &parts,
             signature.as_bytes(),
-            limits(),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if let Some(sign) = multipart_sign {
             return multipart::check(owner, pair, sign, signature.as_bytes());
@@ -178,9 +184,12 @@ pub fn execute<W: Write>(
                 mechanism(),
                 MessageRoute::Single,
                 &parts,
-                limits(),
                 *signature_width,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits()),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             if control.as_bytes().len() != *signature_width {
                 return Err(Failure::Oracle("edwards_control_signature_width"));
@@ -191,8 +200,11 @@ pub fn execute<W: Write>(
                 MessageRoute::Single,
                 &parts,
                 control.as_bytes(),
-                limits(),
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits()),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             (
                 owner.verify_native(
@@ -201,8 +213,11 @@ pub fn execute<W: Write>(
                     MessageRoute::Single,
                     &parts,
                     signature.as_bytes(),
-                    limits(),
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits()),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 "C_Verify",
                 fe11_sys::CKR_SIGNATURE_INVALID,
@@ -212,11 +227,14 @@ pub fn execute<W: Write>(
             denied = Some(owner.copy_native_object(
                 pair.public.native(),
                 &changes,
-                AttributeTemplateLimits {
-                    maximum_depth: 0,
-                    maximum_attributes: 1,
-                    maximum_value_bytes: 1,
-                },
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(AttributeTemplateLimits {
+                        maximum_depth: 0,
+                        maximum_attributes: 1,
+                        maximum_value_bytes: 1,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?);
             let key = denied
                 .as_ref()
@@ -228,8 +246,11 @@ pub fn execute<W: Write>(
                     MessageRoute::Single,
                     &parts,
                     signature.as_bytes(),
-                    limits(),
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits()),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 "C_VerifyInit",
                 fe11_sys::CKR_KEY_FUNCTION_NOT_PERMITTED,
@@ -244,8 +265,11 @@ pub fn execute<W: Write>(
                     MessageRoute::Single,
                     &parts,
                     &changed,
-                    limits(),
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits()),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 "C_Verify",
                 fe11_sys::CKR_SIGNATURE_INVALID,
@@ -268,8 +292,11 @@ pub fn execute<W: Write>(
             MessageRoute::Single,
             &parts,
             signature.as_bytes(),
-            limits(),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if observe_identity {
             identity::check(owner, pair, parameters, *signature_width / 2, &mut report)?;

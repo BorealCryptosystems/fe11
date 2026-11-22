@@ -156,8 +156,9 @@ replay follows from this local cause. Each concrete cause's phase distinguishes
 these cases from pre-dispatch arithmetic or record-reconstruction failures.
 
 
-Interface inventories use `ModuleBuilder::observe_interfaces` with explicit
-descriptor, attempt and name-byte bounds. `NativeOutputSize` and
+Interface inventories use `ModuleBuilder::observe_interfaces` with descriptor,
+attempt and name-byte bounds inherited from the builder preferences, or selected
+by `ResourceOverrides.interface_inventory` for that call. `NativeOutputSize` and
 `OutputBufferTooSmall` use the native function's units: interface descriptors
 for `C_GetInterfaceList`, bytes for byte-producing functions. A list observation
 is independent of table selection and contains owned names, standard version

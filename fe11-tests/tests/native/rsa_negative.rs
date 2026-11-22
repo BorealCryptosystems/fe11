@@ -43,18 +43,24 @@ fn call(
                 parameters,
                 MessageRoute::Single,
                 &parts,
-                limits,
                 256,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Owner::Advanced(session) => session.sign_native(
                 key,
                 parameters,
                 MessageRoute::Single,
                 &parts,
-                limits,
                 256,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }
         .map(|signature| signature.as_bytes().to_vec())

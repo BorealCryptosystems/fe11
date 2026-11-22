@@ -164,7 +164,13 @@ fn check(
                         ),
                     };
                     refusal(
-                        session.create_native_object(template, limits),
+                        session.create_native_object(
+                            template,
+                            Some(&fe11::ResourceOverrides {
+                                templates: Some(limits),
+                                ..fe11::ResourceOverrides::default()
+                            }),
+                        ),
                         RejectionReason::AttributeValues(reason),
                     )?;
                 }
@@ -175,7 +181,14 @@ fn check(
                         maximum_total_bytes: if count { 3 } else { 2 },
                     };
                     refusal(
-                        session.digest_multipart(HashAlgorithm::Sha256, &[b"abc"], limits),
+                        session.digest_multipart(
+                            HashAlgorithm::Sha256,
+                            &[b"abc"],
+                            Some(&fe11::ResourceOverrides {
+                                input: Some(limits),
+                                ..fe11::ResourceOverrides::default()
+                            }),
+                        ),
                         RejectionReason::ClassicalSignatures(if count {
                             ClassicalSignaturesRejection::CryptoInputCeilings
                         } else {
@@ -219,10 +232,24 @@ fn check(
         maximum_total_bytes: 3,
     };
     let digest = match owner {
-        Owner::Session(s) => s.digest_multipart(HashAlgorithm::Sha256, &[b"abc"], limits)?,
+        Owner::Session(s) => s.digest_multipart(
+            HashAlgorithm::Sha256,
+            &[b"abc"],
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?,
         Owner::Advanced(s) => {
             let mut ticket = s.begin_digest(HashAlgorithm::Sha256)?;
-            s.digest_update(&mut ticket, b"abc", limits)?;
+            s.digest_update(
+                &mut ticket,
+                b"abc",
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             match s.finish_digest(&mut ticket)? {
                 OperationProgress::Digest(digest) => digest,
                 _ => return Err(Failure::Oracle("guard_idle_digest_result")),

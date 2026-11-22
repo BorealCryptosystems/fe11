@@ -699,6 +699,9 @@ impl AdvancedSession {
                             _ => unreachable!("validated detachment owner"),
                         }
                     }
+                    // GetID succeeded for this exact operation/session after
+                    // continuation was frozen. PKCS#11 returns the previous
+                    // joined buffers even though the detached work may continue.
                     op.joined.take();
                 }
             }

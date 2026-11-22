@@ -214,10 +214,10 @@ impl InputTemplateStorage<'_> {
                     (value.pointer(), value.capacity())
                 }
                 Referent::Template { start, count } => {
-                    // SAFETY: allocation validated the complete child range.
+                    // Allocation validated the complete child descriptor range.
                     // Empty child templates use a non-NULL one-past pointer.
                     (
-                        unsafe { base.add(start) }.cast(),
+                        base.wrapping_add(start).cast(),
                         bytes::<CK_ATTRIBUTE>(count)?,
                     )
                 }

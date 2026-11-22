@@ -64,9 +64,12 @@ fn converted(owner: &AdvancedSession, pair: &KeyPair) -> std::result::Result<(),
         signature_parameters(),
         MessageRoute::Single,
         &[b"abc"],
-        limits,
         256,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if signature.as_bytes().len() != 256 {
         return Err(Failure::Oracle("conversion_signature_width"));
@@ -77,10 +80,20 @@ fn converted(owner: &AdvancedSession, pair: &KeyPair) -> std::result::Result<(),
         MessageRoute::Single,
         &[b"abc"],
         signature.as_bytes(),
-        limits,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
-    let mut ticket = owner.digest_native(NativeDigestAlgorithm::Sha256, &[b"abc"], limits)?;
+    let mut ticket = owner.digest_native(
+        NativeDigestAlgorithm::Sha256,
+        &[b"abc"],
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     // Synchronous eager work has three native digest steps and publication.
     // This bounds protocol steps, not elapsed time or module performance.
     for _ in 0..8 {

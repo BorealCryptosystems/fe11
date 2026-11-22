@@ -32,7 +32,13 @@ fn refused_creation(
     bound: AttributeTemplateLimits,
     reason: AttributeValuesRejection,
 ) -> std::result::Result<(), Failure> {
-    match session.create_native_object(fields, bound) {
+    match session.create_native_object(
+        fields,
+        Some(&fe11::ResourceOverrides {
+            templates: Some(bound),
+            ..fe11::ResourceOverrides::default()
+        }),
+    ) {
         Ok(object) => {
             // A broken local guard must not also break ownership of cleanup.
             objects.push(object);
@@ -115,7 +121,10 @@ fn observe<W: Write>(
         object,
         attribute,
         TemplateAttributeReadPlan::LengthOnly,
-        limits(0, 1, 0),
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(0, 1, 0)),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if query.call().code != 0
         || query.call().attribute_count != 1
@@ -131,7 +140,10 @@ fn observe<W: Write>(
         object,
         attribute,
         TemplateAttributeReadPlan::Slots(&discover),
-        limits(1, 4, 0),
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(1, 4, 0)),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if tree.call().code != 0 {
         return Err(Failure::Oracle("template_discovery_native_code"));
@@ -184,7 +196,10 @@ fn observe<W: Write>(
                 object,
                 attribute,
                 TemplateAttributeReadPlan::Slots(&slots),
-                bound,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(bound),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             reason,
         )?;
@@ -195,7 +210,10 @@ fn observe<W: Write>(
             object,
             attribute,
             TemplateAttributeReadPlan::Slots(&slots),
-            bound,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(bound),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         report
             .observation(
@@ -262,7 +280,13 @@ pub(super) fn execute<W: Write>(
     )?;
     let mut failure = None;
     for bound in [limits(1, count, 256), limits(2, count + 1, 256)] {
-        let object = session.create_native_object(&fields, bound)?;
+        let object = session.create_native_object(
+            &fields,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(bound),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         objects.push(object);
         // Retain each creation before any fallible read so cleanup has ownership.
         let result = observe(

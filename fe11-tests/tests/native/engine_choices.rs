@@ -66,6 +66,10 @@ fn selected_engine(mismatch: bool) -> std::result::Result<VerifyEngine, Failure>
             expected,
             on_mismatch: ModuleDigestMismatch::Refuse,
         },
+        fe11::InputLimits {
+            maximum_parts: 0,
+            maximum_total_bytes: 0,
+        },
     )
     .open()?)
 }
@@ -179,6 +183,10 @@ pub fn execute<W: Write>(
                 ModuleIntegrity::Sha256 {
                     expected: config.module_sha256,
                     on_mismatch: ModuleDigestMismatch::Refuse,
+                },
+                fe11::InputLimits {
+                    maximum_parts: 0,
+                    maximum_total_bytes: 0,
                 },
             )
             .open();

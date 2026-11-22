@@ -118,11 +118,14 @@ fn check(f: &mut Fixture, module: &Module, case: &Case) -> std::result::Result<(
             f.subject()?
                 .capture_dual_gcm_recovery(
                     ticket,
-                    RecordLimits {
-                        bytes: 4096,
-                        messages: 1,
-                        fragments: 1,
-                    },
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(RecordLimits {
+                            bytes: 4096,
+                            messages: 1,
+                            fragments: 1,
+                        }),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map(|_| ()),
             RejectionReason::CombinedOperations(

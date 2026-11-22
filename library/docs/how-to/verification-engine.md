@@ -1,7 +1,7 @@
 # Select software public-key verification
 
 Build `fe11-verify-engine` for the application's target with the documented
-[OpenSSL prerequisites](https://borealcryptosystems.github.io/fe11/0.1.0/verify-engine/README.html). Deploy the resulting
+[OpenSSL prerequisites](https://borealcryptosystems.github.io/fe11/0.2.0/verify-engine/README.html). Deploy the resulting
 DLL or shared object and establish its expected SHA-256 through your authenticated
 deployment manifest. The engine performs explicit software hashing and public-key
 signature verification; native signing remains at the PKCS#11 module.
@@ -11,8 +11,10 @@ use fe11::*;
 use std::path::PathBuf;
 
 pub fn with_verification_engine(
-    config: ModuleConfig, options: ModuleOptions,
-    engine_path: PathBuf, expected_engine_sha256: [u8; 32],
+    config: ModuleConfig,
+    options: ModuleOptions,
+    engine_path: PathBuf,
+    expected_engine_sha256: [u8; 32],
 ) -> Result<Module> {
     let engine = VerifyEngine::builder(
         engine_path,
@@ -20,8 +22,15 @@ pub fn with_verification_engine(
             expected: expected_engine_sha256,
             on_mismatch: ModuleDigestMismatch::Refuse,
         },
-    ).open()?;
-    Module::builder(config, options).verify_engine(Some(engine)).open()
+        InputLimits {
+            maximum_parts: options.crypto_options.limits.maximum_parts,
+            maximum_total_bytes: options.crypto_options.limits.maximum_total_bytes,
+        },
+    )
+    .open()?;
+    Module::builder(config, options)
+        .verify_engine(Some(engine))
+        .open()
 }
 ```
 
@@ -35,12 +44,25 @@ component and OpenSSL version information and available service entry points.
 use fe11::*;
 
 pub fn verify_in_software(
-    engine: &VerifyEngine, public_key: &PqcPublicKey,
-    message: &[u8], context: &[u8], hedging: PqcHedging,
-    signature: &PqcSignature, limits: InputLimits,
+    engine: &VerifyEngine,
+    public_key: &PqcPublicKey,
+    message: &[u8],
+    context: &[u8],
+    hedging: PqcHedging,
+    signature: &PqcSignature,
+    limits: InputLimits,
 ) -> Result<Verification> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
-    public_key.verify(engine, message, signature, &parameters, limits)
+    public_key.verify(
+        engine,
+        message,
+        signature,
+        &parameters,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )
 }
 ```
 
@@ -55,7 +77,7 @@ The software route is explicitly selected. A failed native verification does not
 automatically select it. Retain the engine image for its documented lifetime and
 respect the synchronous ABI's no-reentry precondition when using its C interface.
 Independent calls may use different threads. See the engine's
-[detailed services and ownership contract](https://borealcryptosystems.github.io/fe11/0.1.0/verify-engine/README.html) and
-[ABI reference](https://borealcryptosystems.github.io/fe11/0.1.0/api/fe11_verify_engine_api/index.html).
+[detailed services and ownership contract](https://borealcryptosystems.github.io/fe11/0.2.0/verify-engine/README.html) and
+[ABI reference](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11_verify_engine_api/index.html).
 
 [All How To guides](index.md)

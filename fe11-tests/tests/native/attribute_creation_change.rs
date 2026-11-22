@@ -176,12 +176,15 @@ impl<const OPTIONAL_RSA: bool> SingleKeyCase for Case<OPTIONAL_RSA> {
                         ),
                         MessageRoute::Single,
                         &[b"abc"],
-                        InputLimits {
-                            maximum_parts: 1,
-                            maximum_total_bytes: 3,
-                        },
                         expected.len(),
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(InputLimits {
+                                maximum_parts: 1,
+                                maximum_total_bytes: 3,
+                            }),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map_err(Failure::from)
                     .and_then(|value| {

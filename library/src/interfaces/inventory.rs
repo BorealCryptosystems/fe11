@@ -92,7 +92,8 @@ unsafe fn copy_descriptors(
         // the provider keeps its names immutable while its image is retained.
         name.extend_from_slice(unsafe { std::slice::from_raw_parts(entry.pInterfaceName, length) });
         let standard_version = if name == b"PKCS 11" {
-            // SAFETY: only standard tables promise the CK_VERSION prefix.
+            // SAFETY: every conforming table has the CK_VERSION prefix.
+            // Only the standard name gives it a standard-interface meaning here.
             Some(unsafe { prefix(entry)? })
         } else {
             None

@@ -121,10 +121,13 @@ pub fn exercise(
         owner.digest_update(
             ticket,
             b"abc",
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         let mut expected = before;
         *expected.entry("C_DigestUpdate").or_default() += 1;

@@ -325,9 +325,9 @@ impl ReadCall {
                 Storage::Query => (std::ptr::null_mut(), 0),
                 Storage::Buffer(bytes) => (bytes.pointer(), bytes.capacity()),
                 Storage::Template { start, count } => {
-                    // SAFETY: the measured child range is within this stable
+                    // The measured child descriptor range is within this stable
                     // allocation. An empty range may point one past its end.
-                    (unsafe { array.add(*start) }.cast(), template_size(*count)?)
+                    (array.wrapping_add(*start).cast(), template_size(*count)?)
                 }
             };
             // Child type is output-only. Expected types never select by name.

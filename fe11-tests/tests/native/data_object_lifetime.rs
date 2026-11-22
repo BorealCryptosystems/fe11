@@ -51,7 +51,14 @@ fn check(
         attribute: attribute.into(),
         plan: FlatAttributeReadPlan::Buffer { capacity },
     });
-    let values = session.read_flat_attributes(object, &requests, 64)?;
+    let values = session.read_flat_attributes(
+        object,
+        &requests,
+        Some(&fe11::ResourceOverrides {
+            flat_batch_bytes: Some(64),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     if values.calls()
         != AttributeBatchCalls::One(AttributeBatchCall {
             code: 0,
@@ -141,11 +148,14 @@ pub(super) fn execute<W: Write>(
                 .ok_or(Failure::Input("data_creator"))?
                 .create_native_object(
                     &fields,
-                    AttributeTemplateLimits {
-                        maximum_depth: 0,
-                        maximum_attributes: fields.len(),
-                        maximum_value_bytes: 256,
-                    },
+                    Some(&fe11::ResourceOverrides {
+                        templates: Some(AttributeTemplateLimits {
+                            maximum_depth: 0,
+                            maximum_attributes: fields.len(),
+                            maximum_value_bytes: 256,
+                        }),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )?,
         );
         Ok(())

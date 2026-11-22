@@ -6,23 +6,17 @@
     "component": {
       "type": "library",
       "name": "fe11",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "488a427412968b4cf5881396d77d58e5538301629492761a0ef1bc875adb8da4"
         }
       ]
     },
     "properties": [
       {
         "name": "scope",
-        "value": "Release source-package and dependency inventory, including the separate fe11-tests package, optional verification engine and target/build dependencies. Component inclusion does not imply dependency direction; fe11-tests depends on fe11."
+        "value": "Unreleased source composition and locked third-party dependency inventory. Candidate package hashes are established during packaging; no prior release archive identity is reused for changed components."
       },
       {
         "name": "dependency-identity",
@@ -685,70 +679,46 @@
     {
       "type": "library",
       "name": "fe11-sys",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "957bfd2d5312f1669aaeccef199b5c52943dd516e5420ca262218d3e2afdd664"
-        }
-      ],
-      "bom-ref": "pkg:cargo/fe11-sys@0.1.0"
+      "bom-ref": "pkg:cargo/fe11-sys@0.2.0"
     },
     {
       "type": "library",
       "name": "fe11-verify-engine-api",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "02c6f604b045e3e54bad74ae7eed71a33d6071fe536e52e1ce1587abf825adf7"
-        }
-      ],
-      "bom-ref": "pkg:cargo/fe11-verify-engine-api@0.1.0"
+      "bom-ref": "pkg:cargo/fe11-verify-engine-api@0.2.0"
     },
     {
       "type": "library",
       "name": "fe11-verify-engine",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "8c4fb12ca6599ccebda61cbdd2004f780ee4aec0d7ec1f177978972b41d063f2"
-        }
-      ],
-      "bom-ref": "pkg:cargo/fe11-verify-engine@0.1.0"
+      "bom-ref": "pkg:cargo/fe11-verify-engine@0.2.0"
     },
     {
       "type": "application",
       "name": "fe11-tests",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "bom-ref": "pkg:cargo/fe11-tests@0.1.1",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "8b397a04a9108965fcac29c03583deccaef9c45f0e6013130e43cfd7f5687165"
-        }
-      ]
+      "bom-ref": "pkg:cargo/fe11-tests@0.2.0"
     }
   ]
 }

@@ -86,10 +86,13 @@ fn check(
     let digest = session.digest(
         HashAlgorithm::Sha256,
         b"abc",
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
-        },
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     let known = hex(
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -106,10 +109,13 @@ fn check(
             EdDsaParameters::new(EdDsaVariant::Ed448, &[])?,
             b"abc",
             &case.input,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         ) {
             Err(Error::Rejected(RejectionReason::PublicVerification(
                 PublicVerificationRejection::EddsaInstanceAndKeyCurveDiffer,
@@ -129,10 +135,13 @@ fn check(
             key,
             b"abc",
             &case.input,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         ) {
             Err(Error::Rejected(RejectionReason::PublicVerification(
                 PublicVerificationRejection::NotAnEdwardsReference,

@@ -62,7 +62,19 @@ fn transition<W: Write>(
 ) -> std::result::Result<(), Failure> {
     let template = case.template();
     let batch = NonZeroUsize::new(2).ok_or(Failure::Input("search_batch"))?;
-    let start = || session.iter_native_objects(&template, case.limits(), batch);
+    let start = || {
+        session.iter_native_objects(
+            &template,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(case.limits()),
+                search: Some(fe11::SearchPlan {
+                    maximum_objects: None,
+                    batch_size: batch,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )
+    };
     let mut iterator = Some(start()?);
     let mut found = Vec::new();
     let result = (|| -> std::result::Result<(), Failure> {

@@ -209,11 +209,18 @@ impl AdvancedSession {
     /// If a successful native size query exceeds the bound, OutputSizeRejected
     /// retains that query's code, length and maximum. No state bytes are captured
     /// by that query and the library does not raise the maximum or repeat it.
+    /// # Resources read
+    /// `state_capture_bytes`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn start_state_capture(
         &self,
         ticket: &OperationTicket,
-        maximum_bytes: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<StateCaptureProgress> {
+        let maximum_bytes = crate::ResourceOverrides::state_capture_bytes(
+            resources,
+            self.resource_defaults().state_capture_bytes,
+        );
         self.capture_control(ticket, Some(maximum_bytes))
     }
     /// Observe at most one pending completion, then follow the selected pacing.

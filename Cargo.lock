@@ -102,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "fe11"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64ct",
  "crypto-bigint",
@@ -121,13 +121,11 @@ dependencies = [
 
 [[package]]
 name = "fe11-sys"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "957bfd2d5312f1669aaeccef199b5c52943dd516e5420ca262218d3e2afdd664"
+version = "0.2.0"
 
 [[package]]
 name = "fe11-tests"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "der",
  "fe11",
@@ -141,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "fe11-verify-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fe11-verify-engine-api",
  "openssl-sys",
@@ -150,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "fe11-verify-engine-api"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "find-msvc-tools"

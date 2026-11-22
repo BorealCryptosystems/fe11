@@ -136,18 +136,24 @@ fn body<W: Write>(
                     parameters,
                     MessageRoute::Single,
                     &[input],
-                    limits,
                     256,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 Owner::Advanced(s) => s.sign_native(
                     key,
                     parameters,
                     MessageRoute::Single,
                     &[input],
-                    limits,
                     256,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
             }
             .map(|v| v.as_bytes().to_vec());
@@ -167,12 +173,26 @@ fn body<W: Write>(
             maximum_total_bytes: vector.message.len(),
         };
         let result = match owner {
-            Owner::Session(s) => {
-                s.encrypt_native_rsa(key, parameters, &vector.message, 256, limits)
-            }
-            Owner::Advanced(s) => {
-                s.encrypt_native_rsa(key, parameters, &vector.message, 256, limits)
-            }
+            Owner::Session(s) => s.encrypt_native_rsa(
+                key,
+                parameters,
+                &vector.message,
+                256,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.encrypt_native_rsa(
+                key,
+                parameters,
+                &vector.message,
+                256,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         }
         .map(|v| v.as_bytes().to_vec());
         if let Some(bytes) = check_result(result, vector, report)? {

@@ -260,43 +260,63 @@ impl Session {
     /// Submit the exact template to C_CreateObject and return its native owner.
     /// No class, key type, visibility or protection attribute is read or inferred.
     /// The module decides template completeness, duplicates and native policy.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn create_native_object<'a>(
         &self,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectRef> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         execute(self, None, input, limits, &mut diagnostics)
     }
     /// Submit C_CopyObject with exact caller changes and native inheritance.
     /// No attribute read is required before or after the single copy call.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn copy_native_object<'a>(
         &self,
         source: &NativeObjectRef,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectRef> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         execute(self, Some(source), input, limits, &mut diagnostics)
     }
 }
 impl crate::AdvancedSession {
     /// Synchronous native creation with no descriptive reads or native asynchronous mode dispatch.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn create_native_object<'a>(
         &self,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectRef> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         execute(&self.session, None, input, limits, &mut diagnostics)
     }
     /// Synchronous native copy preserving the generic source lifetime.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn copy_native_object<'a>(
         &self,
         source: &NativeObjectRef,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectRef> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         execute(&self.session, Some(source), input, limits, &mut diagnostics)
     }

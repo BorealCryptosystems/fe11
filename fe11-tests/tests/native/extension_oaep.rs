@@ -134,8 +134,24 @@ impl<const NULL: bool> SingleKeyCase for Case<NULL> {
             maximum_total_bytes: v.ciphertext.len(),
         };
         let result = match owner {
-            Owner::Session(s) => s.execute_extension(request, input, limits, None),
-            Owner::Advanced(s) => s.execute_extension(request, input, limits, None),
+            Owner::Session(s) => s.execute_extension(
+                request,
+                input,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.execute_extension(
+                request,
+                input,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         }?;
         if result.as_bytes() != v.plaintext
             || result.provenance() != MechanismLayoutProvenance::CallerAssertedLayout

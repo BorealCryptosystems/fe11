@@ -87,12 +87,15 @@ pub fn execute(
                 NativeMacParameters::Full(NativeMacAlgorithm::SHA256_HMAC),
                 MessageRoute::Single,
                 &[b"abc"],
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
                 32,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             if mac.as_bytes() != case.expected_mac {
                 return Err(Failure::Oracle("shared_login_private_key_mac"));
@@ -120,7 +123,10 @@ pub fn execute(
             f.peer()?.set_native_attributes(
                 f.object()?,
                 &label_template(&f.changed),
-                limits(1, f.changed.len()),
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(1, f.changed.len())),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             let before = module.call_counts()?;
             stale(read(f.peer()?, f.object()?, &f.label))?;

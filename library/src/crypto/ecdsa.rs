@@ -44,6 +44,9 @@ impl Session {
     /// Verify PKCS#11 r||s over a message, with a mandatory hashing route.
     /// Both halves may be equally short (PKCS#11 §6.3.1); their exact bytes
     /// reach the module without padding or a retry using another encoding.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_ecdsa(
         &self,
         key: &VerificationKey,
@@ -51,8 +54,9 @@ impl Session {
         execution: HashExecution,
         message: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_ecdsa_parts(
@@ -68,6 +72,9 @@ impl Session {
     }
     /// Verify bounded message pieces. Combined mode uses real VerifyUpdate/Final;
     /// native-digest mode uses real DigestUpdate/Final followed by raw Verify.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_ecdsa_multipart(
         &self,
         key: &VerificationKey,
@@ -75,8 +82,9 @@ impl Session {
         execution: HashExecution,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_ecdsa_parts(
@@ -392,7 +400,6 @@ impl Session {
                         },
                     )?
                     .check(false)?;
-
             }
         } else {
             call.input.as_mut_slice()[..pieces[0].len()].copy_from_slice(pieces[0]);

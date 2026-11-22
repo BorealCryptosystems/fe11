@@ -254,9 +254,12 @@ pub(super) fn check(
                 mechanism(),
                 MessageRoute::Single,
                 &parts,
-                limits,
                 40,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             if signature.as_bytes().len() != 40 {
                 return Err(Failure::Oracle("generated_dsa_signature_width"));
@@ -267,8 +270,11 @@ pub(super) fn check(
                 MessageRoute::Single,
                 &parts,
                 signature.as_bytes(),
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
         } else {
             let second = pair(session, &parameters, false, &mut retained)?;

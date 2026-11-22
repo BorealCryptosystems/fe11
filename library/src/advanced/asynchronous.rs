@@ -9,6 +9,7 @@
 
 use super::{record, Operation, OperationBody};
 
+use crate::allocation::native::NativeAllocation;
 use crate::module::{SessionEntry, State};
 
 use crate::symmetric::memory::{Buffer, Credit};
@@ -24,12 +25,12 @@ use zeroize::Zeroize;
 mod fixed;
 use fixed::FixedOutput;
 
-fn name(function: &'static str) -> Result<Box<[u8; 40]>> {
+fn name(function: &'static str) -> Result<NativeAllocation<[u8; 40]>> {
     // Closed native function names, never caller-controlled strings or C pointers.
     record::Function::from_name(function)?;
     let mut result = Box::new([0; 40]);
     result[..function.len()].copy_from_slice(function.as_bytes());
-    Ok(result)
+    Ok(NativeAllocation::from_box(result))
 }
 
 pub(super) fn completed_objects(
@@ -123,8 +124,8 @@ pub(super) fn pending_function(operation: &Operation) -> Result<&'static str> {
 }
 
 pub(super) struct GetId {
-    name: Box<[u8; 40]>,
-    id: Box<CK_ULONG>,
+    name: NativeAllocation<[u8; 40]>,
+    id: NativeAllocation<CK_ULONG>,
     phase: GetIdPhase,
     _credit: Credit,
 }
@@ -187,7 +188,7 @@ impl GetId {
         let credit = prepaid.split(Self::allocation_bytes())?;
         Ok(Self {
             name: name(function)?,
-            id: Box::new(0),
+            id: NativeAllocation::from_box(Box::new(0)),
             phase: GetIdPhase::Prepared,
             _credit: credit,
         })
@@ -221,7 +222,7 @@ impl GetId {
         s.native.record("C_AsyncGetID")?;
         self.phase = GetIdPhase::Issued;
         // SAFETY: stable owned name and identifier, under session possession.
-        let rv = unsafe { call(entry.handle, self.name.as_mut_ptr(), &mut *self.id) };
+        let rv = unsafe { call(entry.handle, self.name.as_ptr().cast::<u8>(), self.id.as_ptr()) };
         self.phase = GetIdPhase::Returned(rv);
         s.native.observe_async_return(rv);
         let result =
@@ -244,7 +245,9 @@ impl GetId {
             s.native.mark_uncertain();
         }
         result.check(false)?;
-        Ok(*self.id) // zero is not assigned a special meaning by PKCS#11.
+        // SAFETY: check accepted this GetID's OK result, returning its storage.
+        // Zero is not assigned a special meaning by PKCS#11.
+        Ok(unsafe { self.id.as_ptr().read() })
     }
     pub(super) fn retains_native_memory(&self) -> bool {
         match self.phase {
@@ -263,7 +266,13 @@ impl GetId {
 
 impl Drop for GetId {
     fn drop(&mut self) {
-        self.id.as_mut().zeroize();
+        // SAFETY: detachment/restoration remove refused controls only when
+        // retains_native_memory is false. Issued/PENDING keep their ledger owner;
+        // GENERAL_ERROR sets sticky native uncertainty, whose close/drain gates
+        // prevent release and whose Finalize path forgets quarantined owners.
+        // execution_incomplete alone is not this proof. Drop therefore sees
+        // unsubmitted or returned storage and may erase the scalar.
+        unsafe { self.id.as_mut() }.zeroize();
     }
 }
 
@@ -280,11 +289,11 @@ enum JoinPhase {
 }
 pub(super) struct JoinedCall {
     function: &'static str,
-    name: Box<[u8; 40]>,
+    name: NativeAllocation<[u8; 40]>,
     id: CK_ULONG,
     output: Option<Buffer>,
     fixed: Option<FixedOutput>,
-    result: Box<CK_ASYNC_DATA>,
+    result: NativeAllocation<CK_ASYNC_DATA>,
     phase: JoinPhase,
     return_value: CK_RV,
     observed: Option<crate::native_return::protocol::ReturnCode>,
@@ -455,7 +464,7 @@ impl JoinedCall {
         let rv = unsafe {
             call(
                 entry.handle,
-                self.name.as_mut_ptr(),
+                self.name.as_ptr().cast::<u8>(),
                 self.id,
                 pointer,
                 length,
@@ -512,7 +521,7 @@ impl JoinedCall {
         self.phase = JoinPhase::Issued;
         // Scalars/object handles also arrive through CK_ASYNC_DATA. A no-output
         // call may ignore the initialized structure; no fabricated value is used.
-        let rv = unsafe { call(entry.handle, self.name.as_mut_ptr(), &mut *self.result) };
+        let rv = unsafe { call(entry.handle, self.name.as_ptr().cast::<u8>(), self.result.as_ptr()) };
         // Preserve the observed target code even when boundary validation
         // prevents take/project from ever being reached.
         self.return_value = rv;
@@ -529,8 +538,11 @@ impl JoinedCall {
             },
         )
         .inspect(|| {
-            if self.result.ulVersion != 0
-                || self.capacity().is_some() && self.result.pValue != self.output_pointer()
+            // SAFETY: PendingInspection invokes this closure only after native
+            // memory return. Copy the descriptor; do not reborrow a retained Box.
+            let result = unsafe { self.result.as_ptr().read() };
+            if result.ulVersion != 0
+                || self.capacity().is_some() && result.pValue != self.output_pointer()
             {
                 return Err(Error::Rejected(
                     crate::RejectionReason::AsynchronousExecution(
@@ -539,7 +551,7 @@ impl JoinedCall {
                 ));
             }
             if rv == CKR_OK {
-                if fixed_length.is_some_and(|length| self.result.ulValue != length) {
+                if fixed_length.is_some_and(|length| result.ulValue != length) {
                     return Err(Error::Rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::JoinedFixedOutputLength,
@@ -547,7 +559,7 @@ impl JoinedCall {
                     ));
                 }
                 if let Some(output) = &self.output {
-                    bounds::final_length(self.result.ulValue, output.capacity())?;
+                    bounds::final_length(result.ulValue, output.capacity())?;
                 }
             }
             Ok(())
@@ -582,8 +594,10 @@ impl JoinedCall {
                 may_have_effect: true,
             });
         }
-        if self.result.ulVersion != 0
-            || self.capacity().is_some() && self.result.pValue != self.output_pointer()
+        // SAFETY: the async_memory_returned gate above permits this copy.
+        let result = unsafe { self.result.as_ptr().read() };
+        if result.ulVersion != 0
+            || self.capacity().is_some() && result.pValue != self.output_pointer()
         {
             self.phase = JoinPhase::ReturnedUncertain;
             s.native.mark_uncertain();
@@ -595,7 +609,7 @@ impl JoinedCall {
         }
         if rv == CKR_OK {
             if let Some(fixed_length) = fixed_length {
-                if self.result.ulValue != fixed_length {
+                if result.ulValue != fixed_length {
                     self.phase = JoinPhase::ReturnedUncertain;
                     s.native.mark_uncertain();
                     return Err(Error::Rejected(
@@ -606,7 +620,7 @@ impl JoinedCall {
                 }
             }
             if let Some(output) = &mut self.output {
-                let length = match bounds::final_length(self.result.ulValue, output.capacity()) {
+                let length = match bounds::final_length(result.ulValue, output.capacity()) {
                     Ok(n) => n,
                     Err(e) => {
                         self.phase = JoinPhase::ReturnedUncertain;
@@ -661,11 +675,9 @@ impl JoinedCall {
         // Refusal outputs are not observations. The sentinels below remain
         // inaccessible through projection, which returns (rv, None) first.
         let (value, object, additional_object) = if self.return_value == CKR_OK {
-            (
-                self.result.ulValue,
-                self.result.hObject,
-                self.result.hAdditionalObject,
-            )
+            // SAFETY: Complete and memory return were checked before consumption.
+            let result = unsafe { self.result.as_ptr().read() };
+            (result.ulValue, result.hObject, result.hAdditionalObject)
         } else {
             (0, CK_INVALID_HANDLE, CK_INVALID_HANDLE)
         };
@@ -788,7 +800,7 @@ impl JoinStorage {
             id: self.plan.id,
             output,
             fixed,
-            result: Box::new(crate::native::output::async_data()),
+            result: NativeAllocation::from_box(Box::new(crate::native::output::async_data())),
             phase: JoinPhase::Prepared,
             return_value: CKR_PENDING,
             observed: None,

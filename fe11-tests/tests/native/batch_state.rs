@@ -151,10 +151,6 @@ pub fn execute<W: Write>(
                 },
                 MessageRoute::Single,
                 &[&[]],
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 12,
-                },
                 CipherOutputPlan::Buffer {
                     capacity: if batch_capacity::selected(&case.action, true).is_some() {
                         15
@@ -162,6 +158,13 @@ pub fn execute<W: Write>(
                         16
                     },
                 },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 12,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?
         } else if batch_capacity::selected(&case.action, false).is_some() {
             batch_capacity::start_digest(&module, owner)?
@@ -169,10 +172,13 @@ pub fn execute<W: Write>(
             owner.digest_native(
                 NativeDigestAlgorithm::Sha256,
                 &[b"abc"],
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?
         });
         one_step(&module, &before)?;
@@ -200,7 +206,13 @@ pub fn execute<W: Write>(
                 "capture" => {
                     // Cooperative capture prepares its observation before the
                     // native state query. Ready is progress, not a saved state.
-                    match owner.start_state_capture(ticket, 4096)? {
+                    match owner.start_state_capture(
+                        ticket,
+                        Some(&fe11::ResourceOverrides {
+                            state_capture_bytes: Some(4096),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )? {
                         StateCaptureProgress::Ready => (),
                         _ => return Err(Failure::Oracle("batch_capture_initial_progress")),
                     }

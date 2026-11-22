@@ -7,6 +7,7 @@ use crate::{
 };
 use fe11_sys::{CK_OTP_PARAM, CK_OTP_PARAMS, CK_ULONG};
 use std::mem::{align_of, offset_of, size_of};
+use zeroize::Zeroize;
 
 pub(super) struct Parameters<'a, 'p> {
     parameters: &'a [NativeOtpParameter<'p>],
@@ -134,11 +135,7 @@ impl Recipe for Parameters<'_, '_> {
                 let result = copy_range(&raw, offset, target);
                 // Numeric input is caller-owned; erase this additional scalar
                 // representation after copying into the credited native graph.
-                for byte in &mut raw {
-                    // SAFETY: a unique reference to a live initialized byte.
-                    unsafe { std::ptr::write_volatile(byte, 0) };
-                }
-                std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+                raw.zeroize();
                 result
             }
         }

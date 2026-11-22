@@ -53,12 +53,15 @@ pub(super) fn check<W: Write>(
             params,
             MessageRoute::Single,
             &[handshake.as_slice()],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: handshake.len(),
-            },
             12,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: handshake.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         );
         return match result {
             Err(

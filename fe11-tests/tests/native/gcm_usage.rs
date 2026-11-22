@@ -61,14 +61,32 @@ impl SingleKeyCase for Usage {
         };
         let (result, function) = if v.encrypt {
             (
-                s.encrypt_classic_aead(key, v.parameters(), MessageRoute::Single, &input, limits)
-                    .map(|_| ()),
+                s.encrypt_classic_aead(
+                    key,
+                    v.parameters(),
+                    MessageRoute::Single,
+                    &input,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
+                .map(|_| ()),
                 "C_EncryptInit",
             )
         } else {
             (
-                s.decrypt_classic_aead(key, v.parameters(), MessageRoute::Single, &input, limits)
-                    .map(|_| ()),
+                s.decrypt_classic_aead(
+                    key,
+                    v.parameters(),
+                    MessageRoute::Single,
+                    &input,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
+                .map(|_| ()),
                 "C_DecryptInit",
             )
         };

@@ -58,8 +58,19 @@ impl Drop for Key {
     }
 }
 fn native_x64_view() -> Probe<u32> {
-    // SAFETY: every field admits zero; the exact repr(C) Win32 output is writable.
-    let mut info: SystemInfo = unsafe { std::mem::zeroed() };
+    let mut info = SystemInfo {
+        architecture: 0,
+        reserved: 0,
+        page_size: 0,
+        minimum_address: std::ptr::null_mut(),
+        maximum_address: std::ptr::null_mut(),
+        active_processor_mask: 0,
+        processor_count: 0,
+        processor_type: 0,
+        allocation_granularity: 0,
+        processor_level: 0,
+        processor_revision: 0,
+    };
     // SAFETY: the exclusive stack output has the SYSTEM_INFO layout and remains
     // alive for this synchronous Win32 call, which retains no pointer.
     unsafe {

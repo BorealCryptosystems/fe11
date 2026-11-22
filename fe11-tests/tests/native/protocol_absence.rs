@@ -136,24 +136,54 @@ fn invoke(
         return match action {
             "kip-mac-sign" => reject_at(
                 match owner {
-                    Owner::Session(s) => {
-                        s.compute_native_kip_mac(key, parameters, &input, limits, 32, None)
-                    }
-                    Owner::Advanced(s) => {
-                        s.compute_native_kip_mac(key, parameters, &input, limits, 32, None)
-                    }
+                    Owner::Session(s) => s.compute_native_kip_mac(
+                        key,
+                        parameters,
+                        &input,
+                        32,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
+                    Owner::Advanced(s) => s.compute_native_kip_mac(
+                        key,
+                        parameters,
+                        &input,
+                        32,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
                 },
                 "C_SignInit",
                 false,
             ),
             "kip-mac-verify" => reject_at(
                 match owner {
-                    Owner::Session(s) => {
-                        s.verify_native_kip_mac(key, parameters, &input, &[0; 32], limits)
-                    }
-                    Owner::Advanced(s) => {
-                        s.verify_native_kip_mac(key, parameters, &input, &[0; 32], limits)
-                    }
+                    Owner::Session(s) => s.verify_native_kip_mac(
+                        key,
+                        parameters,
+                        &input,
+                        &[0; 32],
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
+                    Owner::Advanced(s) => s.verify_native_kip_mac(
+                        key,
+                        parameters,
+                        &input,
+                        &[0; 32],
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
                 },
                 "C_VerifyInit",
                 false,
@@ -254,8 +284,22 @@ fn invoke(
             maximum_total_bytes: 14,
         };
         let result = match owner {
-            Owner::Session(s) => s.derive_tls_prf(key, request, limits),
-            Owner::Advanced(s) => s.derive_tls_prf(key, request, limits),
+            Owner::Session(s) => s.derive_tls_prf(
+                key,
+                request,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.derive_tls_prf(
+                key,
+                request,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         };
         return reject(result, false);
     }

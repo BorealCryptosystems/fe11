@@ -1,4 +1,4 @@
-# fe11 0.1.1
+# fe11 0.2.0
 
 Rust PKCS#11 interface with owned sessions, objects and operation buffers.
 Maintained by Boreal Cryptosystems; Apache-2.0; Rust 1.81 minimum.
@@ -6,13 +6,23 @@ Supported targets: x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc.
 
 ```toml
 [dependencies]
-fe11 = "0.1.1"
+fe11 = "0.2.0"
 ```
 
 The application selects a trusted native module whose ABI matches the bindings.
 It controls mechanisms and policy. Native operations execute through that module.
 The optional verification engine supplies explicitly selected software public-key
 verification and hashing through a separate component.
+
+## Resource configuration in 0.2.0
+
+Configure resource preferences once when opening a module. Operations use the
+same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
+for a reusable override. Explicit capacities, operation plans and native
+parameters retain their contracts. See [resource configuration and migration](docs/resources.md).
+
+This source version is under development. Validation results below identify the
+published version they cover.
 
 ## Operations and ownership
 
@@ -33,8 +43,8 @@ Start with [getting started](docs/getting-started.md), [the overview](docs/overv
 [ownership guarantees](docs/ownership.md) and [error recovery](docs/error-recovery.md).
 The [How To guides](docs/how-to/index.md) cover setup, authentication, hashing,
 AES-GCM, keys and signatures, public verification, ML-DSA, SLH-DSA and ML-KEM.
-The [API reference](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/index.html)
-specifies method contracts and unsafe obligations.
+The [published 0.1.1 API reference](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/index.html)
+specifies that release's method contracts and unsafe obligations.
 
 ## Compiler compatibility and tests
 
@@ -45,6 +55,6 @@ compatible versions of those packages; review the combined graph when updating
 dependencies. Fresh-resolution checks apply to the registry state at validation
 time and do not guarantee every future resolution.
 
-The separate `fe11-tests = 0.1.1` source package contains public API contracts,
+The separate `fe11-tests = 0.2.0` source package contains public API contracts,
 native scenarios and reference vectors. Its README describes how to run it.
 Security contact: security@borealcryptosystems.com.

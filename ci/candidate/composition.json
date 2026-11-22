@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "state": "pending-packaging",
+  "mode": "candidate",
+  "packages": {
+    "fe11": {
+      "sha256": null,
+      "files": {}
+    },
+    "fe11-sys": {
+      "sha256": null,
+      "files": {}
+    },
+    "fe11-verify-engine-api": {
+      "sha256": null,
+      "files": {}
+    },
+    "fe11-verify-engine": {
+      "sha256": null,
+      "files": {}
+    },
+    "fe11-tests": {
+      "sha256": null,
+      "files": {}
+    }
+  },
+  "source_commits": {
+    "fe11": null,
+    "fe11-sys": null
+  }
+}

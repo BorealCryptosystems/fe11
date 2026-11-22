@@ -1,6 +1,8 @@
-# Fe11 public test suite 0.1.1
+# Fe11 public test suite 0.2.0
 
-This source package exercises the public Rust API of Fe11 0.1.1 and its
+Source composition: **0.2.0** (under development), minimum Rust **1.81**.
+
+This source package exercises the public Rust API of Fe11 0.2.0 and its
 interoperability with SoftHSM. It includes local contracts, native scenarios,
 attributed reference vectors and the runner used to interpret each result.
 Minimum Rust is 1.81; the validation matrix also includes Rust 1.100.
@@ -14,7 +16,8 @@ cargo test --locked -p fe11-tests --test local
 ```
 
 From an extracted crate, use the included lockfile and the same command. It pins
-the released `fe11 = 0.1.1` dependency. To intentionally resolve a new dependency
+the exact `fe11 = 0.2.0` dependency. Before publication, use the repository's
+candidate composition recipe to select the matching extracted packages. To intentionally resolve a new dependency
 graph, run `cargo generate-lockfile` first and record the resulting lockfile.
 
 ## Native scenarios

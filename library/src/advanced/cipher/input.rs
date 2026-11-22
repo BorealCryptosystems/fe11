@@ -452,12 +452,16 @@ impl Session {
     }
     /// Submit one exact Update, including an empty fragment. A capacity result
     /// retains these bytes; resize and poll that ticket instead of resubmitting.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn cipher_update(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = poll::PollDiagnostics::default();
         submit(
@@ -520,12 +524,16 @@ impl AdvancedSession {
         )
     }
     /// Submit one exact fragment using the selected native-dispatch pacing.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn cipher_update(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = poll::PollDiagnostics::default();
         submit(

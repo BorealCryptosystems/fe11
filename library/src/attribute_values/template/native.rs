@@ -38,10 +38,10 @@ impl ReadCall {
                 Storage::Query => (std::ptr::null_mut(), None),
                 Storage::Buffer(bytes) => (bytes.pointer(), Some(bytes.capacity())),
                 Storage::Template { start, count } => {
-                    // SAFETY: this is our original, measured child range; the
+                    // This is our original, measured child descriptor range; the
                     // returned pValue is only compared, never dereferenced.
                     (
-                        unsafe { array.add(*start) }.cast(),
+                        array.wrapping_add(*start).cast(),
                         Some(*count * size_of::<CK_ATTRIBUTE>()),
                     )
                 }

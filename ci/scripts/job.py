@@ -14,13 +14,14 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 11):
     raise SystemExit("Python 3.11 or later is required")
 
-from common import Job, diagnostic, digest, extract, save
+from common import Job, diagnostic, digest, save
 import documentation
 import public_contracts
 import native
 import rust_toolchain
+import candidate_packages
+from candidate_inputs import VERSION, EXPECTED
 
-SYS_SHA = "957bfd2d5312f1669aaeccef199b5c52943dd516e5420ca262218d3e2afdd664"
 
 
 def identity(job):
@@ -44,16 +45,14 @@ def identity(job):
 
 
 def standalone_sys(job):
-    archive = job.root / "fe11-sys.crate"
-    job.fetch("https://static.crates.io/crates/fe11-sys/fe11-sys-0.1.0.crate", archive, SYS_SHA)
-    extract(archive, job.root / "sys")
-    source = job.root / "sys/fe11-sys-0.1.0"
+    source = job.candidate_packages["fe11-sys"]
     manifest = str(source / "Cargo.toml")
+    cargo = job.toolchain / "bin" / ("cargo.exe" if os.name == "nt" else "cargo")
     for action in ("build", "doc"):
-        job.cargo("standalone-sys-" + action, action, "--manifest-path", manifest, "--locked", "--release",
-                  *(["--no-deps"] if action == "doc" else []))
-    job.cargo("standalone-sys-doctest", "test", "--manifest-path", manifest, "--locked", "--release", "--doc")
-    save(job.reports / "sys.json", {"version": "0.1.0", "crate_sha256": SYS_SHA,
+        job.run("standalone-sys-" + action, [cargo, action, "--manifest-path", manifest, "--locked", "--release",
+                  *(["--no-deps"] if action == "doc" else [])])
+    job.run("standalone-sys-doctest", [cargo, "test", "--manifest-path", manifest, "--locked", "--release", "--doc"])
+    save(job.reports / "sys.json", {"version": VERSION, "crate_sha256": EXPECTED["fe11-sys"],
         "cargo_lock_sha256": digest(source / "Cargo.lock"), "standalone": True})
 
 
@@ -81,6 +80,7 @@ def main():
     cause = "none"
     try:
         identity(job)
+        candidate_packages.prepare(job)
         native.msvc(job)
         rust_toolchain.install(job)
         if args.mode == "native-kit":

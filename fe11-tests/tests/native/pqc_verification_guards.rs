@@ -94,9 +94,27 @@ fn check(
     };
     let before = module.call_counts()?;
     let result = if case.action.starts_with("multipart_") {
-        session.verify_pqc_multipart(key, &parameters, &[message], &case.signature, limits)
+        session.verify_pqc_multipart(
+            key,
+            &parameters,
+            &[message],
+            &case.signature,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )
     } else {
-        session.verify_pqc(key, &parameters, message, &case.signature, limits)
+        session.verify_pqc(
+            key,
+            &parameters,
+            message,
+            &case.signature,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )
     };
     let expected = match case.action.as_str() {
         "multipart_prehash" => Error::Unsupported(UnsupportedReason::PostQuantumKeys(
@@ -128,10 +146,13 @@ fn check(
     let digest = session.digest(
         HashAlgorithm::Sha256,
         b"abc",
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
-        },
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     let expected = hex(
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",

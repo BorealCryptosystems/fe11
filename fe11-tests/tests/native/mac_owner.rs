@@ -63,18 +63,24 @@ impl Owner {
                 NativeMacParameters::Full(algorithm),
                 route,
                 parts,
-                limits,
                 capacity,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Self::Advanced(session) => session.compute_native_mac(
                 key,
                 NativeMacParameters::Full(algorithm),
                 route,
                 parts,
-                limits,
                 capacity,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }
     }
@@ -95,8 +101,11 @@ impl Owner {
                 route,
                 parts,
                 tag,
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Self::Advanced(session) => session.verify_native_mac(
                 key,
@@ -104,8 +113,11 @@ impl Owner {
                 route,
                 parts,
                 tag,
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }
     }

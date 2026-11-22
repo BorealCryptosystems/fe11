@@ -44,7 +44,14 @@ pub(super) fn check<W: Write>(
             _ => 0,
         })
         .sum();
-    let batch = session.read_flat_attributes(key, &requests, budget)?;
+    let batch = session.read_flat_attributes(
+        key,
+        &requests,
+        Some(&fe11::ResourceOverrides {
+            flat_batch_bytes: Some(budget),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     let AttributeBatchCalls::One(call) = batch.calls() else {
         return Err(Failure::Oracle("mixed_single_native_call"));
     };

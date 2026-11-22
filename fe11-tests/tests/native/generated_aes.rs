@@ -74,13 +74,25 @@ fn round_trip<W: Write>(
         parameters(),
         MessageRoute::Single,
         &[plaintext],
-        limits(),
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits()),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if envelope.as_bytes().len() != plaintext.len() + 16 {
         return Err(Failure::Oracle("gcm_envelope_length"));
     }
     let decrypt = |bytes: &[u8]| {
-        session.decrypt_classic_aead(&key, parameters(), MessageRoute::Single, &[bytes], limits())
+        session.decrypt_classic_aead(
+            &key,
+            parameters(),
+            MessageRoute::Single,
+            &[bytes],
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )
     };
     if decrypt(envelope.as_bytes())?.as_bytes() != plaintext {
         return Err(Failure::Oracle("gcm_plaintext"));
@@ -126,7 +138,16 @@ fn search(session: &Session, id: &[u8], owned: &mut Option<CreatedObjectSet>) ->
         owned,
     )?;
     let query = [attr(StandardAttribute::ID, Bytes(id))];
-    let lookup = || session.find_native_objects(&query, template_limits(), search_plan());
+    let lookup = || {
+        session.find_native_objects(
+            &query,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(template_limits()),
+                search: Some(search_plan()),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )
+    };
     if lookup()?.as_slice().len() != 1 {
         return Err(Failure::Oracle("session_key_unique_by_id"));
     }

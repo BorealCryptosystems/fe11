@@ -163,8 +163,8 @@ Local detection/handling phase and implementation owner:
 Local detection/handling phase and implementation owner:
 
 - `need` (module-level helper) — `src/advanced/output_preparation.rs`. Enclosing match alternative: `(_, Family::Digest)`.
-- `OperationTicket::digest_output_requirement` — `src/advanced/digest/control.rs`.
-- `Session::take_digest_ticket` — `src/advanced/digest/control.rs`.
+- `OperationTicket::digest_output_requirement` — `src/advanced/digest/control/api.rs`.
+- `Session::take_digest_ticket` — `src/advanced/digest/control/api.rs`.
 - `validate_injection` (module-level helper) — `src/advanced/digest/control/injection.rs`.
 - `OperationTicket::digest_progress` — `src/advanced.rs`. Enclosing match alternative: `_`.
 
@@ -844,7 +844,7 @@ Local detection/handling phase and implementation owner:
 
 - `replace` (module-level helper) — `src/advanced/output_preparation.rs`. Enclosing match alternative: `Family::Digest`.
 - `finish` (module-level helper) — `src/advanced/digest/control.rs`. Enclosing true branch: `operation.id != ticket.id`.
-- `OperationTicket::digest_output_requirement` — `src/advanced/digest/control.rs`. Enclosing true branch: `operation.id != self.id`.
+- `OperationTicket::digest_output_requirement` — `src/advanced/digest/control/api.rs`. Enclosing true branch: `operation.id != self.id`.
 - `inject` (module-level helper) — `src/advanced/digest/control/injection.rs`. Enclosing true branch: `operation.id != ticket.id`.
 
 

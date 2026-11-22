@@ -259,6 +259,7 @@ pub(crate) struct Inner {
     pub(crate) session_policy: crate::SessionPolicy,
     pub(crate) session_ledger: Arc<crate::session_budget::SessionLedger>,
     pub(crate) crypto_options: crate::CryptoOptions,
+    pub(crate) resources: crate::ResourceDefaults,
     pub(crate) verify_engine: Option<crate::VerifyEngine>,
     pub(crate) symmetric_budget: Arc<crate::symmetric::memory::Budget>,
     pub(crate) context_wakes: Arc<crate::admission_wait::ContextWakes>,

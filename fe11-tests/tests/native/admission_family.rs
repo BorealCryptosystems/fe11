@@ -209,10 +209,13 @@ fn check(
                 },
                 &[b"abc"],
                 MessageRoute::Single,
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             RejectionReason::SymmetricParameters(
                 SymmetricParametersRejection::AeadRequiresAnAdmittedSecretKey,

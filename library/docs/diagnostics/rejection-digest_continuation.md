@@ -60,7 +60,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Session::finish_digest` — `src/advanced/digest/control.rs`. Enclosing match alternative: `_`.
+- `Session::finish_digest` — `src/advanced/digest/control/api.rs`. Enclosing match alternative: `_`.
 
 
 <a id="cause-ConsumedDigestTicket"></a>
@@ -70,7 +70,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `OperationTicket::digest_output_requirement` — `src/advanced/digest/control.rs`. Enclosing true branch: `self.id == 0`.
+- `OperationTicket::digest_output_requirement` — `src/advanced/digest/control/api.rs`. Enclosing true branch: `self.id == 0`.
 
 
 <a id="cause-DeclarationOnATypedDigest"></a>
@@ -121,7 +121,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Session::take_digest_ticket` — `src/advanced/digest/control.rs`. Enclosing true branch: `body.observer != super::Observer::Session`.
+- `Session::take_digest_ticket` — `src/advanced/digest/control/api.rs`. Enclosing true branch: `body.observer != super::super::Observer::Session`.
 
 
 <a id="cause-DigestDeclarationFamily"></a>
@@ -626,7 +626,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Session::finish_extension_digest_stream` — `src/advanced/digest/control.rs`. Enclosing match alternative: `_`.
+- `Session::finish_extension_digest_stream` — `src/advanced/digest/control/api.rs`. Enclosing match alternative: `_`.
 
 
 <a id="cause-NativeDigestInputChanged"></a>
@@ -646,7 +646,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Session::finish_native_digest` — `src/advanced/digest/control.rs`. Enclosing match alternative: `_`.
+- `Session::finish_native_digest` — `src/advanced/digest/control/api.rs`. Enclosing match alternative: `_`.
 
 
 <a id="cause-OperationFailedExplicitCleanupRequired"></a>

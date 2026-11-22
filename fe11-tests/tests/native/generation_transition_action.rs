@@ -30,11 +30,13 @@ fn finish_retained<W: Write>(
     report: &mut Report<W>,
 ) -> std::result::Result<(), Failure> {
     match f.finish(module, c) {
-        Err(Failure::Product(error @ Error::Native {
-            function: "C_GenerateKeyPair",
-            code,
-            ..
-        })) if code == fe11_sys::CKR_MECHANISM_INVALID as u64
+        Err(Failure::Product(
+            error @ Error::Native {
+                function: "C_GenerateKeyPair",
+                code,
+                ..
+            },
+        )) if code == fe11_sys::CKR_MECHANISM_INVALID as u64
             && f.observes_pair_return()
             && f.generation_returns.last() == Some(&code) =>
         {
@@ -118,7 +120,10 @@ pub fn execute<W: Write>(
                     f.ticket
                         .as_ref()
                         .ok_or(Failure::Input("generation_ticket"))?,
-                    4096,
+                    Some(&fe11::ResourceOverrides {
+                        state_capture_bytes: Some(4096),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map_err(Failure::from);
             let reason = if retired {
@@ -126,8 +131,7 @@ pub fn execute<W: Write>(
             } else if consumed {
                 used
             } else if f.observes_pair_return()
-                && f.generation_returns.last()
-                    == Some(&(fe11_sys::CKR_MECHANISM_INVALID as u64))
+                && f.generation_returns.last() == Some(&(fe11_sys::CKR_MECHANISM_INVALID as u64))
             {
                 // A completed native refusal reaches the ownership guard
                 // before the operation-family capture check.

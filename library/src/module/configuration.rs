@@ -67,6 +67,8 @@ pub struct ModuleOptions {
     pub interface: InterfaceSelection,
     /// Crypto resource limits and representation semantics.
     pub crypto_options: CryptoOptions,
+    /// Immutable resource preferences inherited by operations unless overridden.
+    pub resources: crate::ResourceDefaults,
     /// Local module and token session limits.
     pub session_policy: SessionPolicy,
     /// Aggregate budget for owned buffers and derivation metadata.
@@ -91,6 +93,7 @@ pub struct ModuleBuilder {
     object_limits: ObjectLimits,
     interface: InterfaceSelection,
     crypto_options: CryptoOptions,
+    resources: crate::ResourceDefaults,
     verify_engine: Option<crate::VerifyEngine>,
     session_policy: SessionPolicy,
     symmetric_limits: SymmetricLimits,
@@ -126,6 +129,7 @@ impl Module {
             object_limits: options.object_limits,
             interface: options.interface,
             crypto_options: options.crypto_options,
+            resources: options.resources,
             verify_engine: None,
             session_policy: options.session_policy,
             symmetric_limits: options.symmetric_limits,
@@ -135,6 +139,13 @@ impl Module {
 }
 
 impl ModuleBuilder {
+    /// Replace inherited resource preferences before opening the module.
+    /// This selects values only; unused preferences are not validated or reserved.
+    pub fn resource_defaults(mut self, values: crate::ResourceDefaults) -> Self {
+        self.resources = values;
+        self
+    }
+
     /// Initialize once and return a lifecycle owner plus an ordinary client.
     /// All subsequent clients share the same table, dispatch and resource domain.
     /// Use the owner for explicit global actions; dropping a client never
@@ -367,6 +378,7 @@ impl ModuleBuilder {
             self.object_limits,
             self.interface,
             self.crypto_options,
+            self.resources,
             self.session_policy,
             self.symmetric_limits,
             self.chacha_nonce_length_encoding,

@@ -83,8 +83,24 @@ fn start(module: &Module, owner: &Owner) -> std::result::Result<(), Failure> {
         maximum_total_bytes: 3,
     };
     too_small(match owner {
-        Owner::Session(s) => s.execute_extension(request, input, limits, None),
-        Owner::Advanced(s) => s.execute_extension(request, input, limits, None),
+        Owner::Session(s) => s.execute_extension(
+            request,
+            input,
+            None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
+        Owner::Advanced(s) => s.execute_extension(
+            request,
+            input,
+            None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
     })
 }
 fn take(owner: &Owner) -> Result<OperationTicket> {
@@ -142,8 +158,22 @@ fn check(
         };
         refusal(
             match owner {
-                Owner::Session(s) => s.digest_update(ticket, b"d", limits),
-                Owner::Advanced(s) => s.digest_update(ticket, b"d", limits),
+                Owner::Session(s) => s.digest_update(
+                    ticket,
+                    b"d",
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
+                Owner::Advanced(s) => s.digest_update(
+                    ticket,
+                    b"d",
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
             },
             DigestContinuationRejection::DigestInputPhase,
         )?;

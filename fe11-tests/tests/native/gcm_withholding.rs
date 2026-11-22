@@ -102,10 +102,13 @@ impl SingleKeyCase for Vector {
         let progress = session.cipher_update(
             &mut ticket,
             &self.ciphertext,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: self.ciphertext.len(),
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: self.ciphertext.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         match progress {
             OperationProgress::Ready if self.plaintext.is_empty() => (),

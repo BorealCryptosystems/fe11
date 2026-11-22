@@ -36,6 +36,9 @@ impl Session {
     /// family. Signature, input and parameters remain owned through completion.
     /// An empty multipart list makes no Update calls. Errors remain native;
     /// no signature-length policy, implicit prehash, or fallback is added.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_at_init(
         &self,
         key: &NativeObjectRef,
@@ -43,9 +46,10 @@ impl Session {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
         authentication: Option<ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_at_init_with_diagnostics(
@@ -176,6 +180,9 @@ impl Session {
 }
 impl crate::AdvancedSession {
     /// Synchronous signature-bearing verification through the common owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_at_init(
         &self,
         key: &NativeObjectRef,
@@ -183,9 +190,10 @@ impl crate::AdvancedSession {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
         authentication: Option<ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_at_init_with_diagnostics(

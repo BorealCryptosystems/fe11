@@ -141,10 +141,13 @@ fn action<W: Write>(
                     .subject()?
                     .digest_sha256(
                         &[b"abc"],
-                        InputLimits {
-                            maximum_parts: 1,
-                            maximum_total_bytes: 2,
-                        },
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(InputLimits {
+                                maximum_parts: 1,
+                                maximum_total_bytes: 2,
+                            }),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ())
                     .map_err(Failure::from),
@@ -340,7 +343,13 @@ fn action<W: Write>(
                 .ok_or(Failure::Input("digest_ticket"))?;
             let result = fixture
                 .subject()?
-                .start_state_capture(ticket, 4096)
+                .start_state_capture(
+                    ticket,
+                    Some(&fe11::ResourceOverrides {
+                        state_capture_bytes: Some(4096),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ());
             if state == State::Closed {
                 rejected(result.map_err(Failure::from), closed)?;

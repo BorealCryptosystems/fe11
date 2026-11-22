@@ -64,7 +64,10 @@ impl Operation {
                         cipher,
                         route,
                         &input,
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
             ),
@@ -76,19 +79,44 @@ impl Operation {
                         cipher,
                         route,
                         &input,
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
             ),
             Self::Sign => (
                 "C_SignInit",
                 session
-                    .compute_native_mac(key, mac, route, &input, limits, 32, None)
+                    .compute_native_mac(
+                        key,
+                        mac,
+                        route,
+                        &input,
+                        32,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )
                     .map(|_| ()),
             ),
             Self::Verify => (
                 "C_VerifyInit",
-                session.verify_native_mac(key, mac, route, &input, &[0; 32], limits, None),
+                session.verify_native_mac(
+                    key,
+                    mac,
+                    route,
+                    &input,
+                    &[0; 32],
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
             ),
             Self::Wrap | Self::Unwrap => {
                 // A separate extractable target keeps the key permission as the only fault.
@@ -99,7 +127,10 @@ impl Operation {
                 });
                 let target = session.create_native_object(
                     &attributes,
-                    key_wrap_fixture::limits(attributes.len(), block.len()),
+                    Some(&fe11::ResourceOverrides {
+                        templates: Some(key_wrap_fixture::limits(attributes.len(), block.len())),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )?;
                 let observation = self.transport(session, key, &target);
                 session.destroy_native_object(&target)?;
@@ -174,7 +205,10 @@ fn unexpected_creation(
     Err(Failure::Oracle("disabled_generated_key_usage_accepted"))
 }
 
-fn check_refusal(function: &'static str, result: fe11::Result<()>) -> std::result::Result<(), Failure> {
+fn check_refusal(
+    function: &'static str,
+    result: fe11::Result<()>,
+) -> std::result::Result<(), Failure> {
     match result {
         Err(Error::Native {
             function: origin,

@@ -180,9 +180,13 @@ pub fn execute<W: Write>(
             }
         }
         "capture" => {
-            let result = f
-                .subject()?
-                .start_state_capture(f.ticket.as_ref().ok_or(Failure::Input("gcm_ticket"))?, 4096);
+            let result = f.subject()?.start_state_capture(
+                f.ticket.as_ref().ok_or(Failure::Input("gcm_ticket"))?,
+                Some(&fe11::ResourceOverrides {
+                    state_capture_bytes: Some(4096),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            );
             if retired {
                 rejected(result.map_err(Failure::from), closed)?;
             } else if consumed {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Stable ownership of descriptors and output slots across a native call.
-use crate::{error::check, Error, Result};
+use crate::{allocation::native::NativeAllocation, error::check, Error, Result};
 
 mod logout;
 mod replacement;
@@ -20,11 +20,11 @@ pub(crate) struct NativeFrame<T> {
     // Only consuming into_inner or Drop takes the body, so every live borrow
     // still has Some. Disposition separately forbids inspection while native
     // memory return is unproven, even though the retained body remains present.
-    body: Option<Box<[T]>>,
+    body: Option<NativeAllocation<[T]>>,
     disposition: Cell<Disposition>,
     call: Cell<CallPhase>,
     scope: CallScope,
-    recovery: Option<fn(Box<[T]>, Disposition, CallPhase)>,
+    recovery: Option<fn(NativeAllocation<[T]>, Disposition, CallPhase)>,
     // Bare discovery/open frames have no Entry/token recovery owner. Their
     // image must remain pinned even if explicit Finalize later returns OK.
     quarantined_image: Option<std::sync::Arc<super::image::LoadedImage>>,
@@ -78,7 +78,7 @@ impl<T> crate::module::TokenCallFrame<'_, T> {
 
 /// Independent stable storage lets a returned-but-active sequence release its
 /// borrowed call guards without moving any address previously given to C.
-pub(crate) struct CallData<T>(Box<[crate::session::recovery::Stored<T>; 1]>);
+pub(crate) struct CallData<T>(NativeAllocation<[crate::session::recovery::Stored<T>; 1]>);
 impl<T> CallData<T> {
     fn new(data: T) -> Result<Self> {
         let mut values = Vec::new();
@@ -92,32 +92,39 @@ impl<T> CallData<T> {
             .into_boxed_slice()
             .try_into()
             .unwrap_or_else(|_| unreachable!("one native data value"));
-        Ok(Self(values))
+        Ok(Self(NativeAllocation::from_box(values)))
     }
     pub(crate) fn into_inner(self) -> T {
-        let [value] = *self.0;
+        // SAFETY: consuming callers have disarmed the frame after restitution.
+        let [value] = *unsafe { self.0.into_box() };
         value.into_inner()
     }
 }
 impl<T> Deref for CallData<T> {
     type Target = T;
     fn deref(&self) -> &T {
-        self.0[0].value()
+        // SAFETY: call inspection is allowed only before dispatch or after
+        // memory return. Borrow only value, never its recovery metadata.
+        unsafe { &*crate::session::recovery::Stored::value_pointer(self.0.as_ptr()) }
     }
 }
 impl<T> DerefMut for CallData<T> {
     fn deref_mut(&mut self) -> &mut T {
-        self.0[0].value_mut()
+        // SAFETY: the surrounding frame/returned owner establishes exclusive
+        // access to value. Retained links do not use this projection.
+        unsafe { &mut *crate::session::recovery::Stored::value_pointer(self.0.as_ptr()) }
     }
 }
 
 fn recover_session<'a, T: Send + 'static, G>(
-    body: Box<[SessionFrame<'a, T, G>]>,
+    body: NativeAllocation<[SessionFrame<'a, T, G>]>,
     disposition: Disposition,
     call: CallPhase,
 ) {
     use crate::session::recovery::Lifetime;
-    let access = &body[0].access;
+    // SAFETY: C never receives this coordination envelope, only CallData
+    // addresses in a separate allocation. No payload reference is created.
+    let access = unsafe { &body.as_ref()[0].access };
     let lifetime = match call {
         CallPhase::Returned(CKR_PENDING) => Lifetime::Pending,
         CallPhase::Returned(_) if disposition == Disposition::Uncompleted => Lifetime::Quarantined,
@@ -132,12 +139,14 @@ fn recover_session<'a, T: Send + 'static, G>(
             return;
         }
     };
+    // SAFETY: only the unaddressed coordination envelope is reconstructed.
+    // The still-lent CallData allocation stays raw throughout this transfer.
     let SessionFrame {
         data,
         access,
         recovery,
-    } = body.into_vec().pop().expect("one session frame");
-    // Coercion to a trait object does not allocate or move the boxed array.
+    } = unsafe { body.into_box() }.into_vec().pop().expect("one session frame");
+    // The recovery link erases only the raw owner, without borrowing its data.
     // Snapshot retirement invalidates use, not ownership. Retain against this
     // exact Entry/UID even if its token context is stale. The session ledger
     // preserves that Entry across handle reuse; only its native termination
@@ -147,19 +156,22 @@ fn recover_session<'a, T: Send + 'static, G>(
 }
 
 fn recover_token<T: Send + 'static>(
-    body: Box<[crate::module::TokenCallFrame<'_, T>]>,
+    body: NativeAllocation<[crate::module::TokenCallFrame<'_, T>]>,
     _disposition: Disposition,
     call: CallPhase,
 ) {
     let CallPhase::Returned(rv) = call else {
         // There is no return proof. Keep the writer and its referents as well
         // as the addressed data; a local unwind is not native termination.
-        body[0].access.native.mark_uncertain();
+        // SAFETY: the token coordination envelope is never passed to C.
+        unsafe { body.as_ref()[0].access.native.mark_uncertain() };
         std::mem::forget(body);
         return;
     };
+    // SAFETY: the returned call permits releasing coordination. Only data
+    // remains lent, in its own allocation, whose raw holder is moved intact.
     let crate::module::TokenCallFrame { data, access } =
-        body.into_vec().pop().expect("one token frame");
+        unsafe { body.into_box() }.into_vec().pop().expect("one token frame");
     // Token administration has no crypto sequence to finish later. Reaching
     // recovery means its call storage was quarantined. Retain that graph at
     // its original addresses, but release coordination after the known return.
@@ -287,12 +299,12 @@ impl<'a, T: Send + 'static, G> NativeFrame<SessionFrame<'a, T, G>> {
             .try_into()
             .unwrap_or_else(|_| unreachable!("one native data value"));
         body.push(SessionFrame {
-            data: CallData(values),
+            data: CallData(NativeAllocation::from_box(values)),
             access,
             recovery,
         });
         Ok(Self {
-            body: Some(body.into_boxed_slice()),
+            body: Some(NativeAllocation::from_box(body.into_boxed_slice())),
             disposition: Cell::new(Disposition::Owned),
             call: Cell::new(CallPhase::Prepared),
             scope: CallScope::Session,
@@ -322,7 +334,10 @@ impl<T> NativeFrame<T> {
     /// T must include all guards and referents needed by the dispatched call.
     pub(crate) fn parts(&mut self) -> (FrameReturn<'_>, &mut T) {
         assert!(self.disposition.get() == Disposition::Owned);
-        let body = &mut self.body.as_mut().expect("native frame still owned")[0];
+        // SAFETY: Owned permits access to the single initialized element.
+        let body = unsafe {
+            &mut self.body.as_mut().expect("native frame still owned").as_mut()[0]
+        };
         (
             FrameReturn {
                 disposition: &self.disposition,
@@ -342,7 +357,7 @@ impl<T> NativeFrame<T> {
             ))
         })?;
         Ok(Self {
-            body: Some(body),
+            body: Some(NativeAllocation::from_box(body)),
             disposition: Cell::new(Disposition::Owned),
             call: Cell::new(CallPhase::Prepared),
             scope: CallScope::Unscoped,
@@ -413,7 +428,9 @@ impl<T> NativeFrame<T> {
                 .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NativeFrameCompletionUnproven,
                 )))?;
-        Ok(body.into_vec().pop().expect("one native frame value"))
+        // SAFETY: Owned establishes restitution of this allocation. For
+        // initialization, only the unaddressed envelope moves; args stay raw.
+        Ok(unsafe { body.into_box() }.into_vec().pop().expect("one native frame value"))
     }
 
     /// Retain after an uncompleted call whose image lease is owned separately.
@@ -452,13 +469,15 @@ impl<T> Deref for NativeFrame<T> {
     type Target = T;
     fn deref(&self) -> &T {
         assert!(self.disposition.get() == Disposition::Owned);
-        &self.body.as_ref().expect("native frame still owned")[0]
+        // SAFETY: the Owned check permits a shared borrow of this frame.
+        unsafe { &self.body.as_ref().expect("native frame still owned").as_ref()[0] }
     }
 }
 
 impl<T> DerefMut for NativeFrame<T> {
     fn deref_mut(&mut self) -> &mut T {
         assert!(self.disposition.get() == Disposition::Owned);
-        &mut self.body.as_mut().expect("native frame still owned")[0]
+        // SAFETY: the Owned check permits exclusive access to this frame.
+        unsafe { &mut self.body.as_mut().expect("native frame still owned").as_mut()[0] }
     }
 }

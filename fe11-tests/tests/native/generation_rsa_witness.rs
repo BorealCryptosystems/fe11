@@ -55,9 +55,12 @@ pub(super) fn check(
         parameters(),
         MessageRoute::Single,
         &parts,
-        limits,
         width,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if signature.as_bytes().len() != width {
         return Err(Failure::Oracle("generated_rsa_signature_width"));
@@ -68,8 +71,11 @@ pub(super) fn check(
         MessageRoute::Single,
         &parts,
         signature.as_bytes(),
-        limits,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     // Only the public modulus and signature cross into the independent checker.
     // The generated private attributes never leave the module through this path.

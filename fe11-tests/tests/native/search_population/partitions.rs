@@ -71,12 +71,15 @@ fn select_indices(
     for index in 0..=usize::from(fixture.population) {
         let selected = session.find_native_object_at(
             &template,
-            fixture.limits(),
-            SearchPlan {
-                maximum_objects: Some(usize::from(fixture.population)),
-                batch_size: batch,
-            },
             index,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(fixture.limits()),
+                search: Some(SearchPlan {
+                    maximum_objects: Some(usize::from(fixture.population)),
+                    batch_size: batch,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if selected.matched != usize::from(fixture.population) {
             return Err(Failure::Oracle("indexed_search_cardinality"));
@@ -99,7 +102,17 @@ fn enumerate(
     cleanup: &mut Vec<Failure>,
 ) -> std::result::Result<(), Failure> {
     let template = fixture.template();
-    let mut iterator = session.iter_native_objects(&template, fixture.limits(), batch)?;
+    let mut iterator = session.iter_native_objects(
+        &template,
+        Some(&fe11::ResourceOverrides {
+            templates: Some(fixture.limits()),
+            search: Some(fe11::SearchPlan {
+                maximum_objects: None,
+                batch_size: batch,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     let result = (|| -> std::result::Result<(), Failure> {
         let mut ids = Vec::new();
         for object in iterator.by_ref() {

@@ -267,16 +267,14 @@ impl OwnedGraph {
             let target: CK_VOID_PTR = match pointer.target {
                 ExtensionPointerTarget::Null => std::ptr::null_mut(),
                 ExtensionPointerTarget::Block { block, offset } => {
-                    // SAFETY: offset is within or one past an owned allocation.
-                    unsafe {
-                        self.blocks[block]
-                            .bytes
-                            .storage
-                            .pointer
-                            .as_ptr()
-                            .add(offset)
-                            .cast()
-                    }
+                    // The byte offset is within or one past the owned allocation.
+                    self.blocks[block]
+                        .bytes
+                        .storage
+                        .pointer
+                        .as_ptr()
+                        .wrapping_add(offset)
+                        .cast()
                 }
             };
             let destination = &mut self.blocks[pointer.block].bytes;
@@ -324,23 +322,28 @@ impl OwnedGraph {
         })
     }
     pub(crate) fn unchanged(&self) -> bool {
-        // Compare bytes without following native-written pointers. Accumulate
-        // differences so secret input content does not select an early return.
+        // Inspect only bytes declared immutable: entire Input blocks or exact
+        // relocation fields. Never borrow adjacent mutable native output bytes.
+        // Accumulation keeps secret content from selecting an early return.
         let mut difference = 0u8;
         for (index, block) in self.blocks.iter().enumerate() {
-            let actual = block.bytes.bytes();
+            let actual = block.bytes.storage.pointer.as_ptr();
             let expected = block.witness.as_slice();
             if block.direction == ExtensionDirection::Input {
-                for (actual, expected) in actual.iter().zip(expected) {
-                    difference |= actual ^ expected;
+                for (offset, expected) in expected.iter().enumerate() {
+                    // SAFETY: witness and native storage have the same extent.
+                    // The caller's graph ABI promises Input bytes are immutable,
+                    // including while initialization retains them after return.
+                    difference |= unsafe { actual.add(offset).read() } ^ expected;
                 }
             } else {
-                // Mutable bytes are deliberately excluded. Pointer locations
-                // are public metadata; their contents never select a shortcut.
                 for pointer in self.pointer_fields(index) {
                     let range = pointer.offset..pointer.offset + size_of::<CK_VOID_PTR>();
-                    for (actual, expected) in actual[range.clone()].iter().zip(&expected[range]) {
-                        difference |= actual ^ expected;
+                    for offset in range {
+                        // SAFETY: validated relocation fields lie inside this
+                        // allocation and remain immutable under ExtensionPointer's
+                        // contract. No mutable neighboring byte or pointee is read.
+                        difference |= unsafe { actual.add(offset).read() } ^ expected[offset];
                     }
                 }
             }

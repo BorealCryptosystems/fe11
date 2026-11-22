@@ -49,6 +49,7 @@ pub(super) struct Image {
 pub(super) struct Lease {
     pub(super) image: Arc<Image>,
     pub(super) info: VerifyEngineInfo,
+    pub(super) input_defaults: crate::InputLimits,
     // A later open may request stricter file pins than the first open did.
     // Keep that open's actual pins, rather than claiming the cached image supplied
     // those observations. The process image keeps its own original source.
@@ -181,10 +182,19 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
     })?;
     export_check.check(getter as usize)?;
     let (library, identity) = platform::identify(library, getter as usize)?;
-    // SAFETY: all-zero scalar fields and nullable function pointers are valid;
-    // initialize the entire exact table so partial native output is never read
-    // from uninitialized Rust storage.
-    let mut table: api::Interface = unsafe { std::mem::zeroed() };
+    // Initialize every field so even partial native output can be validated.
+    let mut table = api::Interface {
+        structure_size: 0,
+        abi_version: 0,
+        information: None,
+        probe: None,
+        verification_algorithms: None,
+        verify: None,
+        digest: None,
+        release: None,
+    };
+    // SAFETY: the getter belongs to the retained image and receives an initialized,
+    // exclusive output of the exact published size for this synchronous call.
     check_status(unsafe { getter(api::ABI_VERSION, &mut table, size_of::<api::Interface>()) })?;
     validate(&table, identity)?;
     let image = retain(Arc::new(Image {
@@ -200,7 +210,12 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
             crate::VerificationEngineRejection::VerificationEngineInformationUnavailable,
         ),
     ))?;
-    let mut version: api::Information = unsafe { std::mem::zeroed() };
+    let mut version = api::Information {
+        abi_version: 0,
+        structure_size: 0,
+        implementation_version: [0; 3],
+        openssl_version: 0,
+    };
     // SAFETY: the validated image is pinned and retained before its first engine
     // initialization. The version output is disjoint, initialized and exact-size.
     check_status(unsafe { information(&mut version, size_of::<api::Information>()) })?;
@@ -229,6 +244,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
         lease: Arc::new(Lease {
             image,
             info,
+            input_defaults: builder.input_defaults,
             _source: source,
         }),
     })

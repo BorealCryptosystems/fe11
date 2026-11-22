@@ -88,8 +88,14 @@ pub fn find(session: &Session, label: &[u8]) -> std::result::Result<Vec<NativeOb
     let template = label_template(label);
     let mut iterator = session.iter_native_objects(
         &template,
-        limits(1, label.len()),
-        NonZeroUsize::new(2).unwrap(),
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(1, label.len())),
+            search: Some(fe11::SearchPlan {
+                maximum_objects: None,
+                batch_size: NonZeroUsize::new(2).unwrap(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     let mut objects = Vec::new();
     while let Some(object) = iterator.next() {
@@ -127,7 +133,12 @@ pub fn read(
     session.read_flat_attributes(
         object,
         &requests,
-        label.len() + 32 + 2 * std::mem::size_of::<fe11_sys::CK_ULONG>(),
+        Some(&fe11::ResourceOverrides {
+            flat_batch_bytes: Some(
+                label.len() + 32 + 2 * std::mem::size_of::<fe11_sys::CK_ULONG>(),
+            ),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 pub fn check(batch: &FlatAttributeBatch, label: &[u8]) -> std::result::Result<(), Failure> {
@@ -273,10 +284,16 @@ impl Fixture {
                 .ok_or(Failure::Input("object_creator"))?
                 .create_native_object(
                     &template,
-                    limits(
-                        template.len(),
-                        self.label.len() + 32 + 2 * std::mem::size_of::<fe11_sys::CK_ULONG>() + 9,
-                    ),
+                    Some(&fe11::ResourceOverrides {
+                        templates: Some(limits(
+                            template.len(),
+                            self.label.len()
+                                + 32
+                                + 2 * std::mem::size_of::<fe11_sys::CK_ULONG>()
+                                + 9,
+                        )),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )?,
         );
         let mut found = find(self.peer()?, &self.label)?;

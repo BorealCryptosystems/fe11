@@ -78,13 +78,20 @@ impl Session {
 
     /// Initialize a typed native MAC stream using C_SignInit. MAC parameters
     /// retain their exact standard representation; no software hashing is added.
+    /// # Resources read
+    /// `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_native_mac_stream(
         &self,
         key: &NativeObjectRef,
         parameters: crate::NativeMacParameters<'_>,
         output: SignatureOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             self,
@@ -228,13 +235,20 @@ impl Session {
 
     /// Start classic C_SignInit without copying future message input. Returns
     /// after Init so explicit context authentication may precede the first Update.
+    /// # Resources read
+    /// `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_native_sign_stream(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         output: SignatureOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             self,
@@ -327,15 +341,22 @@ impl Session {
     }
     /// Start an asserted classic signature stream. VerifySignature requires its
     /// signature at Init; ordinary Verify accepts it at finish. No route fallback.
+    /// # Resources read
+    /// `input`, `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_extension_signature_stream(
         &self,
         key: &NativeObjectRef,
         request: ExtensionRequest<'_>,
         signature: Option<&[u8]>,
-        limits: InputLimits,
         output: SignatureOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let kind = match request.contract.operation() {
             ExtensionOperation::SignMultipart => Kind::Sign,
@@ -367,12 +388,16 @@ impl Session {
     }
     /// Submit one exact Update, including an empty fragment. Consumed bytes are
     /// released after its established native return; polling cannot close input.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn signature_update(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         change(
@@ -456,13 +481,20 @@ impl OperationTicket {
 
 impl AdvancedSession {
     /// Initialize a typed MAC and stop at Init, before any caller input.
+    /// # Resources read
+    /// `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_native_mac_stream(
         &self,
         key: &NativeObjectRef,
         parameters: crate::NativeMacParameters<'_>,
         output: SignatureOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             &self.session,
@@ -567,13 +599,20 @@ impl AdvancedSession {
     }
 
     /// Same synchronous retained owner as Session; does not activate native asynchronous mode.
+    /// # Resources read
+    /// `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_native_sign_stream(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         output: SignatureOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             &self.session,
@@ -662,15 +701,22 @@ impl AdvancedSession {
         )
     }
     /// Same asserted multipart ABI and owned graph as Session.
+    /// # Resources read
+    /// `input`, `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_extension_signature_stream(
         &self,
         key: &NativeObjectRef,
         request: ExtensionRequest<'_>,
         signature: Option<&[u8]>,
-        limits: InputLimits,
         output: SignatureOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let kind = match request.contract.operation() {
             ExtensionOperation::SignMultipart => Kind::Sign,
@@ -701,12 +747,16 @@ impl AdvancedSession {
         )
     }
     /// Submit one exact native Update through the common owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn signature_update(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         change(

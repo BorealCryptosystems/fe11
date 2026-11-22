@@ -127,18 +127,24 @@ impl SingleKeyCase for Vector {
                         self.mechanism(present),
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         self.signature_width,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s.sign_native(
                         key,
                         self.mechanism(present),
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         self.signature_width,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                 }?;
                 if result.as_bytes() != self.signature {

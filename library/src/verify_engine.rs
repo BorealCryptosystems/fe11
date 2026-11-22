@@ -61,10 +61,15 @@ pub struct VerifyEngine {
 impl VerifyEngine {
     /// Configure a trusted component by absolute path and explicit integrity
     /// selection. Construction alone performs no file or native operation.
-    pub fn builder(path: PathBuf, integrity: ModuleIntegrity) -> VerifyEngineBuilder {
+    pub fn builder(
+        path: PathBuf,
+        integrity: ModuleIntegrity,
+        input_defaults: crate::InputLimits,
+    ) -> VerifyEngineBuilder {
         VerifyEngineBuilder {
             path,
             integrity,
+            input_defaults,
             windows_file_pinning: WindowsFilePinning::NotRequested,
             windows_dependency_search: WindowsDependencySearch::ApplicationConfigured,
             windows_loader_observations: WindowsLoaderObservations::NotRequested,
@@ -77,6 +82,13 @@ impl VerifyEngine {
     pub fn info(&self) -> &VerifyEngineInfo {
         &self.lease.info
     }
+
+    /// Input preference for verification without a PKCS#11 module.
+    /// An explicit override replaces this value, including with a larger bound.
+    /// It is not a module ceiling and does not govern verification through Module.
+    pub fn input_defaults(&self) -> crate::InputLimits {
+        self.lease.input_defaults
+    }
 }
 
 /// Independent loader choices. The optional controls have the same scope as
@@ -85,6 +97,7 @@ impl VerifyEngine {
 pub struct VerifyEngineBuilder {
     path: PathBuf,
     integrity: ModuleIntegrity,
+    input_defaults: crate::InputLimits,
     windows_file_pinning: WindowsFilePinning,
     windows_dependency_search: WindowsDependencySearch,
     windows_loader_observations: WindowsLoaderObservations,
@@ -124,5 +137,3 @@ impl VerifyEngineBuilder {
         loading::open(self)
     }
 }
-
-

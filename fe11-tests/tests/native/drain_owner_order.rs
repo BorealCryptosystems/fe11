@@ -64,10 +64,13 @@ pub(super) fn execute<W: Write>(
         outputs.push(ordinary[1].digest_multipart(
             HashAlgorithm::Sha256,
             &[b"abc"],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         let mut s = context.open_session(true)?.into_advanced()?;
         s.set_pacing(OperationPacing::Cooperative)?;
@@ -77,10 +80,13 @@ pub(super) fn execute<W: Write>(
         ticket = Some(s.digest(
             HashAlgorithm::Sha256,
             &[b"abc"],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         if !matches!(
             s.poll(ticket.as_mut().ok_or(Failure::Input("drain_ticket"))?)?,

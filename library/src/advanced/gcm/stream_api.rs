@@ -222,13 +222,17 @@ impl AdvancedSession {
     }
     /// Submit one complete message to a Single-route process. An empty slice is
     /// an actual empty message, distinct from an idle parent with no message.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn submit_aead_message(
         &self,
         ticket: &mut OperationTicket,
         input: MessageAeadInput<'_>,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submit_message(
@@ -243,12 +247,16 @@ impl AdvancedSession {
         )
     }
     /// Start one multipart message, supplying its AAD but no data fragment.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_aead_message(
         &self,
         ticket: &mut OperationTicket,
         input: MessageAeadInput<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submit_message(
@@ -264,12 +272,16 @@ impl AdvancedSession {
     }
     /// Submit exactly one nonfinal fragment. Poll Pending before supplying more
     /// input; no rechunking, prehashing or automatic finalization is performed.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn update_aead_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submission::submit(
@@ -285,13 +297,17 @@ impl AdvancedSession {
     /// Submit the last fragment. Decryption may supply its tag here, or reuse
     /// the tag supplied at Begin. Encryption requires expected_tag to be None.
     /// This finishes the message, leaving its parent open for another message.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn finish_aead_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
         expected_tag: Option<&[u8]>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submission::submit(
@@ -396,13 +412,17 @@ impl Session {
         start(self, key, mechanism, route, init, true, false)
     }
     /// See AdvancedSession::submit_aead_message; uses eager native pacing.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn submit_aead_message(
         &self,
         ticket: &mut OperationTicket,
         input: MessageAeadInput<'_>,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submit_message(
@@ -417,12 +437,16 @@ impl Session {
         )
     }
     /// See AdvancedSession::begin_aead_message; no data fragment is implied.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_aead_message(
         &self,
         ticket: &mut OperationTicket,
         input: MessageAeadInput<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submit_message(
@@ -437,12 +461,16 @@ impl Session {
         )
     }
     /// See AdvancedSession::update_aead_message.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn update_aead_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submission::submit(
@@ -456,13 +484,17 @@ impl Session {
         )
     }
     /// See AdvancedSession::finish_aead_message; the tag may arrive here.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn finish_aead_message(
         &self,
         ticket: &mut OperationTicket,
         bytes: &[u8],
         expected_tag: Option<&[u8]>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         submission::submit(

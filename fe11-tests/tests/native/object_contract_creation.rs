@@ -125,7 +125,13 @@ pub(super) fn execute<W: Write>(
     report: &mut Report<W>,
 ) -> std::result::Result<(), Failure> {
     let fields = fields(action);
-    let result = session.create_native_object(&fields, limits(fields.len()));
+    let result = session.create_native_object(
+        &fields,
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(fields.len())),
+            ..fe11::ResourceOverrides::default()
+        }),
+    );
     let returned = result.is_ok();
     // Retain every returned reference before any reporting/readback can fail.
     let error = match result {

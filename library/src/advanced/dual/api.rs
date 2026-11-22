@@ -6,13 +6,17 @@ use super::*;
 
 impl AdvancedSession {
     /// Native SHA256 plus encryption; SHA256 is not an authentication tag.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_encrypt(
         &self,
         key: &SymmetricKey,
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
             key,
@@ -28,13 +32,17 @@ impl AdvancedSession {
 
     /// Decrypt and digest the complete plaintext, including native final residue.
     /// CBC output remains explicitly unauthenticated.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_digest(
         &self,
         key: &SymmetricKey,
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
             key,
@@ -50,14 +58,18 @@ impl AdvancedSession {
 
     /// Native encryption plus HMAC-SHA256 of plaintext, using a distinct admitted key.
     /// The module decides support for the explicitly selected cipher/MAC pair.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_encrypt(
         &self,
         key: &SymmetricKey,
         mac: &SymmetricKey,
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
             key,
@@ -72,6 +84,9 @@ impl AdvancedSession {
     }
 
     /// Publish plaintext only after cipher completion and full HMAC-SHA256 verification.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_verify(
         &self,
         key: &SymmetricKey,
@@ -79,8 +94,9 @@ impl AdvancedSession {
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
         expected: &[u8; 32],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
             key,
@@ -96,14 +112,18 @@ impl AdvancedSession {
 
     /// Encrypt and hash all plaintext with the selected native hash.
     /// Poll publishes DigestEncryptedWithAlgorithm; a digest is not a MAC.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_encrypt_with_hash(
         &self,
         key: &SymmetricKey,
         hash: crate::HashAlgorithm,
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.prepare_dual_selected(
             key,
@@ -121,14 +141,18 @@ impl AdvancedSession {
 
     /// Decrypt and hash all plaintext, including bytes returned by DecryptFinal.
     /// Poll publishes DigestDecryptedWithAlgorithm; CBC output remains unauthenticated.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_digest_with_hash(
         &self,
         key: &SymmetricKey,
         hash: crate::HashAlgorithm,
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.prepare_dual_selected(
             key,
@@ -147,14 +171,18 @@ impl AdvancedSession {
     /// Encrypt and compute a full native HMAC using the supplied MAC key's algorithm.
     /// Supports typed HMAC-SHA256/384/512 keys; no other primitive is substituted.
     /// Poll publishes MacEncryptedWithAlgorithm. This is not a transport protocol.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_encrypt_with_mac(
         &self,
         key: &SymmetricKey,
         mac: &SymmetricKey,
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         let authentication = Authentication::Hmac(HmacAlgorithm::from_key(mac.algorithm)?);
         self.prepare_dual_selected(
@@ -174,6 +202,9 @@ impl AdvancedSession {
     /// Decrypt and verify the full HMAC selected by the supplied MAC key.
     /// The expected MAC must have that algorithm's full length. Plaintext is
     /// published only after verification; invalid verification carries no bytes.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_verify_with_mac(
         &self,
         key: &SymmetricKey,
@@ -181,8 +212,9 @@ impl AdvancedSession {
         cipher: DualCipher<'_>,
         parts: &[&[u8]],
         expected: &[u8],
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         let authentication = Authentication::Hmac(HmacAlgorithm::from_key(mac.algorithm)?);
         self.prepare_dual_selected(

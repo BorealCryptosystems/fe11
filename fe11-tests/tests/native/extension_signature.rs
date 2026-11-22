@@ -113,20 +113,26 @@ impl SingleKeyCase for Case {
             Owner::Session(s) => s.execute_extension(
                 request,
                 input,
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: self.vector.input.len(),
-                },
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: self.vector.input.len(),
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Owner::Advanced(s) => s.execute_extension(
                 request,
                 input,
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: self.vector.input.len(),
-                },
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: self.vector.input.len(),
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }?;
         let expected = if self.vector.action == "sign" {

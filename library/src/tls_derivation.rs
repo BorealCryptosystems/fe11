@@ -173,24 +173,32 @@ impl crate::Session {
     /// Evaluate the native TLS/WTLS PRF. No object is created, no key value is
     /// exported, and no native retry or size probe is performed. Input limits
     /// count seed and label as two pieces; output follows the memory budget.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn derive_tls_prf(
         &self,
         base: &NativeObjectRef,
         request: TlsPrfRequest<'_>,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> crate::Result<NativePrfOutput> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         crate::native::derivation::prf::derive(self, base, request, limits, &mut diagnostic)
     }
 }
 impl crate::AdvancedSession {
     /// Synchronous PRF evaluation through the same owned native boundary.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn derive_tls_prf(
         &self,
         base: &NativeObjectRef,
         request: TlsPrfRequest<'_>,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> crate::Result<NativePrfOutput> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         crate::native::derivation::prf::derive(
             &self.session,

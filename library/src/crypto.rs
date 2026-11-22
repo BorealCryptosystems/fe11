@@ -252,7 +252,7 @@ impl CryptoLimits {
         Ok(())
     }
 }
-/// Mandatory per-call input budgets, bounded by immutable module ceilings.
+/// Input bounds selected for a call, subject to its owner's existing ceilings.
 #[derive(Clone, Copy, Debug)]
 pub struct InputLimits {
     /// Maximum number of already available pieces; zero permits no pieces.
@@ -450,12 +450,16 @@ impl Session {
     /// Native one-part digest, without software/provider/algorithm fallback.
     /// The explicit algorithm is submitted to C_DigestInit even when discovery
     /// did not announce it; discovery observations remain available separately.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest(
         &self,
         algorithm: HashAlgorithm,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PreparedDigest> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.digest_parts(algorithm, &[message], limits, false, diagnostics)
@@ -463,12 +467,16 @@ impl Session {
     /// Real native Init/Update/Final over a bounded, already available list.
     /// Empty lists issue one zero-length Update to hash the empty message.
     /// No input concatenation, sizing retry or alternate path is performed.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_multipart(
         &self,
         algorithm: HashAlgorithm,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PreparedDigest> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.digest_parts(algorithm, parts, limits, true, diagnostics)

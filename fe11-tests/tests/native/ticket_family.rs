@@ -85,11 +85,25 @@ fn resume(owner: &Owner, ticket: &mut OperationTicket) -> std::result::Result<()
     };
     let digest = match owner {
         Owner::Session(session) => {
-            session.digest_update(ticket, b"abc", limits)?;
+            session.digest_update(
+                ticket,
+                b"abc",
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             session.finish_digest(ticket)?
         }
         Owner::Advanced(session) => {
-            session.digest_update(ticket, b"abc", limits)?;
+            session.digest_update(
+                ticket,
+                b"abc",
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             match session.finish_digest(ticket)? {
                 OperationProgress::Digest(value) => value,
                 _ => return Err(Failure::Oracle("digest_completion")),

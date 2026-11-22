@@ -72,18 +72,24 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         signature(),
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         256,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s.sign_native(
                         key,
                         signature(),
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         256,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                 }
                 .map(|_| ()),
@@ -99,8 +105,11 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         MessageRoute::Single,
                         &parts,
                         &[0; 256],
-                        limits,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s
                         .verify_signature_native(
@@ -109,8 +118,11 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                             MessageRoute::Single,
                             &parts,
                             &[0; 256],
-                            limits,
                             None,
+                            Some(&fe11::ResourceOverrides {
+                                input: Some(limits),
+                                ..fe11::ResourceOverrides::default()
+                            }),
                         )
                         .map(|_| ()),
                 },
@@ -126,8 +138,11 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         MessageRoute::Single,
                         &parts,
                         &[0; 32],
-                        limits,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s
                         .verify_signature_native_mac(
@@ -136,8 +151,11 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                             MessageRoute::Single,
                             &parts,
                             &[0; 32],
-                            limits,
                             None,
+                            Some(&fe11::ResourceOverrides {
+                                input: Some(limits),
+                                ..fe11::ResourceOverrides::default()
+                            }),
                         )
                         .map(|_| ()),
                 },
@@ -150,18 +168,24 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         cms(),
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         256,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s.sign_native_cms(
                         key,
                         cms(),
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         256,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                 }
                 .map(|_| ()),
@@ -177,7 +201,10 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         MessageRoute::Single,
                         &parts,
                         &[0; 256],
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s.verify_native_cms(
                         key,
@@ -185,7 +212,10 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         MessageRoute::Single,
                         &parts,
                         &[0; 256],
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                 },
                 RejectionReason::NativeProtocols(
@@ -200,8 +230,11 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
                         MessageRoute::Single,
                         &parts,
                         &[0; 256],
-                        limits,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(_) => return Err(Failure::Input("single_part_guard_owner")),
                 },

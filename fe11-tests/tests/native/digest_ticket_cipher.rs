@@ -196,14 +196,20 @@ impl Fixture {
                 AesCipherParameters::Ecb,
                 MessageRoute::Single,
                 &[&[0; 16]],
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?,
             Owner::Advanced(s) => s.start_encrypt_aes(
                 key,
                 AesCipherParameters::Ecb,
                 MessageRoute::Single,
                 &[&[0; 16]],
-                limits,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?,
         });
         let after = module.call_counts()?;
@@ -377,8 +383,22 @@ fn invoke(
         (Owner::Advanced(s), "provide_extension_digest_output_capacity") => {
             s.provide_extension_digest_output_capacity(ticket, 32)
         }
-        (Owner::Session(s), "digest_update") => s.digest_update(ticket, b"abc", limits),
-        (Owner::Advanced(s), "digest_update") => s.digest_update(ticket, b"abc", limits),
+        (Owner::Session(s), "digest_update") => s.digest_update(
+            ticket,
+            b"abc",
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
+        (Owner::Advanced(s), "digest_update") => s.digest_update(
+            ticket,
+            b"abc",
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
         // The fixture constructs a real object before Init; no native key
         // operation is allowed during this wrong-family invocation.
         (Owner::Session(s), "digest_key") => {

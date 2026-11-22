@@ -247,12 +247,19 @@ impl crate::Session {
     /// Admission failure remains an individual PreparationFailed result.
     /// An empty request makes no native call. Nested layouts are
     /// rejected before dispatch. Returned storage is erased when dropped.
+    /// # Resources read
+    /// `flat_batch_bytes`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn read_flat_attributes(
         &self,
         object: &crate::NativeObjectRef,
         requests: &[FlatAttributeRequest],
-        maximum_value_bytes: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<FlatAttributeBatch> {
+        let maximum_value_bytes = crate::ResourceOverrides::flat_batch_bytes(
+            resources,
+            self.resource_defaults().flat_batch_bytes,
+        );
         read::observe_batch(self, object, requests, maximum_value_bytes)
     }
 
@@ -279,14 +286,17 @@ impl crate::Session {
 impl crate::AdvancedSession {
     /// Synchronous grouped metadata reading, with the same contract as Session.
     /// This operation does not use cooperative pacing or native asynchronous mode.
+    /// # Resources read
+    /// `flat_batch_bytes`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn read_flat_attributes(
         &self,
         object: &crate::NativeObjectRef,
         requests: &[FlatAttributeRequest],
-        maximum_value_bytes: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<FlatAttributeBatch> {
         self.session
-            .read_flat_attributes(object, requests, maximum_value_bytes)
+            .read_flat_attributes(object, requests, resources)
     }
 
     /// Perform the same synchronous protected attribute observation as Session.

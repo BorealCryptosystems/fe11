@@ -216,15 +216,27 @@ impl Case {
     ) -> Result<OperationTicket> {
         let output = SignatureOutputPlan::Buffer { capacity };
         match &self.material {
-            Material::Ecdsa(material) if self.sign => {
-                session.begin_native_sign_single(key, material.mechanism(), output, 2 * self.width)
-            }
+            Material::Ecdsa(material) if self.sign => session.begin_native_sign_single(
+                key,
+                material.mechanism(),
+                output,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(2 * self.width),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
             Material::Ecdsa(material) => {
                 session.begin_native_verify_single(key, material.mechanism())
             }
-            Material::Edwards(material) if self.sign => {
-                session.begin_native_sign_single(key, material.mechanism(), output, 2 * self.width)
-            }
+            Material::Edwards(material) if self.sign => session.begin_native_sign_single(
+                key,
+                material.mechanism(),
+                output,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(2 * self.width),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
             Material::Edwards(material) => {
                 session.begin_native_verify_single(key, material.mechanism())
             }
@@ -232,15 +244,24 @@ impl Case {
                 key,
                 NativeSignatureParameters::Parameterless(NativeSignatureAlgorithm::SHA256_RSA_PKCS),
                 output,
-                2 * self.width,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(2 * self.width),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Material::RsaSingle(_) => session.begin_native_verify_single(
                 key,
                 NativeSignatureParameters::Parameterless(NativeSignatureAlgorithm::SHA256_RSA_PKCS),
             ),
-            Material::Pqc(material) if self.sign => {
-                session.begin_native_sign_single(key, material.mechanism(), output, 2 * self.width)
-            }
+            Material::Pqc(material) if self.sign => session.begin_native_sign_single(
+                key,
+                material.mechanism(),
+                output,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(2 * self.width),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
             Material::Pqc(material) => {
                 session.begin_native_verify_single(key, material.mechanism())
             }
@@ -248,7 +269,10 @@ impl Case {
                 key,
                 NativeMacParameters::Full(NativeMacAlgorithm::SHA256_HMAC),
                 output,
-                2 * self.width,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(2 * self.width),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Material::Hmac(_) => session.begin_native_mac_verify_stream(
                 key,
@@ -258,7 +282,10 @@ impl Case {
                 key,
                 NativeSignatureParameters::Parameterless(NativeSignatureAlgorithm::SHA256_RSA_PKCS),
                 output,
-                2 * self.width,
+                Some(&fe11::ResourceOverrides {
+                    maximum_output: Some(2 * self.width),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Material::Rsa(_) => session.begin_native_verify_stream(
                 key,

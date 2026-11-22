@@ -63,8 +63,22 @@ fn continue_cipher(
         maximum_total_bytes: 16,
     };
     let update = match owner {
-        Owner::Session(s) => s.cipher_update(ticket, &[0; 16], limits),
-        Owner::Advanced(s) => s.cipher_update(ticket, &[0; 16], limits),
+        Owner::Session(s) => s.cipher_update(
+            ticket,
+            &[0; 16],
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
+        Owner::Advanced(s) => s.cipher_update(
+            ticket,
+            &[0; 16],
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
     }?;
     if !matches!(update, OperationProgress::Ready) {
         return Err(Failure::Oracle("digest_view_cipher_update"));

@@ -113,14 +113,17 @@ fn create_control(session: &Session, label: &[u8], token: bool) -> Result<Native
     ];
     session.create_native_object(
         &template,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: template.len(),
-            maximum_value_bytes: std::mem::size_of::<fe11_sys::CK_ULONG>()
-                + 2
-                + label.len()
-                + CONTROL_VALUE.len(),
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: template.len(),
+                maximum_value_bytes: std::mem::size_of::<fe11_sys::CK_ULONG>()
+                    + 2
+                    + label.len()
+                    + CONTROL_VALUE.len(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 
@@ -133,7 +136,10 @@ fn read_control(session: &Session, object: &NativeObjectRef) -> std::result::Res
                 capacity: CONTROL_VALUE.len(),
             },
         }],
-        CONTROL_VALUE.len(),
+        Some(&fe11::ResourceOverrides {
+            flat_batch_bytes: Some(CONTROL_VALUE.len()),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     assertion(
         batch.calls()

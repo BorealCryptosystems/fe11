@@ -7,8 +7,8 @@ use crate::{
     native_return::MutationCall,
     session::SessionAccess,
     symmetric::memory::Credit,
-    AttributeInput, AttributeTemplateLimits, ContentMutationPlan, Error, ManagedObjectRef,
-    ObjectAdmission, ObjectMutationPlan, Result, Session,
+    AttributeInput, ContentMutationPlan, Error, ManagedObjectRef, ObjectAdmission,
+    ObjectMutationPlan, Result, Session,
 };
 use fe11_sys::{CK_INVALID_HANDLE, CK_OBJECT_HANDLE};
 
@@ -271,15 +271,20 @@ impl Session {
     ///
     /// Stateful signing keys require the same lifecycle precautions documented
     /// on copy_object: this method does not coordinate signing state across copies.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn copy_object_with_attributes<'a>(
         &self,
         source: &ManagedObjectRef,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
         admission: ObjectAdmission,
         mutation: ObjectMutationPlan,
         content: ContentMutationPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         resident::typed(
             self,
@@ -297,15 +302,20 @@ impl Session {
 impl crate::AdvancedSession {
     /// Synchronous generic copy, with the same contract as Session.
     /// This does not enable PKCS#11 native asynchronous mode or add a cooperative worker.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn copy_object_with_attributes<'a>(
         &self,
         source: &ManagedObjectRef,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
         admission: ObjectAdmission,
         mutation: ObjectMutationPlan,
         content: ContentMutationPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         resident::typed(
             &self.session,

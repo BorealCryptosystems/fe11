@@ -87,7 +87,14 @@ fn invoke(
     if case.family == "digest" {
         return Ok((
             session
-                .digest_native_single(NativeDigestAlgorithm::GostR3411, &case.input, limits)
+                .digest_native_single(
+                    NativeDigestAlgorithm::GostR3411,
+                    &case.input,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             "C_DigestInit",
         ));
@@ -107,9 +114,12 @@ fn invoke(
                     parameters,
                     MessageRoute::Single,
                     &parts,
-                    limits,
                     32,
                     None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map(|_| ())
         } else {
@@ -119,8 +129,11 @@ fn invoke(
                 MessageRoute::Single,
                 &parts,
                 &case.signature,
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
         }
     } else if case.compatible {
@@ -130,7 +143,10 @@ fn invoke(
                     key,
                     case.parameters(),
                     SignatureOutputPlan::Buffer { capacity: 64 },
-                    64,
+                    Some(&fe11::ResourceOverrides {
+                        maximum_output: Some(64),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 )
                 .map(|_| ())
         } else {
@@ -145,9 +161,12 @@ fn invoke(
                 case.parameters(),
                 MessageRoute::Single,
                 &parts,
-                limits,
                 256,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(|_| ())
     } else {
@@ -157,8 +176,11 @@ fn invoke(
             MessageRoute::Single,
             &parts,
             &case.signature,
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )
     };
     Ok((

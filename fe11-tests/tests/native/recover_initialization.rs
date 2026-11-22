@@ -103,16 +103,56 @@ impl SingleKeyCase for Case {
         };
         let result = match (owner, self.sign) {
             (Owner::Session(s), true) => s
-                .sign_native_recover(key, parameters(), input, limits, 256, None)
+                .sign_native_recover(
+                    key,
+                    parameters(),
+                    input,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             (Owner::Advanced(s), true) => s
-                .sign_native_recover(key, parameters(), input, limits, 256, None)
+                .sign_native_recover(
+                    key,
+                    parameters(),
+                    input,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             (Owner::Session(s), false) => s
-                .verify_native_recover(key, parameters(), input, limits, 256, None)
+                .verify_native_recover(
+                    key,
+                    parameters(),
+                    input,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
             (Owner::Advanced(s), false) => s
-                .verify_native_recover(key, parameters(), input, limits, 256, None)
+                .verify_native_recover(
+                    key,
+                    parameters(),
+                    input,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )
                 .map(|_| ()),
         };
         let expected = if self.sign {

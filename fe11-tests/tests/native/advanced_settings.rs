@@ -87,10 +87,13 @@ pub fn execute<W: Write>(
             ticket = Some(owner.digest_native(
                 NativeDigestAlgorithm::Sha256,
                 &[b"abc"],
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?);
             one_step(&module, &before)?;
             let before_change = module.call_counts()?;

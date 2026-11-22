@@ -153,14 +153,19 @@ impl Session {
     /// identity bytes, retaining previously observed bytes for omitted fields.
     /// Duplicate operands are unavailable to the query; they are still sent to
     /// the provider. Destination observations do not establish final attributes.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn set_attributes<'a>(
         &self,
         object: &ManagedObjectRef,
         input: &'a [crate::AttributeInput<'a>],
-        limits: crate::AttributeTemplateLimits,
         mutation: crate::ObjectMutationPlan,
         content: crate::ContentMutationPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AttributeMutationReport> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let template_plan = InputTemplate::plan_scoped(input, limits, &self.inner)?;
         if resident::required(object, input, &mutation, &content)? {
             return resident::set(self, object, input, template_plan, mutation, content);
@@ -306,16 +311,19 @@ impl Session {
 impl crate::AdvancedSession {
     /// Synchronous metadata mutation with the same contract as Session.
     /// This operation does not use cooperative pacing or PKCS#11 native asynchronous mode.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn set_attributes<'a>(
         &self,
         object: &ManagedObjectRef,
         input: &'a [crate::AttributeInput<'a>],
-        limits: crate::AttributeTemplateLimits,
         mutation: crate::ObjectMutationPlan,
         content: crate::ContentMutationPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AttributeMutationReport> {
         self.session
-            .set_attributes(object, input, limits, mutation, content)
+            .set_attributes(object, input, mutation, content, resources)
     }
 }
 
@@ -324,12 +332,17 @@ impl Session {
     /// The module determines mutability and returns its native refusal unchanged.
     /// A nonempty successful or possibly partial mutation invalidates old views;
     /// an empty completed template preserves them. No automatic retry occurs.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn set_native_attributes<'a>(
         &self,
         object: &crate::NativeObjectRef,
         input: &'a [crate::AttributeInput<'a>],
-        limits: crate::AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let plan = InputTemplate::plan_scoped(input, limits, &self.inner)?;
         let authentication = self.snapshot.authentication_stamp();
         let recipe = DestinationRecipe::token_scope(self);
@@ -398,12 +411,15 @@ impl Session {
 }
 impl crate::AdvancedSession {
     /// Synchronous exact attribute mutation, with no implicit observations.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn set_native_attributes<'a>(
         &self,
         object: &crate::NativeObjectRef,
         input: &'a [crate::AttributeInput<'a>],
-        limits: crate::AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
-        self.session.set_native_attributes(object, input, limits)
+        self.session.set_native_attributes(object, input, resources)
     }
 }

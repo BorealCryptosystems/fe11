@@ -165,12 +165,19 @@ impl Session {
     /// A busy refill can hold catalogue access for unpublished handles across
     /// calls, delaying mutations on this token in the same Fe11 runtime.
     /// No catalogue exclusion is held while caller code consumes a ready batch.
+    /// # Resources read
+    /// `templates`, `search.batch_size`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// search.maximum_objects is ignored, including an explicit Some(n).
     pub fn iter_native_objects<'session, 'input>(
         &'session self,
         template: &'input [AttributeInput<'input>],
-        limits: AttributeTemplateLimits,
-        batch_size: NonZeroUsize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectIterator<'session>> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
+        let batch_size =
+            crate::ResourceOverrides::search(resources, self.resource_defaults().search).batch_size;
         preparation::start(self, template, limits, batch_size)
     }
 }

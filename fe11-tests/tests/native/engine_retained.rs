@@ -68,10 +68,13 @@ impl Evidence {
             message,
             &self.signature,
             parameters,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: message.len(),
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: message.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if actual != expected {
             return Err(Failure::Oracle("retained_verification_binding"));

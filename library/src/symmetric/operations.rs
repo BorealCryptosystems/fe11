@@ -7,13 +7,17 @@ use aead_selection::{AeadCompletion, OwnedAeadSelection};
 
 impl Session {
     /// Native one-part authenticated encryption. No nonce-strategy fallback.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_aead(
         &self,
         key: &SymmetricKey,
         parameters: AeadParameters<'_>,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.symmetric_aead(
@@ -31,14 +35,18 @@ impl Session {
     /// Init, message and Final form one sequence. The same owned IV/tag targets
     /// are retained throughout; Init output is never published. Both supplied
     /// and generated IV requests are supported without probing or fallback.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_gcm_message(
         &self,
         key: &SymmetricKey,
         parameters: AeadParameters<'_>,
         message: &[u8],
-        limits: InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.symmetric_aead_route(
@@ -54,13 +62,17 @@ impl Session {
         )
     }
     /// Native Update/Final encryption of already available fragments.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_aead_multipart(
         &self,
         key: &SymmetricKey,
         parameters: AeadParameters<'_>,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.symmetric_aead(
@@ -75,13 +87,17 @@ impl Session {
         )
     }
     /// Native authenticated decryption. A bad tag returns no plaintext.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_aead(
         &self,
         key: &SymmetricKey,
         parameters: AeadParameters<'_>,
         ciphertext: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.symmetric_aead(
@@ -97,13 +113,17 @@ impl Session {
         .map(AeadCiphertext::into_plaintext)
     }
     /// Real native Update/Final; intermediate plaintext remains internal and erasable.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_aead_multipart(
         &self,
         key: &SymmetricKey,
         parameters: AeadParameters<'_>,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.symmetric_aead(
@@ -348,12 +368,16 @@ impl Session {
     }
 
     /// Compute one complete native HMAC.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn compute_mac(
         &self,
         key: &SymmetricKey,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<MessageAuthenticationCode> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.symmetric_mac(
@@ -373,12 +397,16 @@ impl Session {
         })
     }
     /// Compute HMAC through real native Update/Final calls.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn compute_mac_multipart(
         &self,
         key: &SymmetricKey,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<MessageAuthenticationCode> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.symmetric_mac(
@@ -398,13 +426,17 @@ impl Session {
         })
     }
     /// Native HMAC verification; native signature/length refusals become Invalid.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_mac(
         &self,
         key: &SymmetricKey,
         message: &[u8],
         mac: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.symmetric_mac(
@@ -418,13 +450,17 @@ impl Session {
         .map(|r| r.1)
     }
     /// Native multipart verification without re-hashing or software fallback.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_mac_multipart(
         &self,
         key: &SymmetricKey,
         parts: &[&[u8]],
         mac: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.symmetric_mac(

@@ -37,28 +37,66 @@ pub fn invoke(
             s.poll(ticket).map(|_| ())
         }
         (Owner::Advanced(s), "poll_signature") => s.poll_signature(ticket).map(|_| ()),
-        (Owner::Advanced(s), "start_state_capture") => {
-            s.start_state_capture(ticket, 1_048_576).map(|_| ())
-        }
+        (Owner::Advanced(s), "start_state_capture") => s
+            .start_state_capture(
+                ticket,
+                Some(&fe11::ResourceOverrides {
+                    state_capture_bytes: Some(1_048_576),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
+            .map(|_| ()),
         (Owner::Advanced(s), "poll_state_capture") => s.poll_state_capture(ticket).map(|_| ()),
         (Owner::Advanced(s), "start_detachment") => {
             s.start_detachment(ticket, 1_048_576).map(|_| ())
         }
         (Owner::Advanced(s), "poll_detachment") => s.poll_detachment(ticket).map(|_| ()),
-        (Owner::Advanced(s), "capture_gcm_recovery") => {
-            s.capture_gcm_recovery(ticket, limits).map(|_| ())
-        }
-        (Owner::Advanced(s), "capture_dual_gcm_recovery") => {
-            s.capture_dual_gcm_recovery(ticket, limits).map(|_| ())
-        }
-        (Owner::Advanced(s), "capture_ccm_recovery") => {
-            s.capture_ccm_recovery(ticket, limits).map(|_| ())
-        }
+        (Owner::Advanced(s), "capture_gcm_recovery") => s
+            .capture_gcm_recovery(
+                ticket,
+                Some(&fe11::ResourceOverrides {
+                    records: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
+            .map(|_| ()),
+        (Owner::Advanced(s), "capture_dual_gcm_recovery") => s
+            .capture_dual_gcm_recovery(
+                ticket,
+                Some(&fe11::ResourceOverrides {
+                    records: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
+            .map(|_| ()),
+        (Owner::Advanced(s), "capture_ccm_recovery") => s
+            .capture_ccm_recovery(
+                ticket,
+                Some(&fe11::ResourceOverrides {
+                    records: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
+            .map(|_| ()),
         (Owner::Advanced(s), "capture_stream_aead_recovery") => s
-            .capture_stream_aead_recovery(ticket, limits, StreamAeadAlgorithm::ChaCha20)
+            .capture_stream_aead_recovery(
+                ticket,
+                StreamAeadAlgorithm::ChaCha20,
+                Some(&fe11::ResourceOverrides {
+                    records: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
             .map(|_| ()),
         (Owner::Advanced(s), "capture_stream_aead_recovery_salsa") => s
-            .capture_stream_aead_recovery(ticket, limits, StreamAeadAlgorithm::Salsa20)
+            .capture_stream_aead_recovery(
+                ticket,
+                StreamAeadAlgorithm::Salsa20,
+                Some(&fe11::ResourceOverrides {
+                    records: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
             .map(|_| ()),
         (Owner::Advanced(s), "resize_recovery_output") => s.resize_recovery_output(ticket, 256),
         // The bounded fixture parser admits only the pairs listed above. This
@@ -82,10 +120,13 @@ pub fn begin_queued(owner: &Owner) -> std::result::Result<OperationTicket, Failu
     Ok(session.digest(
         HashAlgorithm::Sha256,
         &[b"a", b"b", b"c"],
-        InputLimits {
-            maximum_parts: 3,
-            maximum_total_bytes: 3,
-        },
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 3,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?)
 }
 
@@ -119,11 +160,25 @@ pub fn finish(
     };
     match owner {
         Owner::Session(s) => {
-            s.digest_update(ticket, b"abc", limits)?;
+            s.digest_update(
+                ticket,
+                b"abc",
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             Ok(s.finish_digest(ticket)?)
         }
         Owner::Advanced(s) => {
-            s.digest_update(ticket, b"abc", limits)?;
+            s.digest_update(
+                ticket,
+                b"abc",
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             match s.finish_digest(ticket)? {
                 OperationProgress::Digest(value) => Ok(value),
                 _ => Err(Failure::Oracle("ticket_producer_digest_result")),
