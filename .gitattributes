@@ -2,3 +2,5 @@
 /library/** -text
 /fe11-tests/** -text
 /ci/** -text
+/verify-engine-api/** -text
+/verify-engine/** -text
