@@ -4,9 +4,9 @@
   "mode": "candidate",
   "packages": {
     "fe11": {
-      "sha256": "17ec56de80f4272aacbc039d848f031dcd1130b86d3d64803f80d29af2032b06",
+      "sha256": "e5a7bd5a1fb911ad4e0a76d6e098b8c4dfca73dadffab4ec36bde78d77c95bb3",
       "files": {
-        "CHANGELOG.md": "3d3da4e1310a27f472c8c8303f39034305a44a5c0cdbd08ea7f5c155eede69a8",
+        "CHANGELOG.md": "3fceb8c3a2e3a3e40ffb798e66809a1e2696fff87e89fc4e6a8a7e71b4113b02",
         "COPYRIGHT": "aa8a0f5d4e7eaf7d6cca82ef6b686f32b57c4275c7a5310bfb102807f6e88d34",
         "Cargo.lock": "68e04284298fab186fc3ad6419484d9b5c73e7280e04a96bdc4b662aa22a4c84",
         "Cargo.toml": "61b8c3c162c0aa53f836e83d955b40e6d127346e7800f3704023ff06aa80061d",
@@ -28,7 +28,7 @@
         "docs/api/crypto/pqc_material/import/PqcImportedPrivateKey.md": "30293d7c5758a3d9701549c592418a9f8ef7717b3ad6b11a4c6b03f477aac478",
         "docs/api/crypto/pqc_material/import/PqcPrivateInput.md": "cf47cc91ff47eeae917229b29cc7b24155c004602c3b0b0e3d3ea47ad7065379",
         "docs/api/crypto/signing/introduced/IntroducedSigningKey.md": "e0e4007322cc6b74917eae78d9c32a68ad0ee93edcd4ec6e70a28b8ad1338d30",
-        "docs/api/module/configuration/ModuleBuilder.md": "58356d23cad38d43506b9fc5a111eb452c9b653fca2ad6efc60fabe6f83c9361",
+        "docs/api/module/configuration/ModuleBuilder.md": "9e99a79ebb66437801a4688049aa18605ff2a72e93fbe0b004e361baf9f3b387",
         "docs/api/oaep/SecretPlaintext.md": "873671203bb5648dae28ed07e4f49f27c1f72efa696a0397e50eb43a9b3c443a",
         "docs/api/public_key_import/PublicKeyImportOptions.md": "c4c931c9ecf1ad871b151b6aba394049182678d96925edda5cb4d39102ace35c",
         "docs/api/random/SecretBytes.md": "f12959e412328601e59d403f36e47aa98c2cd4a471ab921c2af5f765989d303d",
@@ -105,7 +105,7 @@
         "docs/diagnostics/rejection-native_encapsulation.md": "a1719a77aa23b2eb64357f8a6dfe9ef0585c81082907082662b5fb2c3ef059e7",
         "docs/diagnostics/rejection-native_execution.md": "88bbccedee57b2cc58617b7763c850915ded4e50cc84e6eb175294c83ba00f83",
         "docs/diagnostics/rejection-native_interfaces.md": "98ccbfe77a7d4c8ddbb6d4fcd8f1f55314e3f43bc58787f061b8a7d5085e291f",
-        "docs/diagnostics/rejection-native_loading.md": "6945507c71ebffb4878942dd9266e18a2f288461104df9147c941970b2210f7e",
+        "docs/diagnostics/rejection-native_loading.md": "87ac7b1724e4d235a006babf32b704b71ef593887497ff12acee8f2d7a4e7acc",
         "docs/diagnostics/rejection-native_mac.md": "4d9818b02ff31cabef68ee75d6a27f006d985eebe604652a1574b1feae2805db",
         "docs/diagnostics/rejection-native_messages.md": "e8a45b051b3b5a28f125e37f1fdd79e19c38d17ddb763ab459f4fbdefa668ab0",
         "docs/diagnostics/rejection-native_otp.md": "ddfa8992142a8defc1aa18d97984b904297faf671877c755edb731b18bb272de",
@@ -855,16 +855,17 @@
         "src/native/image_reservation.rs": "9310024bed544de8fe90cb47783027300722442698f7b476cb4835f855f20734",
         "src/native/initialization.rs": "2807c75eea38a839fefb651e32b049bf23062f1a43c444653986690afd0fe6b3",
         "src/native/interface_inventory.rs": "d09401a5e3115639852e4e3cfe66bc54f714c89fbf8d10c08d4c044e01debafa",
-        "src/native/loading.rs": "41cb1c72bee21a5305f3677983bb7cb64b135205dfdf224c44bdd4859dd78d79",
+        "src/native/loading.rs": "7121de8f4d6e8d191b19d9fc566f4a8563942f96288e4215991f017377790e45",
         "src/native/mapping.rs": "f396da6b01e06e693adcca5dcd04931cc40fac8102d136f7a90fa9bec72bfe44",
         "src/native/message_signature/types.rs": "406a10cf591fe9da7c1cf627b3c0d87454281baeda1671555ba58bd496549ae4",
         "src/native/message_signature.rs": "6b93905a68989762402de54e50ce3179687d46e8975b3fe02c61d542b7195f4c",
         "src/native/output.rs": "3337b62ce1613f475781f0ed76199ed766a71651bf2b932f65cb0f72bac4e5c6",
+        "src/native/platform/linux.rs": "5e2136a117167c396f5488f5ce4886b7bdefb0a3dcaec615ffb211842873783b",
         "src/native/platform/windows/observations/activation.rs": "caec240b988ff8fa944987c24048ab68a49deea5d4a607b6f034bbd6027955a6",
         "src/native/platform/windows/observations/registry.rs": "7510c4919c8c956f483abda38304ed967f1f7de973d32276c375d57a2227981f",
         "src/native/platform/windows/observations.rs": "c6dcf4486bcd17b7ee80f1a7c25d8685f27524a6368fbaf3789cc76b41907cb5",
         "src/native/platform/windows.rs": "21a1200eb518323af7dcf32b5db5c5efb67921ecb8fb9262a7bafbf42a298c1a",
-        "src/native/platform.rs": "6aa59032ae4d8c4fb89662c61a33c13194807502a8cad62364078e5e452f7c52",
+        "src/native/platform.rs": "b01a0fe6a92329b3450ec9ab344bb2bee67385cd723fd4e72b0ddf9c703658aa",
         "src/native/process_image.rs": "40dee5295aaf975df4d985768bf0d2e8576b7935e295bdc32f45045dbc470189",
         "src/native/template.rs": "8edad5f875ca99a756cd14f98167f0b22a5f9e974173437a551329ff2c85e0b3",
         "src/native.rs": "c204fb0742e39dfd6d7bcd83bd5b66e7f7876db65997923ed747050c0434a949",
@@ -993,9 +994,9 @@
         "src/transport/secret_template.rs": "a992d57af7a07a8fc45d9203f830fbdb6dbfb268da6aad1d532b80f196078f52",
         "src/transport.rs": "62f163f55776556bcc9049c23eabeb1f864f04d2a5b8b70829f15555fd69e030",
         "src/verify_engine/calls.rs": "aad9b47299ec0857829bb10a20c9cc5c71147ac5d21d12d54827096406fc5432",
-        "src/verify_engine/loading.rs": "09091b57a1afd39e23945fbe4bb5bd606432441fbd4ee2db6b678d5e00ca379b",
+        "src/verify_engine/loading.rs": "b68658338538d3c71a2447c3d3f1ec22c87e0c298be8834d2540c52133199adc",
         "src/verify_engine/platform.rs": "c5a55912759657b36e4595e0f57872c67bb8a2540df862402682b4f8fa3d9b08",
-        "src/verify_engine.rs": "e62a18ec574a71e73178d7fe76a76d1e0f3c80dfc02f7988cc7a31d8307379fe"
+        "src/verify_engine.rs": "93cd12805f8bfe276d5ec95b530031e24714784c1095e6f12b9a5b78f6f6ce72"
       }
     },
     "fe11-sys": {
@@ -1045,10 +1046,10 @@
       }
     },
     "fe11-tests": {
-      "sha256": "ad30b54b5797331c39a82d126c659f6ec0a57f38a5672a6c42d3cc97074404c1",
+      "sha256": "47cca7c2f58acf94f16ef7da3b1b76136c5846f7e6cc92ee33af59bd5f8e8a88",
       "files": {
         "COPYRIGHT": "aa8a0f5d4e7eaf7d6cca82ef6b686f32b57c4275c7a5310bfb102807f6e88d34",
-        "Cargo.lock": "07105b23f4d16f5e73ffedd7260db38ea5a973541e42cfc7ce4538928fd8ea20",
+        "Cargo.lock": "6b825b1f8cbc87b223d2c6a6eb35f7856212d1cfecbe510d2738e1e78ee5d3cb",
         "Cargo.toml": "cfe8ad33ac0e5edb99ab30a22450d3dd58abcb20e59b410d43d7342fd0408713",
         "Cargo.toml.orig": "696caca03a44fc52b5ed0f53690419a904e8a582338b48ae18a6da6610273729",
         "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -10363,7 +10364,7 @@
     }
   },
   "source_commits": {
-    "fe11": "cdfa8a8f8dc10621d1a81ae89769ebeebbcff6eb",
+    "fe11": "275506bf6b396cf0d42c5514890bc644731ee43b",
     "fe11-sys": "7fb50592b9f313c175f2ed2d95536f9d21ffc9ba"
   }
 }
