@@ -329,6 +329,9 @@ Local detection/handling phase and implementation owner:
 Local detection/handling phase and implementation owner:
 
 - `open_source` (module-level helper) — `src/native/platform.rs`. Enclosing match alternative: `crate::WindowsFilePinning::NotRequested`.
+- `loader_path` (module-level helper) - `src/native/platform/linux.rs`. The OS
+  refused to duplicate the verified file descriptor for its stable loader name.
+  This can occur after a successful file open, including descriptor exhaustion.
 
 
 <a id="cause-ModuleFileIdentitySize"></a>

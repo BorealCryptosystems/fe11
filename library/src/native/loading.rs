@@ -5,7 +5,8 @@ use crate::{Error, Result};
 use std::cell::Cell;
 
 /// Retain both the mapped image and its open file if a loading call has not
-/// completed. The open file also protects the /proc/self/fd loader identity.
+/// completed. Source files preserve per-open pins; stable Linux loader names
+/// have a separate process-lifetime owner in the shared platform registry.
 pub(super) struct LoadingImage<'a> {
     library: Option<libloading::Library>,
     file: Option<SourceFiles>,

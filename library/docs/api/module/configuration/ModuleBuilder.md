@@ -24,3 +24,12 @@ fn configured(config: ModuleConfig, options: ModuleOptions) -> Result<Module> {
         .open()
 }
 ```
+
+## Linux loader resources
+
+Preparing a file for native loading retains one descriptor per distinct file
+identity until process exit, including failed load attempts. Repeated opens
+reuse its stable loader name. This prevents an image retained by the operating
+system from being confused with a later file. The descriptor also keeps the
+file inode and its storage alive if the file is unlinked or replaced. Closing
+a module still finalizes it according to its ownership contract.

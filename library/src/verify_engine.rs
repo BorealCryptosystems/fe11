@@ -133,6 +133,13 @@ impl VerifyEngineBuilder {
 
     /// Load once, pin the image, validate the component ABI and read its version.
     /// A failure never triggers another search, image load or engine fallback.
+    ///
+    /// On Linux, preparing a component retains one descriptor per distinct file
+    /// identity until process exit, including failed load attempts. Repeated
+    /// opens reuse its stable loader name, shared with PKCS#11 module loading.
+    /// The descriptor keeps the inode and its storage alive even if the file
+    /// is unlinked or replaced. Per-request cryptographic resources are released
+    /// independently of these process-lifetime loader resources.
     pub fn open(self) -> Result<VerifyEngine> {
         loading::open(self)
     }

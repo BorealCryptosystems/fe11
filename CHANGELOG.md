@@ -22,6 +22,11 @@
 
 ### Native interface safety
 
+- Keep Linux loader names stable across module closure and verification-engine
+  loading, including images retained by the operating-system loader. Repeated
+  opens of the same file reuse its retained descriptor; integrity checks remain.
+  One descriptor per distinct prepared file, and storage for any unlinked file,
+  remain retained until process exit.
 - Check the `PKCS 11` interface name before copying a selected 3.x function
   table. Report `NativeInterfacesUnsupported::NonStandardInterface` for another
   layout, preserving native errors and the existing legacy selection paths.

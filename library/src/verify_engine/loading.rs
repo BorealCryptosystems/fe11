@@ -15,25 +15,6 @@ use std::{
 /// of a losing library reference all occur after its short guard is released.
 static IMAGES: OnceLock<Mutex<BTreeMap<usize, Arc<Image>>>> = OnceLock::new();
 
-// Linux's NODELETE also retains an image whose ABI is subsequently refused.
-// Keep its /proc/self/fd name from being reused for a different source, including
-// on this error path. Deduplicate by the opened file identity, without a quota.
-#[cfg(target_os = "linux")]
-static SOURCES: OnceLock<Mutex<BTreeMap<files::FileIdentity, Arc<files::SourceFiles>>>> =
-    OnceLock::new();
-
-#[cfg(target_os = "linux")]
-fn retain_source(identity: files::FileIdentity, source: &Arc<files::SourceFiles>) -> Result<()> {
-    let mut sources = SOURCES
-        .get_or_init(Default::default)
-        .lock()
-        .map_err(|_| Error::Poisoned)?;
-    sources
-        .entry(identity)
-        .or_insert_with(|| Arc::clone(source));
-    Ok(())
-}
-
 pub(super) struct Image {
     pub(super) table: api::Interface,
     identity: usize,
@@ -170,8 +151,6 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
             builder.windows_loader_observations,
         )
     }?;
-    #[cfg(target_os = "linux")]
-    retain_source(source_identity, &source)?;
     let (library, export_check) = files::check_loaded_image(library, export_check)?;
     // SAFETY: the selected Fe11 component supplies the published C getter ABI.
     // It writes only the exact provided table and does not initialize OpenSSL.
