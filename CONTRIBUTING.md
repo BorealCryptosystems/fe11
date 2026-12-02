@@ -38,7 +38,9 @@ cargo clippy --locked --release --no-deps --lib -p fe11 -p fe11-verify-engine-ap
 Unset `RUSTFLAGS=-Dwarnings` for this command so that the two explicit Clippy
 gates apply while other lint warnings remain visible. For an unpublished
 Fe11-sys version, provide its matching checkout with Cargo configuration:
-`--config 'patch.crates-io.fe11-sys.path="../fe11-sys"'`.
+`--config 'patch.crates-io.fe11-sys.path="../fe11-sys"'`. Place this option
+after `clippy` and before the `--` separator so that it reaches Clippy's Cargo
+subprocess.
 
 Use Rust 1.81 and the newer toolchain pinned in CI. Native build prerequisites
 are the same as for a normal build. The checks do not execute PKCS#11 operations.

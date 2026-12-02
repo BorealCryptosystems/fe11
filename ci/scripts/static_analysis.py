@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Check product crates with the Clippy component of the exact Rust toolchain."""
 import json
+import os
 from common import save
 
 
@@ -12,11 +13,16 @@ def check(job):
     output = job.logs / (f"{len(job.commands):02}-clippy.log")
     status = "FAIL"
     try:
-        job.cargo("clippy", "clippy", "--locked", "--release", "--no-deps",
+        # Clippy is an external Cargo subcommand: options before its name
+        # are not forwarded to the Cargo process it starts. Keep candidate
+        # dependency overrides in Clippy's arguments, before the lint separator.
+        cargo = job.toolchain / "bin" / ("cargo.exe" if os.name == "nt" else "cargo")
+        job.run("clippy", [cargo, "clippy", *job.candidate_cargo,
+                  "--locked", "--release", "--no-deps",
                   "--message-format=json", "--lib", "-p", "fe11",
                   "-p", "fe11-verify-engine-api", "-p", "fe11-verify-engine",
                   "--", "-D", "clippy::correctness",
-                  "-D", "clippy::undocumented_unsafe_blocks")
+                  "-D", "clippy::undocumented_unsafe_blocks"])
         status = "PASS"
     finally:
         if previous is not None:
