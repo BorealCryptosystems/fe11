@@ -1,8 +1,8 @@
 {
   "version": "0.2.0",
-  "state": "pending-render",
+  "state": "sealed",
   "asset": "fe11-0.2.0-docs-site.zip",
-  "sha256": null,
-  "files": null,
-  "uncompressed_bytes": null
+  "sha256": "1cf026ff27bb8db17a0f2154a3f7a3385db5411d678312b6ff9fdcaf19d28c45",
+  "files": 20632,
+  "uncompressed_bytes": 292332687
 }

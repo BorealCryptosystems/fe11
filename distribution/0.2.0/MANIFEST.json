@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "state": "candidate",
+  "source_commits": {
+    "fe11": "15ff234ba715fdc6e98b8788ac440a9d8105cc0d",
+    "fe11-sys": "2b3c30d766c77b6276eb33f21bceb00b495bc33d"
+  },
+  "files": {
+    "distribution/0.2.0/fe11-0.2.0-docs-site.zip": "1cf026ff27bb8db17a0f2154a3f7a3385db5411d678312b6ff9fdcaf19d28c45",
+    "distribution/0.2.0/fe11-0.2.0-sources.zip": "0e471b845d25ad3995260042c9e28b9b30d6379aa4dcd429c93ed2a377112880",
+    "distribution/0.2.0/fe11-sys-0.2.0-sources.zip": "39e43faccf2881bece31f3aab1b611fbd1e86bf97b9294ac385492220abf76b5",
+    "distribution/0.2.0/README.md": "5a03479d2a0af5259916f66ff94425c8dda8b0335eb69ae0b924ef27be8faaef",
+    "ci/candidate/composition.json": "827d7fb8acab81a4ebf2345880108e885bacf9b43a9a5de51b598ae7b9fcf3b0",
+    "ci/candidate/fe11-0.2.0.crate": "08a37f56132aa9ca8e67ff129f8a70d1030adb30ef7249d928655fe76548d335",
+    "ci/candidate/fe11-sys-0.2.0.crate": "db45fa96808b6eb715847bd8dc84cfe1565ecfae17c772e0b569378f9ece1577",
+    "ci/candidate/fe11-tests-0.2.0.crate": "ceb79d2ddb2f04accdd93c2f687e92dfc25bd31f85c8b4ad0b9223281aa07491",
+    "ci/candidate/fe11-verify-engine-0.2.0.crate": "87e4526125c2f08a81f4e27a4208304a8c49032acbf55322b3d00c16b3de05e3",
+    "ci/candidate/fe11-verify-engine-api-0.2.0.crate": "50d9ccd04d5940d13bac91740570d54f7850792587c6c0866745b316fd4d2d6a",
+    "docs/site-manifest.json": "bcb159e448ae7503f5ed061195b75ad1565aee0bbb11fb965cd3bd9092385646"
+  }
+}
