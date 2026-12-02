@@ -17,8 +17,8 @@ impl Native {
         super::reserve_file(identity)?;
         let uncertain = Cell::new(false);
         let result = (|| {
-            // SAFETY: the application chooses a trusted module and loader policy.
             let (library, report) =
+                // SAFETY: the application chooses a trusted module and loader policy.
                 unsafe { platform::load_library(path, dependencies, observations) }?;
             let (library, export_check) = platform::check_loaded_image(library, export_check)?;
             let image = LoadingImage::new(library, Some(source), Vec::new(), &uncertain);

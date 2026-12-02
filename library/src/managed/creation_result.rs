@@ -92,6 +92,8 @@ impl<T> CreatedObjects<T> {
 
 /// A failed description of a successful creation, retaining every native owner.
 /// Formatting includes the error and object count, never key material or handles.
+/// Objects and auxiliary output move into this error inline. Returning a failed
+/// observation does not allocate a new owner after native creation completed.
 pub struct CreationObservationFailure {
     /// The independent observation or conversion failure.
     pub cause: Error,

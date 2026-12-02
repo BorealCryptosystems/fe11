@@ -276,9 +276,9 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
             drop(mutation.arm());
         }
         returned.arm();
-        // SAFETY: exact declared function, stable owned graph and actual output
-        // allocation. There is no size probe or automatic second native attempt.
         let rv = returned.observe(
+            // SAFETY: exact declared function, stable owned graph and actual output
+            // allocation. There is no size probe or automatic second native attempt.
             unsafe {
                 function(
                     session.entry.handle,
@@ -635,9 +635,9 @@ impl KeyCreation {
                 drop(mutation.arm());
             }
             returned.arm();
-            // SAFETY: stable complete frame and exact native ABI; source key and
-            // destination reservation stay live through known and uncertain returns.
             let rv = returned.observe(
+                // SAFETY: stable complete frame and exact native ABI; source key and
+                // destination reservation stay live through known and uncertain returns.
                 unsafe { function.dispatch(session.entry.handle, data, key) },
                 &state.native,
             );

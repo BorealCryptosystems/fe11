@@ -76,6 +76,8 @@ unsafe extern "C" fn information(output: *mut api::Information, size: usize) -> 
             // SAFETY: the private library was initialized by Context::new.
             openssl_version: unsafe { native::OpenSSL_version_num() } as u64,
         };
+        // SAFETY: the ABI caller retains the checked, disjoint writable output
+        // slot throughout this synchronous invocation.
         unsafe { output.write(value) };
         Ok(())
     })
@@ -88,6 +90,8 @@ unsafe extern "C" fn verification_algorithms(
     dispatch(|| {
         // SAFETY: the caller owns readable descriptors for this synchronous call.
         let request = unsafe { boundary::request(request, size) }?;
+        // SAFETY: request and its descriptor buffers remain readable under the
+        // synchronous ABI contract; check retains no borrowed input.
         unsafe { algorithms::check(request) }
     })
 }
@@ -96,6 +100,8 @@ unsafe extern "C" fn probe(request: *const api::VerificationRequest, size: usize
     dispatch(|| {
         // SAFETY: validated ABI shape, caller's synchronous readable allocation.
         let request = unsafe { boundary::request(request, size) }?;
+        // SAFETY: the ABI caller retains the request and its descriptor buffers
+        // for this synchronous preparation probe.
         unsafe { verification::run(request, None) }?;
         Ok(())
     })
@@ -114,6 +120,8 @@ unsafe extern "C" fn verify(
     // SAFETY: caller provides a writable aligned slot disjoint from all inputs.
     unsafe { output.write(0) };
     dispatch(|| {
+        // SAFETY: the ABI caller retains initialized request storage and readable
+        // message/signature buffers; these borrows do not escape this invocation.
         let (request, message, signature) = unsafe {
             (
                 boundary::request(request, size)?,
@@ -121,7 +129,11 @@ unsafe extern "C" fn verify(
                 boundary::bytes(signature)?,
             )
         };
+        // SAFETY: request descriptor buffers retain their ABI lifetime; message
+        // and signature views remain readable until synchronous verification ends.
         let verified = unsafe { verification::run(request, Some((message, signature))) }?;
+        // SAFETY: output is the caller-owned aligned writable slot checked above,
+        // disjoint from the input buffers and still live for this invocation.
         unsafe { output.write(u32::from(verified)) };
         Ok(())
     })
@@ -135,11 +147,19 @@ unsafe extern "C" fn digest(
     if !boundary::output_is_aligned(output) {
         return api::status::INVALID_REQUEST;
     }
+    // SAFETY: the ABI caller guarantees a disjoint writable OwnedBytes slot;
+    // its alignment and nonnull address were checked above.
     unsafe { output.write(api::OwnedBytes::EMPTY) };
     dispatch(|| {
+        // SAFETY: the ABI caller retains initialized readable request storage;
+        // request checks its representation before creating this shared view.
         let request = unsafe { boundary::request(request, size) }?;
+        // SAFETY: the request and its descriptor buffers remain readable for
+        // the entire synchronous calculation; the returned buffer is owned.
         let bytes = unsafe { digest::calculate(request) }?;
         // Publish only after every fallible native operation has completed.
+        // SAFETY: the caller retains the checked disjoint output slot. Publishing
+        // transfers the completed buffer owner once; the caller must release it.
         unsafe { output.write(bytes.publish()) };
         Ok(())
     })

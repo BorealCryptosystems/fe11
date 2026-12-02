@@ -521,6 +521,9 @@ impl JoinedCall {
         self.phase = JoinPhase::Issued;
         // Scalars/object handles also arrive through CK_ASYNC_DATA. A no-output
         // call may ignore the initialized structure; no fabricated value is used.
+        // SAFETY: the selected ABI function belongs to the retained native image.
+        // The active operation owns the session and stable name/result storage;
+        // issued state retains them if the module has not returned their memory.
         let rv = unsafe { call(entry.handle, self.name.as_ptr().cast::<u8>(), self.result.as_ptr()) };
         // Preserve the observed target code even when boundary validation
         // prevents take/project from ever being reached.

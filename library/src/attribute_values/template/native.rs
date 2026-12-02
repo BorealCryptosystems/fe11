@@ -211,9 +211,9 @@ fn dispatch(
         )))?;
     crate::attributes::record(access, session)?;
     returned.arm();
-    // SAFETY: the frame owns the complete wired graph, session/module and object
-    // activity; root count is one and no allocation can move during this call.
     let code = returned.observe(
+        // SAFETY: the frame owns the complete wired graph, session/module and object
+        // activity; root count is one and no allocation can move during this call.
         unsafe {
             get(
                 session.entry.handle,

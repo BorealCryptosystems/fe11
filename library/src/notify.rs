@@ -364,7 +364,11 @@ unsafe extern "C" fn trampoline(
     // The registry retains it through uncertain outcomes and confirmed close.
     // The trusted provider calls it only within that registration's lifetime.
     let context = application.cast::<NotifyContext>();
+    // SAFETY: the registration retains this Arc allocation throughout the
+    // callback, so its strong count is nonzero while acquiring a local count.
     unsafe { Arc::increment_strong_count(context) };
+    // SAFETY: the preceding increment created exactly this owned strong
+    // reference; reconstruction balances that increment, not the registry owner.
     let context = unsafe { Arc::from_raw(context) };
     let _dispatch_activity = match context
         .dispatch

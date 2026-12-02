@@ -20,6 +20,8 @@ pub struct StateRestoreTicket {
 }
 /// A refusal with the original sensitive state returned to its owner.
 /// It is not formatted implicitly and no automatic retry is performed.
+/// State is returned inline: refusal must not require a new allocation to
+/// preserve the captured operation and its resource ownership.
 pub struct StateRestoreFailure {
     /// Exact local or native failure.
     pub error: Error,

@@ -158,7 +158,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
         drop(payload);
         drop(slot);
         drop(access.take());
-        loop {
+        {
             let candidate = match need {
                 Need::Search(need) => {
                     match search::SearchCandidate::prepare(need, waiter.budget(), &policy, || {
@@ -239,7 +239,6 @@ pub(in crate::managed::mutations) fn run<'a, T>(
             drop(slot);
             // The candidate is now resident before access can wait again.
             access = Some(session.access_progress_at_epoch(progress, epoch)?);
-            break;
         }
     })();
     if registered {

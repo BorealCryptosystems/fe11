@@ -22,6 +22,8 @@ impl DetachedOperationRecord {
 }
 /// Local refusal preserves the original detached capability for an explicit
 /// caller decision. No implicit Join, cancellation, retry or fallback occurs.
+/// Inline ownership preserves the detached capability when export preparation
+/// fails, without allocating a replacement owner on the refusal path.
 pub struct DetachedExportFailure {
     /// Exact local refusal.
     pub error: Error,

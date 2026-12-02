@@ -344,9 +344,9 @@ impl Session {
         let call = &mut *body.data;
         s.native.record("C_VerifyInit")?;
         let sequence = Sequence::for_frame_prepared(s, self, returned, diagnostic);
-        // SAFETY: the stable frame owns the mechanism, nested parameters and all
-        // guards including the key activity. No caller descriptor is borrowed.
         let rv = returned.observe(
+            // SAFETY: the stable frame owns the mechanism, nested parameters and all
+            // guards including the key activity. No caller descriptor is borrowed.
             unsafe { init(handle, &mut call.mechanism.native, object) },
             &s.native,
         );
@@ -374,9 +374,9 @@ impl Session {
                 call.input.as_mut_slice()[..expected.len()].copy_from_slice(expected);
                 let length = bounds::ck_length(expected.len())?;
                 sequence.record_next("C_VerifyUpdate")?;
-                // SAFETY: one preallocated writable scratch lives in the complete
-                // frame; reuse requires a successful synchronous Update return.
                 let rv = returned.observe(
+                    // SAFETY: one preallocated writable scratch lives in the complete
+                    // frame; reuse requires a successful synchronous Update return.
                     unsafe { update(handle, call.input.as_mut_slice().as_mut_ptr(), length) },
                     &s.native,
                 );
@@ -410,9 +410,9 @@ impl Session {
             "C_Verify"
         };
         sequence.record_next(function)?;
-        // SAFETY: signature, scratch and mechanism remain in the same frame
-        // until function-specific completion. No NULL sizing call or retry.
         let rv = returned.observe(
+            // SAFETY: signature, scratch and mechanism remain in the same frame
+            // until function-specific completion. No NULL sizing call or retry.
             unsafe {
                 match route {
                     crate::crypto::native_route::Route::Multipart { finish, .. } => finish(

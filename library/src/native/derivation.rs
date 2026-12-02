@@ -784,10 +784,10 @@ impl Derivation {
             drop(mutation.arm());
         }
         returned.arm();
-        // SAFETY: the stable frame owns the complete parameter graph, copied
-        // template and output. SessionAccess retains the admitted source activity
-        // and creation reservation through normal and uncertain completion.
         let rv = returned.observe(
+            // SAFETY: the stable frame owns the complete parameter graph, copied
+            // template and output. SessionAccess retains the admitted source activity
+            // and creation reservation through normal and uncertain completion.
             unsafe {
                 derive(
                     session.entry.handle,

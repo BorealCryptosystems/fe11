@@ -20,6 +20,16 @@
 - Align Fe11, Fe11-sys, both verification-engine crates and fe11-tests at 0.2.0.
   Preserve Rust 1.81 and the existing native and verification-engine ABI layouts.
 
+### Static analysis
+
+- Replace four single-pass loops with lexical scopes, preserving cleanup and
+  operation admission behavior.
+- Place explicit safety justifications at native calls and ownership transfers
+  in the library and verification engine.
+- Add Clippy correctness and unsafe-justification checks to the Windows and
+  Linux build jobs on Rust 1.81 and 1.100; retain other diagnostics in the
+  downloadable report.
+
 ### Native interface safety
 
 - Let Rust derive thread transfer for completed generic message results by

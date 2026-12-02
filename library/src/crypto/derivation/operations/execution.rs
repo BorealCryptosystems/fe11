@@ -345,10 +345,10 @@ pub(super) fn execute_derivation(
             s.native.record("C_DeriveKey")
         })?;
         returned.arm();
-        // SAFETY: all parameters/template/output storage and source and
-        // destination activities are retained by the session frame. Its
-        // mechanism points into stable Parameters, never stack storage.
         let rv = returned.observe(
+            // SAFETY: all parameters/template/output storage and source and
+            // destination activities are retained by the session frame. Its
+            // mechanism points into stable Parameters, never stack storage.
             unsafe {
                 call(
                     h,

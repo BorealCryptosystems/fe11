@@ -357,9 +357,9 @@ fn execute_kem(
             state.native.record(call.function())
         })?;
         returned.arm();
-        // SAFETY: exact selected interface; stable owned template, buffers,
-        // mechanism and outputs, with retained source/destination activity.
         let rv = returned.observe(
+            // SAFETY: exact selected interface; stable owned template, buffers,
+            // mechanism and outputs, with retained source/destination activity.
             unsafe {
                 match native_call {
                     resolved_call::Call::Encapsulate(native) => native(

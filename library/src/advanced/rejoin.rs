@@ -33,6 +33,8 @@ pub struct RejoinTicket {
     id: u64,
 }
 /// A pre-Join refusal retaining the original opaque detached operation.
+/// The original operation moves back inline; returning it does not require a
+/// new allocation after preparation has refused to install a control.
 pub struct RejoinFailure {
     /// Exact local/native error; no automatic retry is performed.
     pub error: Error,

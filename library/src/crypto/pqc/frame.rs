@@ -152,9 +152,9 @@ impl Session {
             let call = &mut *body.data;
             state.native.record("C_SignInit")?;
             let sequence = Sequence::for_frame_prepared(state, self, returned, diagnostic);
-            // SAFETY: complete frame owns context, native descriptors and all
-            // inherited guards; no pointer is borrowed from the caller.
             let rv = returned.observe(
+                // SAFETY: complete frame owns context, native descriptors and all
+                // inherited guards; no pointer is borrowed from the caller.
                 unsafe { init(handle, &mut call.buffers.mechanism, key) },
                 &state.native,
             );
@@ -192,9 +192,9 @@ impl Session {
                     call.buffers.prepare_input(part);
                     let length = bounds::ck_length(part.len())?;
                     sequence.record_next("C_SignUpdate")?;
-                    // SAFETY: preallocated scratch and credit retained until
-                    // known completion; only a successful Update permits reuse.
                     let rv = returned.observe(
+                        // SAFETY: preallocated scratch and credit retained until
+                        // known completion; only a successful Update permits reuse.
                         unsafe { update(handle, call.buffers.input.as_mut().as_mut_ptr(), length) },
                         &state.native,
                     );
@@ -225,9 +225,9 @@ impl Session {
                 SignDispatch::Multipart { .. } => "C_SignFinal",
             };
             sequence.record_next(function)?;
-            // SAFETY: stable exact-width output, aligned owned length and
-            // protected input. No size query, fallback or private-effect retry.
             let rv = returned.observe(
+                // SAFETY: stable exact-width output, aligned owned length and
+                // protected input. No size query, fallback or private-effect retry.
                 unsafe {
                     match dispatch {
                         SignDispatch::Multipart { finish, .. } => finish(
@@ -356,9 +356,9 @@ impl Session {
         let call = body.data.call_mut();
         state.native.record("C_VerifyInit")?;
         let sequence = Sequence::for_frame_prepared(state, self, returned, diagnostic);
-        // SAFETY: all addressed storage and its credits live in the complete
-        // frame; the access owner retains the original object read permit.
         let rv = returned.observe(
+            // SAFETY: all addressed storage and its credits live in the complete
+            // frame; the access owner retains the original object read permit.
             unsafe { init(handle, &mut call.mechanism, key) },
             &state.native,
         );
@@ -383,8 +383,8 @@ impl Session {
                 call.prepare_input(part);
                 let length = bounds::ck_length(part.len())?;
                 sequence.record_next("C_VerifyUpdate")?;
-                // SAFETY: each bounded piece is copied into the stable scratch.
                 let rv = returned.observe(
+                    // SAFETY: each bounded piece is copied into the stable scratch.
                     unsafe { update(handle, call.input.as_mut().as_mut_ptr(), length) },
                     &state.native,
                 );
@@ -415,8 +415,8 @@ impl Session {
             VerifyDispatch::Multipart { .. } => "C_VerifyFinal",
         };
         sequence.record_next(function)?;
-        // SAFETY: exact signature copy and bounded input owned by this frame.
         let rv = returned.observe(
+            // SAFETY: exact signature copy and bounded input owned by this frame.
             unsafe {
                 match dispatch {
                     VerifyDispatch::Multipart { finish, .. } => finish(

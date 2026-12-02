@@ -507,9 +507,9 @@ impl Sp800Frame {
             state.native.record(call.function())
         })?;
         returned.arm();
-        // SAFETY: all pointers address the stable owned frame and fixed-capacity
-        // arrays; the access guard retains source keys and output reservations.
         let rv = returned.observe(
+            // SAFETY: all pointers address the stable owned frame and fixed-capacity
+            // arrays; the access guard retains source keys and output reservations.
             unsafe {
                 native(
                     session.entry.handle,

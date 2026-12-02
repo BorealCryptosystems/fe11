@@ -50,6 +50,8 @@ fn open_scope(selection: Option<crate::InterfaceSelection>) -> Result<ProcessIma
             Some(crate::InterfaceSelection::ProviderDefault) => {
                 // Match select_default's symbol-presence choice. A native
                 // refusal never selects a second export or another interface.
+                // SAFETY: the known NUL-terminated export name denotes a function.
+                // Only symbol presence is inspected; this generic signature is not invoked.
                 if unsafe { library.get::<unsafe extern "C" fn()>(b"C_GetInterface\0") }.is_ok() {
                     &[b"C_GetInterface\0"]
                 } else {
@@ -80,6 +82,8 @@ fn open_scope(selection: Option<crate::InterfaceSelection>) -> Result<ProcessIma
             // Re-resolve from the retained image before using any earlier
             // pointer: an intervening unload/reload must not grant authority.
             let retained =
+                // SAFETY: provider retains the image and name is a known terminated
+                // function name. The address is compared, never called through this type.
                 unsafe { provider.get::<unsafe extern "C" fn()>(name) }.map_err(|_| {
                     Error::Rejected(crate::RejectionReason::NativeLoading(
                         crate::NativeLoadingRejection::RetainedProcessExportUnavailable,
@@ -166,10 +170,15 @@ pub(super) fn retain(address: usize) -> Result<Library> {
             ))));
             return 1;
         }
+        // SAFETY: the synchronous loader callback supplies an initialized Info
+        // prefix; its nonnull pointer and reported width were checked above.
         let info = unsafe { &*info };
         if info.headers.is_null() || info.name.is_null() {
             return 0;
         }
+        // SAFETY: dl_iterate_phdr supplies count initialized, aligned program
+        // headers for this live image throughout the synchronous callback.
+        // The nonnull pointer was checked and count has the bounded ELF half width.
         let headers = unsafe { std::slice::from_raw_parts(info.headers, usize::from(info.count)) };
         let contains = headers.iter().any(|header| {
             header.kind == 1
@@ -191,6 +200,8 @@ pub(super) fn retain(address: usize) -> Result<Library> {
             // its lookup scope even for a non-PIE image with load bias zero.
             query.found = Some(Ok(None));
         } else {
+            // SAFETY: the loader supplies a readable NUL-terminated image name
+            // for the callback lifetime; bytes are copied before the callback returns.
             let bytes = unsafe { CStr::from_ptr(info.name) }.to_bytes();
             let mut name = Vec::new();
             if name.try_reserve_exact(bytes.len()).is_err() {
@@ -230,6 +241,8 @@ pub(super) fn retain(address: usize) -> Result<Library> {
             // RTLD_NOLOAD is Linux's existing-image-only request. Do not fall
             // back to an ordinary path load if the mapping has disappeared.
             const RTLD_NOLOAD: c_int = 0x4;
+            // SAFETY: the name was copied from a loader descriptor. RTLD_NOLOAD
+            // only retains an existing trusted image; no replacement is loaded on failure.
             let image = unsafe {
                 libloading::os::unix::Library::open(
                     Some(OsStr::from_bytes(&name)),

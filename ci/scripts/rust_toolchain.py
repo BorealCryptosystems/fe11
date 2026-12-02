@@ -17,7 +17,7 @@ MANIFEST_SHA256 = {
 }
 
 
-def install(job):
+def install(job, *, clippy=False):
     target = "x86_64-pc-windows-msvc" if os.name == "nt" else "x86_64-unknown-linux-gnu"
     url = f"https://static.rust-lang.org/dist/channel-rust-{job.rust}.toml"
     timeout = 3600 if job.github else job.remaining()
@@ -30,7 +30,8 @@ def install(job):
     prefix = job.root / "rust"
     prefix.mkdir()
     receipts = []
-    for name in ("rustc", "cargo", "rust-std"):
+    components = ("rustc", "cargo", "rust-std") + (("clippy-preview",) if clippy else ())
+    for name in components:
         package = manifest["pkg"][name]["target"][target]
         if not package["available"]:
             raise ValueError("Rust component unavailable")
@@ -61,7 +62,8 @@ def install(job):
                    RUSTC=str(prefix / "bin" / ("rustc" + suffix)),
                    RUSTDOC=str(prefix / "bin" / ("rustdoc" + suffix)))
     versions = {}
-    for name in ("rustc", "cargo", "rustdoc"):
+    tools = ("rustc", "cargo", "rustdoc") + (("cargo-clippy", "clippy-driver") if clippy else ())
+    for name in tools:
         binary = prefix / "bin" / (name + suffix)
         text = subprocess.check_output([str(binary), "-Vv" if name == "rustc" else "--version"], env=job.env, text=True)
         versions[name] = {"version": text.strip(), "sha256": digest(binary)}

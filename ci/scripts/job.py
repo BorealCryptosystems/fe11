@@ -20,6 +20,7 @@ import public_contracts
 import native
 import rust_toolchain
 import candidate_packages
+import static_analysis
 from candidate_inputs import VERSION, EXPECTED
 
 
@@ -62,6 +63,7 @@ def build(job):
     job.cargo("public-examples", "build", "--locked", "--release", "-p", "fe11", "--examples")
     job.cargo("verification-engine", "build", "--locked", "--release", "-p", "fe11-verify-engine")
     native.inspect(job)
+    static_analysis.check(job)
     standalone_sys(job)
     documentation.check(job)
     public_contracts.validate(job)
@@ -82,7 +84,7 @@ def main():
         identity(job)
         candidate_packages.prepare(job)
         native.msvc(job)
-        rust_toolchain.install(job)
+        rust_toolchain.install(job, clippy=args.mode == "build")
         if args.mode == "native-kit":
             native.build(job)
             job.cargo("verification-engine", "build", "--locked", "--release", "-p", "fe11-verify-engine")

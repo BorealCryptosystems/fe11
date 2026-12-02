@@ -692,10 +692,12 @@ impl Native {
                     .finish(error, cleanup),
             });
         }
-        // SAFETY: the exclusive state guard drained ordinary calls/sessions.
-        // PKCS#11 permits Finalize to release a blocking WaitForSlotEvent call.
-        // Its image lease and identity reservation survive until native return.
         self.record_finalization(Finalization::Issued);
+        // SAFETY: the drained state, runtime reservation and image lease above
+        // remain held after ordinary calls and sessions were drained. PKCS#11
+        // permits Finalize to release a blocking WaitForSlotEvent call; its image
+        // lease and identity reservation survive until native return. The finalizer
+        // receives the required null reserved value.
         let rv = unsafe { (self.lifecycle.finalize)(std::ptr::null_mut()) };
         self.record_finalization(Finalization::Returned(rv));
         self.observe_runtime_return(rv);
@@ -822,8 +824,10 @@ impl Drop for Native {
                     })
                     .is_ok()
             {
-                // SAFETY: outer State drop closed its resources; no waiter lease remains.
                 self.record_finalization(Finalization::Issued);
+                // SAFETY: State drop has drained its resources, event finalization was
+                // admitted, no waiter lease remains, and this owner still retains
+                // the native image and finalizer.
                 let rv = unsafe { (self.lifecycle.finalize)(std::ptr::null_mut()) };
                 self.record_finalization(Finalization::Returned(rv));
                 self.observe_runtime_return(rv);

@@ -208,10 +208,10 @@ impl Session {
             let call = body.data.call_mut();
             state.native.record("C_VerifySignatureInit")?;
             let sequence = Sequence::for_frame_prepared(state, self, returned, diagnostic);
-            // SAFETY: signature-bearing Init receives only owned stable frame
-            // storage; its parameters, signature, credits and guards survive all
-            // subsequent calls, or remain retained on unproven completion.
             let rv = returned.observe(
+                // SAFETY: signature-bearing Init receives only owned stable frame
+                // storage; its parameters, signature, credits and guards survive all
+                // subsequent calls, or remain retained on unproven completion.
                 unsafe {
                     init(
                         session_handle,
@@ -248,8 +248,8 @@ impl Session {
                         call.prepare_input(message);
                         let length = bounds::ck_length(message.len())?;
                         sequence.record_next("C_VerifySignature")?;
-                        // SAFETY: exact prevalidated input in the complete frame.
                         let rv = returned.observe(
+                            // SAFETY: exact prevalidated input in the complete frame.
                             unsafe {
                                 verify(session_handle, call.input.as_mut().as_mut_ptr(), length)
                             },
@@ -266,9 +266,9 @@ impl Session {
                             call.prepare_input(part);
                             let length = bounds::ck_length(part.len())?;
                             sequence.record_next("C_VerifySignatureUpdate")?;
-                            // SAFETY: scratch reuse follows only synchronous Update
-                            // success; all native addresses remain in the frame.
                             let rv = returned.observe(
+                                // SAFETY: scratch reuse follows only synchronous Update
+                                // success; all native addresses remain in the frame.
                                 unsafe {
                                     update(session_handle, call.input.as_mut().as_mut_ptr(), length)
                                 },

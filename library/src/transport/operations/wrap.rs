@@ -145,9 +145,9 @@ impl Session {
                 self.entry(&s)?;
                 s.native.record(function)?;
                 returned.arm();
-                // SAFETY: stable complete frame, exact selected ABI and retained
-                // key activities; only the standard sizing phase uses NULL output.
                 let rv = returned.observe(
+                    // SAFETY: stable complete frame, exact selected ABI and retained
+                    // key activities; only the standard sizing phase uses NULL output.
                     unsafe {
                         match native_call {
                             resolved::Wrap::Authenticated {

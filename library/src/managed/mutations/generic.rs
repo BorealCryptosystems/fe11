@@ -86,9 +86,9 @@ pub(super) fn call_set(
     access.native.record("C_SetAttributeValue")?;
     let pending = targets.arm();
     returned.arm();
-    // SAFETY: session possession serializes dispatch. The frame or its
-    // enclosing resident owner retains reservation and exclusive object activity. Every descriptor and nested referent belongs to InputTemplate.
     let code = returned.observe(
+        // SAFETY: session possession serializes dispatch. The frame or its
+        // enclosing resident owner retains reservation and exclusive object activity. Every descriptor and nested referent belongs to InputTemplate.
         unsafe { call(session.entry.handle, object, data.as_mut_ptr(), count) },
         &access.native,
     );

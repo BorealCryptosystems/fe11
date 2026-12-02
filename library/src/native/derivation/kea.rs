@@ -279,9 +279,9 @@ impl Kea {
             .creation_attempted
             .store(true, std::sync::atomic::Ordering::Release);
         returned.arm();
-        // SAFETY: owned buffers have the shared checked length. Random-only
-        // phases supply no output-handle pointer, as no key is requested.
         let rv = returned.observe(
+            // SAFETY: owned buffers have the shared checked length. Random-only
+            // phases supply no output-handle pointer, as no key is requested.
             unsafe {
                 native(
                     session.entry.handle,

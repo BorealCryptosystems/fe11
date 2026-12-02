@@ -383,8 +383,10 @@ pub(crate) fn select(
         selected: std::ptr::null_mut(),
     })?;
     record_selection(&mut calls.interface)?;
-    // SAFETY: owned name/version/output pointer remain live; flags already bounded.
     let body = &mut *request;
+    // SAFETY: body borrows the owned NativeFrame, whose name, version and
+    // output slot stay live through this retained-provider selection call;
+    // the requested flags have already been bounded.
     let rv = unsafe {
         get(
             body.name.as_mut_ptr(),
@@ -401,7 +403,11 @@ pub(crate) fn select(
     }
     // SAFETY: conforming provider returns one complete CK_INTERFACE descriptor.
     let selected = unsafe { std::ptr::read_unaligned(request.selected) };
+    // SAFETY: the retained conforming provider owns the returned descriptor
+    // and its readable NUL-terminated interface name.
     if !unsafe { standard_name(selected.pInterfaceName)? }
+        // SAFETY: the standard-name check succeeded; the retained provider
+        // supplies a readable CK_VERSION prefix, read without alignment assumptions.
         || unsafe { prefix(&selected)? } != version
         || (selected.flags as u64 & required_flags) != required_flags
         || !matches
@@ -491,11 +497,13 @@ pub(crate) fn select_default(
     // Every conforming interface has this version prefix. Preserve the legacy
     // selection below version 3; table_from_interface checks the name before
     // copying a standard 3.x function layout.
+    // SAFETY: the retained provider owns the referenced table storage.
+    // prefix rejects null before reading the common CK_VERSION representation.
     if unsafe { prefix(&selected)? }.0 < 3 {
         return Ok(None);
     }
-    // SAFETY: selected is owned by the retained native library.
     Ok(Some((
+        // SAFETY: selected is owned by the retained native library.
         unsafe { table_from_interface(&selected)? },
         selected.flags as u64,
     )))

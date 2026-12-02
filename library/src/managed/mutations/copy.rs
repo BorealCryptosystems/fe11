@@ -172,9 +172,9 @@ fn dispatch_owned(
     let (returned, body) = frame.session_parts();
     let data = &mut *body.data;
     returned.arm();
-    // SAFETY: the frame and its retained proof own source activity, session and destination. The
-    // complete input graph and output scalar are owned and stable while armed.
     let code = returned.observe(
+        // SAFETY: the frame and its retained proof own source activity, session and destination. The
+        // complete input graph and output scalar are owned and stable while armed.
         unsafe {
             call(
                 session.entry.handle,

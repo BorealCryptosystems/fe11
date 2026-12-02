@@ -139,13 +139,14 @@ fn recover_session<'a, T: Send + 'static, G>(
             return;
         }
     };
-    // SAFETY: only the unaddressed coordination envelope is reconstructed.
-    // The still-lent CallData allocation stays raw throughout this transfer.
     let SessionFrame {
         data,
         access,
         recovery,
-    } = unsafe { body.into_box() }.into_vec().pop().expect("one session frame");
+    } =
+        // SAFETY: only the unaddressed coordination envelope is reconstructed.
+        // The still-lent CallData allocation stays raw throughout this transfer.
+        unsafe { body.into_box() }.into_vec().pop().expect("one session frame");
     // The recovery link erases only the raw owner, without borrowing its data.
     // Snapshot retirement invalidates use, not ownership. Retain against this
     // exact Entry/UID even if its token context is stale. The session ledger
@@ -168,9 +169,9 @@ fn recover_token<T: Send + 'static>(
         std::mem::forget(body);
         return;
     };
-    // SAFETY: the returned call permits releasing coordination. Only data
-    // remains lent, in its own allocation, whose raw holder is moved intact.
     let crate::module::TokenCallFrame { data, access } =
+        // SAFETY: the returned call permits releasing coordination. Only data
+        // remains lent, in its own allocation, whose raw holder is moved intact.
         unsafe { body.into_box() }.into_vec().pop().expect("one token frame");
     // Token administration has no crypto sequence to finish later. Reaching
     // recovery means its call storage was quarantined. Retain that graph at

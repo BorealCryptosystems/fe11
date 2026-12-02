@@ -416,9 +416,9 @@ pub(super) fn execute_unwrap(
         data.mechanism = data.inputs.mechanism(profile);
         let pointer = data.mechanism.pParameter;
         returned.arm();
-        // SAFETY: exact selected ABI, stable owned descriptors, parameter
-        // structs, buffers and output, with retained KEK/destination guards.
         let rv = returned.observe(
+            // SAFETY: exact selected ABI, stable owned descriptors, parameter
+            // structs, buffers and output, with retained KEK/destination guards.
             unsafe {
                 match native_call {
                     resolved::Unwrap::Authenticated {

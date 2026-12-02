@@ -170,9 +170,9 @@ fn execute_prepared(
         s.native.record(call.function())
     })?;
     returned.arm();
-    // SAFETY: complete template storage, descriptor table and scalar output
-    // are stable and owned with session/destination protection in this frame.
     let rv = returned.observe(
+        // SAFETY: complete template storage, descriptor table and scalar output
+        // are stable and owned with session/destination protection in this frame.
         unsafe {
             create(
                 session.entry.handle,

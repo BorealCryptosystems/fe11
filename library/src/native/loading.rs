@@ -341,10 +341,10 @@ impl Native {
             // SAFETY: the provider owns the version prefix, read before layout.
             let version = unsafe { std::ptr::read_unaligned((*ptr).cast::<CK_VERSION>()) };
             qualified_table_version(version, expected)?;
-            // SAFETY: 2.20, draft 2.30 and 2.40 have the same 68 declarations
-            // in the archived headers. The exact selected version was checked;
-            // trust in the provider's allocation is the native-module boundary.
             Ok((
+                // SAFETY: 2.20, draft 2.30 and 2.40 have the same 68 declarations
+                // in the archived headers. The exact selected version was checked;
+                // trust in the provider's allocation is the native-module boundary.
                 crate::interfaces::SelectedTable::V240(unsafe { std::ptr::read_unaligned(*ptr) }),
                 0,
             ))

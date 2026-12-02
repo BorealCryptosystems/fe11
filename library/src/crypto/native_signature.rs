@@ -95,9 +95,9 @@ impl Session {
             let call = &mut *body.data;
             s.native.record("C_SignInit")?;
             let sequence = Sequence::for_frame_prepared(s, self, returned, diagnostic);
-            // SAFETY: the complete frame owns parameters and all inherited
-            // session/key/selection/creation guards through final disposition.
             let rv = returned.observe(
+                // SAFETY: the complete frame owns parameters and all inherited
+                // session/key/selection/creation guards through final disposition.
                 unsafe { init(handle, &mut call.mechanism.native, object) },
                 &s.native,
             );
@@ -137,9 +137,9 @@ impl Session {
                     call.input.as_mut_slice()[..expected.len()].copy_from_slice(expected);
                     let length = bounds::ck_length(expected.len())?;
                     sequence.record_next("C_SignUpdate")?;
-                    // SAFETY: one stable protected scratch, reused only after
-                    // synchronous Update success; no caller memory passed to C.
                     let rv = returned.observe(
+                        // SAFETY: one stable protected scratch, reused only after
+                        // synchronous Update success; no caller memory passed to C.
                         unsafe { update(handle, call.input.as_mut_slice().as_mut_ptr(), length) },
                         &s.native,
                     );
@@ -171,8 +171,8 @@ impl Session {
             sequence.record_next(function)?;
             let rv = match route {
                 crate::crypto::native_route::Route::Multipart { finish, .. } => {
-                    // SAFETY: output and aligned length remain in the stable frame.
                     returned.observe(
+                        // SAFETY: output and aligned length remain in the stable frame.
                         unsafe {
                             finish(
                                 handle,
@@ -184,8 +184,8 @@ impl Session {
                     )
                 }
                 crate::crypto::native_route::Route::Single(sign) => {
-                    // SAFETY: bounded owned input/output, no size query or retry.
                     returned.observe(
+                        // SAFETY: bounded owned input/output, no size query or retry.
                         unsafe {
                             sign(
                                 handle,

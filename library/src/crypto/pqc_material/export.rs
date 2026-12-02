@@ -83,9 +83,9 @@ pub(super) fn read_prepared(
     crate::attributes::record(access, session)?;
 
     returned.arm();
-    // SAFETY: the stable frame owns the descriptors, exact initialized private
-    // buffers, and the session/object protections for the entire native lifetime.
     let rv = returned.observe(
+        // SAFETY: the stable frame owns the descriptors, exact initialized private
+        // buffers, and the session/object protections for the entire native lifetime.
         unsafe {
             read(
                 session.entry.handle,

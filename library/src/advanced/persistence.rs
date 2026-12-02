@@ -17,6 +17,8 @@ pub struct NativeStateRecord {
 }
 /// Local export refusal; the original state remains owned and is not retried.
 /// No sensitive state formatting is provided.
+/// Inline ownership returns the original state even when reserving export
+/// resources fails, without allocating a replacement owner on that path.
 pub struct StateExportFailure {
     /// Exact local failure.
     pub error: Error,

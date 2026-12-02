@@ -421,9 +421,11 @@ impl TokenDrain {
         let _callback_window = _foreign_callbacks.native_window();
         let outcome = (|| -> Result<()> {
             s.native.record("C_GetTokenInfo")?;
-            // SAFETY: slot writer excludes local native activity; NativeFrame
-            // retains its aligned output and mapping on an unexpected Pending.
             sequence.entering_native_call();
+            // SAFETY: the slot writer and callback window remain held; info is the
+            // aligned NativeFrame prepared for this exact ABI output. It retains
+            // its allocation and mapping on an unexpected Pending; the writer
+            // excludes local native activity.
             let rv = unsafe { observe(slot, &mut *info) };
             sequence.native_call_returned();
             info.retain_if_pending(rv, &s.native);
@@ -468,9 +470,10 @@ impl TokenDrain {
                 }
                 return Err(error);
             }
-            // SAFETY: the explicit drain owns the slot writer and protected
-            // creator set. No retained numeric handle is passed to this call.
             sequence.entering_native_call();
+            // SAFETY: the drain retains the slot writer, creator set and native image.
+            // The ABI receives only the slot value; no retained session handle or
+            // borrowed storage is passed.
             let rv = unsafe { call(slot) };
             sequence.native_call_returned();
             let proved = rv == CKR_OK && !s.native.is_uncertain();

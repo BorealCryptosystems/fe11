@@ -530,9 +530,9 @@ impl KeyMaterial {
             state.native.record(call.function())
         })?;
         returned.arm();
-        // SAFETY: the stable frame owns all nested pointers. This mechanism
-        // returns handles in its parameter output structure, so phKey is NULL.
         let rv = returned.observe(
+            // SAFETY: the stable frame owns all nested pointers. This mechanism
+            // returns handles in its parameter output structure, so phKey is NULL.
             unsafe {
                 native(
                     session.entry.handle,
