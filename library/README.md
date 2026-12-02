@@ -21,8 +21,8 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](docs/resources.md).
 
-This source version is under development. Validation results below identify the
-published version they cover.
+This is the 0.2.0 development candidate. Use the matching source documentation
+and generated API reference when integrating it.
 
 ## Operations and ownership
 
@@ -31,11 +31,10 @@ creation and search, typed mechanism parameters, cryptographic operations and
 continuations. Native errors retain their producer and effect diagnostics.
 Advanced operations use tickets to retain their buffers and track progress.
 
-Version 0.1.1 corrects search and authentication between native calls, independent
-classic-operation tickets, grouped state capture and restoration, token and PIN
-administration, empty date values, GOST derivation output classes, and bookkeeping
-after uncertain object creation or key generation. See the
-[release changelog](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/CHANGELOG.md).
+Version 0.2.0 centralizes operation resource preferences, requires approved
+file digests for native components loaded by Fe11, and refines native allocation
+ownership. The [changelog](CHANGELOG.md) records the changes, including
+compiler and static-analysis fixes.
 
 ## Documentation
 
@@ -43,12 +42,15 @@ Start with [getting started](docs/getting-started.md), [the overview](docs/overv
 [ownership guarantees](docs/ownership.md) and [error recovery](docs/error-recovery.md).
 The [How To guides](docs/how-to/index.md) cover setup, authentication, hashing,
 AES-GCM, keys and signatures, public verification, ML-DSA, SLH-DSA and ML-KEM.
-The [published 0.1.1 API reference](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/index.html)
-specifies that release's method contracts and unsafe obligations.
+Generate the matching API reference with `cargo doc -p fe11 --no-deps`, then
+open `target/doc/fe11/index.html`. It specifies method contracts, the resource
+fields each method reads, and unsafe obligations. The
+[documentation website](https://borealcryptosystems.github.io/fe11/) retains
+references for published versions.
 
 ## Compiler compatibility and tests
 
-Fe11 0.1.1 is checked with Rust 1.81 and 1.100. The exact `base64ct = 1.6.0` and
+The Fe11 0.2.0 compiler matrix uses Rust 1.81 and 1.100. The exact `base64ct = 1.6.0` and
 `zeroize_derive = 1.4.3` constraints preserve the minimum compiler for fresh
 resolutions. They can conflict with application dependencies requiring newer
 compatible versions of those packages; review the combined graph when updating

@@ -242,7 +242,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `SessionLedger::dispatch_open` — `src/session_budget/reservation.rs`. Enclosing true branch: `!Arc::ptr_eq(&record.identity().proof, proof) || proof.terminal.load(Ordering::Acquire) != 0 || record.phase() != Some(Phase::Reserved)`.
+- `SessionLedger::dispatch_open` — `src/session_budget/reservation.rs`. Enclosing true branch: `!Arc::ptr_eq(&record.identity().proof, proof) || proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED || record.phase() != Some(Phase::Reserved)`.
 
 
 <a id="cause-SessionGenerationExhausted"></a>
@@ -272,7 +272,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `SessionLedger::validate_metadata` — `src/session_budget/access.rs`. Enclosing true branch: `uid == 0 || uid > state.next_uid || identity.proof.terminal.load(Ordering::Acquire) != if reused { 2 } else { 0 }`.
+- `SessionLedger::validate_metadata` — `src/session_budget/access.rs`. Enclosing true branch: `uid == 0 || uid > state.next_uid || identity.proof.terminal.load(Ordering::Acquire) != if reused { QUOTA_SETTLED_RETAINED } else { QUOTA_UNSETTLED }`.
 
 
 <a id="cause-SessionLimit"></a>
@@ -316,7 +316,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `SessionLedger::retain_without_handle` — `src/session_budget/access.rs`. Enclosing true branch: `!matches!( record, Record::Live { entry: Some(_), .. } | Record::RetainedReturned { .. } ) || record.identity().proof.terminal.load(Ordering::Acquire) != 0`.
+- `SessionLedger::retain_without_handle` — `src/session_budget/access.rs`. Enclosing true branch: `!matches!( record, Record::Live { entry: Some(_), .. } | Record::RetainedReturned { .. } ) || record.identity().proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED`.
 - `SessionCredit::collective_completion` — `src/session_budget/collective.rs`. Enclosing true branch: `!Arc::ptr_eq(&identity.proof, &self.proof)`.
 - `SessionLedger::remove` — `src/session_budget/status.rs`. Enclosing true branch: `!Arc::ptr_eq(&record.identity().proof, proof)`.
 - `SessionLedger::remove` — `src/session_budget/status.rs`. Enclosing true branch: `proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED`.
@@ -382,7 +382,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `SessionLedger::release` — `src/session_budget/access.rs`. Enclosing true branch: `proof.terminal.load(Ordering::Acquire) != 0`.
+- `SessionLedger::release` — `src/session_budget/access.rs`. Enclosing true branch: `proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED`.
 
 
 <a id="cause-SessionSnapshotAllocation"></a>

@@ -5,7 +5,8 @@ cryptographic operations and their retained memory through Rust owners.
 The application chooses mechanisms, keys, parameters and policy. Fe11 manages
 their interface representation and preserves native results.
 
-This is an initial community release.
+Version 0.2.0 configures operation resource preferences once per module, with
+borrowed overrides for individual calls.
 
 # Runtime and ownership
 

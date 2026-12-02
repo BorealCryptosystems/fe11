@@ -5,7 +5,8 @@ the native operation, the result and the ownership needed to handle failure.
 The complete Rust sources are in [examples/how_to.rs](../../examples/how_to.rs)
 and its modules: [setup](../../examples/how_to/setup.rs),
 [operations](../../examples/how_to/operations.rs), [keys](../../examples/how_to/keys.rs),
-[lifecycle](../../examples/how_to/lifecycle.rs) and [PQC](../../examples/how_to/pqc.rs).
+[lifecycle](../../examples/how_to/lifecycle.rs), [PQC](../../examples/how_to/pqc.rs)
+and [resource overrides](../../examples/how_to/resources.rs).
 They are ordinary library examples: the functions run
 only when your application calls them.
 
@@ -49,6 +50,9 @@ This command compiles the example library and its dependencies without calling a
 PKCS#11 module. Supply paths, resource budgets, identities, credentials and key
 policies from application configuration when integrating a recipe. Budget values
 describe memory, handles and input sizes; derive them from the application workload.
-The examples intentionally accept those values as arguments.
+The setup recipe accepts the resource values once. Common operation recipes
+inherit them with `None`; the resource recipe demonstrates a reusable override.
+Explicit output capacities, mechanism parameters and key policies remain
+application choices.
 
 [All How To guides](index.md)

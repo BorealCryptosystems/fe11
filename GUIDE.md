@@ -46,7 +46,7 @@ Optional object description is separate from creation: references to created obj
 
 `ModuleBuilder::observe_functions(&self)` observes the selected table before initialization, including an absent `C_Initialize` pointer. The builder remains usable; `open` resolves and checks the selected image again. Observations describe their own load attempt.
 
-`ModuleBuilder::observe_interfaces(InterfaceInventoryLimits)` returns an owned inventory of native interface names and flags. The caller supplies count, retry, per-name and aggregate-name limits. Order and duplicates are preserved; version prefixes are exposed for the standard `PKCS 11` name. Other tables remain opaque.
+`ModuleBuilder::observe_interfaces(None)` returns an owned inventory of native interface names and flags using the builder's `interface_inventory` preference, initially supplied through `ModuleOptions.resources` and replaceable with `resource_defaults()`. Pass `Some(&ResourceOverrides)` with `interface_inventory` set to override count, retry, per-name and aggregate-name bounds for that observation. Order and duplicates are preserved; version prefixes are exposed for the standard `PKCS 11` name. Other tables remain opaque.
 
 Loading may execute native constructors. Discovery retains images while the application coordinates concurrent discovery and lifecycle changes through completion of table and name copying. Image retention protects code lifetime; the initializer reservation subsequently coordinates Initialize or Attach. An observation grants inspection results, while an initialized owner carries lifecycle authority.
 
@@ -60,7 +60,7 @@ Serialization covers participants registered with the shared runtime. The applic
 
 ## Loader provenance and persistent identity
 
-`ModuleProvenance` distinguishes file and process selection. File pinning, integrity checks, dependency search and loader observations are explicit choices with platform-specific contracts. The application establishes trust in native code and loader configuration. Image comparison occurs after loading and any native constructors.
+`ModuleProvenance` distinguishes file and process selection. Direct file loading requires an application-approved SHA-256 reference and rejects a mismatch. File pinning, dependency search and loader observations retain their platform-specific contracts. Already loaded process exports remain under the application's loading responsibility; Fe11 does not perform a late file-integrity check on them. See [the loading trust boundary](SECURITY.md#native-code-and-file-integrity). The application establishes trust in native code and loader configuration. The SHA-256 file comparison precedes loading. Image-identity comparison is a separate observation after loading and any native constructors; it does not replace that pre-load digest check.
 
 Persistent identity requires an observation of the actual file backing the selected image. On Windows, process selection supplies a local binding. On Linux, a persistent binding requires the selected exports and initializer to match the same opened and mapped file; otherwise the binding remains local. Native Get/SetOperationState and local continuation retain their ordinary scope. Function addresses identify the current process context, while persistent records require stable provenance.
 

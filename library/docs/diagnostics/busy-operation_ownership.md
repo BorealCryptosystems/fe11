@@ -39,6 +39,13 @@ Local detection/handling phase and implementation owner:
 
 ### `AdvancedOperation`
 
+An existing owner prevents this local admission. For a new Init, the ledger
+checks the candidate category and each retained owner; independent classic
+operations can coexist through that admission path. Other entry points,
+including ordinary synchronous access, pacing changes and validation capture,
+can return this cause whenever a tracked operation exists. Each site below has
+its own guard. A pending native call still excludes dispatch.
+
 
 Local detection/handling phase and implementation owner:
 
@@ -50,8 +57,8 @@ Local detection/handling phase and implementation owner:
 - `Session::reference_admission_with_epoch` — `src/session/references.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::OperationOwnership( crate::OperationOwnershipBusy::AdvancedOperation, ))) if progress.can_maintain() && self.entry.advanced_progress.cleanup_hint()`.
 - `ReferenceAdmission<'_>::reserve` — `src/session/references.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::OperationOwnership( crate::OperationOwnershipBusy::AdvancedOperation, ))) if self.progress.can_maintain() && self.session.entry.advanced_progress.cleanup_hint()`.
 - `ReferenceAdmission<'_>::references_with_storage` — `src/session/references.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::OperationOwnership( crate::OperationOwnershipBusy::AdvancedOperation, ))) if self.progress.can_maintain() && self.session.entry.advanced_progress.cleanup_hint()`.
-- `init_reader_borrow` (module-level helper) — `src/advanced/ledger.rs`. Enclosing true branch: `operation.active_categories() & category == 0`.
-- `Ledger::install_with_retained` — `src/advanced/ledger.rs`. Enclosing true branch: `slots.contains_key(&uid)`.
+- `Ledger::init_target` — `src/advanced/ledger.rs`. A nonmatching owner refuses a peer Init when `!operation.permits_search_between_calls()`.
+- `Ledger::install_with_retained` — `src/advanced/ledger.rs`. An occupied session requires a classic category for the candidate and no existing owner returned by `init_target` for that category.
 - `AdvancedSession::set_pacing` — `src/advanced.rs`. Enclosing true branch: `self .session .entry .advanced_operation .load(Ordering::Acquire) != 0`.
 
 

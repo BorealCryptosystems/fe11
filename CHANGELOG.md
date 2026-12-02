@@ -20,6 +20,17 @@
 - Align Fe11, Fe11-sys, both verification-engine crates and fe11-tests at 0.2.0.
   Preserve Rust 1.81 and the existing native and verification-engine ABI layouts.
 
+### Documentation
+
+- API and usage guides describe inherited resource preferences and reusable
+  overrides; common native signature, digest, AEAD and PQC recipes inherit the
+  module settings, while software verification inherits the engine preference.
+  Search examples retain explicit application identity selection.
+- Loader documentation states the file-integrity comparison scope, the Linux
+  in-place-write precondition and the responsibility for already loaded exports.
+- Diagnostic owner descriptions and package navigation follow the current API.
+  Standalone diagnostic guides link to the generated Error API page.
+
 ### Static analysis
 
 - Replace four single-pass loops with lexical scopes, preserving cleanup and
@@ -128,8 +139,8 @@
   Rust 1.81 as the minimum supported compiler. Fe11 pins `base64ct = 1.6.0` and
   `zeroize_derive = 1.4.3` for fresh resolutions with Rust 1.81. Applications
   requiring newer versions of either package should check their combined graph.
-- Add public local API tests, SoftHSM integration scenarios, a [case catalogue](fe11-tests/tests/vectors/CASES.md)
-  and a [guide to observed module results](fe11-tests/tests/README.md#known-softhsm-results).
+- Add public local API tests, SoftHSM integration scenarios, a [case catalogue](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/fe11-tests/tests/vectors/CASES.md)
+  and a [guide to observed module results](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/fe11-tests/tests/README.md#known-softhsm-results).
   The GitHub workflow schedules the native suite with both Rust versions,
   the file and database object stores, and the legacy and standard module
   interfaces. Its coverage report retains raw results and identifies exact

@@ -227,7 +227,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Ledger::finalization_ready` — `src/advanced/ledger.rs`. Enclosing true branch: `operation.id == 0 || operation.id != entry.advanced_operation.load(Ordering::Acquire)`.
+- `Ledger::finalization_ready` — `src/advanced/ledger.rs`. Enclosing true branch: `operation.id == 0 || operation.id != owner.operation.ticket()`.
 
 
 <a id="cause-ForeignDiagnosticPreparationBudget"></a>
@@ -867,8 +867,8 @@ Local detection/handling phase and implementation owner:
 - `Progress::claim` — `src/advanced/progress.rs`. Enclosing true branch: `state.lifecycle != Lifecycle::Live || state.ticket != ticket`.
 - `Progress::observe_revision` — `src/advanced/progress.rs`. Enclosing true branch: `state.lifecycle != Lifecycle::Live || state.ticket != ticket`.
 - `Progress::register` — `src/advanced/progress.rs`. Enclosing true branch: `state.lifecycle != Lifecycle::Live || state.ticket != ticket`.
-- `FailureDiagnostics::prepare_in` — `src/advanced/progress.rs`. Enclosing true branch: `session.entry.advanced_operation.load(Ordering::Acquire) != ticket`.
-- `FailureDiagnostics::prepare_for_poll` — `src/advanced/progress.rs`. Enclosing true branch: `session.entry.advanced_operation.load(Ordering::Acquire) != ticket`.
+- `FailureDiagnostics::prepare_in` — `src/advanced/progress.rs`. Enclosing true branch: `!session.entry.advanced_progress.contains(ticket)`.
+- `FailureDiagnostics::prepare_for_poll` — `src/advanced/progress.rs`. Enclosing true branch: `!session.entry.advanced_progress.contains(ticket)`.
 - `AdvancedSession::capture_control` — `src/advanced/saved_state.rs`. Enclosing true branch: `operation.id != ticket.id`.
 - `prepare` (module-level helper) — `src/advanced/capture_preparation/aead.rs`. Enclosing true branch: `operation.id != ticket.id`.
 - `prepare` (module-level helper) — `src/advanced/capture_preparation/aead_stream.rs`. Enclosing true branch: `operation.id != ticket.id`.
@@ -884,9 +884,8 @@ Local detection/handling phase and implementation owner:
 - `prepare` (module-level helper) — `src/advanced/capture_preparation/recover.rs`. Enclosing true branch: `operation.id != ticket.id`.
 - `prepare` (module-level helper) — `src/advanced/capture_preparation/signature.rs`. Enclosing true branch: `operation.id != ticket.id`.
 - `prepare` (module-level helper) — `src/advanced/capture_preparation/signature.rs`. Enclosing true branch: `operation.id != ticket.id`.
-- `ContextLoginPlan<'_>::prepare_retained` — `src/session/context_authentication/preparation.rs`. Enclosing true branch: `session.entry.advanced_operation.load(Ordering::Acquire) != ticket`.
 - `Ledger::maintain` — `src/advanced/ledger.rs`. Enclosing true branch: `operation.id != ticket`.
-- `Ledger::logout_ready` — `src/advanced/ledger.rs`. Enclosing true branch: `operation.id != id`.
+- `Ledger::logout_ready` — `src/advanced/ledger.rs`. Enclosing true branch: `operation.id != owner.operation.ticket() || !owner.identity.matches(entry)`.
 - `OperationTicket::digest_progress` — `src/advanced.rs`. Enclosing true branch: `operation.id != self.id`.
 - `OperationTicket::created_objects` — `src/advanced.rs`. Enclosing true branch: `operation.id != self.id`.
 

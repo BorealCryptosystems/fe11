@@ -34,7 +34,23 @@ Rust 1.81 minimum. [CONTRACTS.md](CONTRACTS.md) describes effects and lifetimes;
 [BUILDING.txt](BUILDING.txt) gives build requirements and
 [error recovery](library/docs/error-recovery.md) describes retained owners.
 
-## Public validation for 0.1.1
+## Candidate 0.2.0
+
+[GitHub Actions run 46923894049](https://github.com/BorealCryptosystems/fe11/actions/runs/46923894049)
+completed successfully for source revision
+`7a059c1faf12ff0982496a797d28b09891faad93`: all 263 jobs completed, including
+256 native batches and the four Linux/Windows compiler configurations below.
+The run used Fe11-sys revision `7fb50592b9f313c175f2ed2d95536f9d21ffc9ba`.
+Its build reports include successful Clippy and documentation checks.
+
+This result belongs to those exact sources and sealed input packages. Later
+source or documentation edits are not covered by that run. One successful run
+is recorded here; this is not a statement that two identical acceptance campaigns
+have completed. A successful CI classification retains documented native
+divergences and unqualified cases under the rules below; it does not turn their
+raw observations into successful cryptographic operations.
+
+## Public validation matrix
 
 The compiler matrix is Rust 1.81.0 and 1.100.0 on x86_64-unknown-linux-gnu and
 x86_64-pc-windows-msvc. The library, raw bindings, verification ABI and optional

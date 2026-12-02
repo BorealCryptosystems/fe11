@@ -312,7 +312,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `JoinedCall::take` — `src/advanced/asynchronous.rs`. Enclosing true branch: `self.phase != JoinPhase::Complete || !crate::native_return::call_memory_returned(self.return_value)`.
+- `JoinedCall::take` — `src/advanced/asynchronous.rs`. Enclosing true branch: `self.phase != JoinPhase::Complete || !crate::native_return::async_memory_returned(self.return_value as u64)`.
 - `JoinedCall::take` — `src/advanced/asynchronous.rs`.
 
 

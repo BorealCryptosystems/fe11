@@ -38,18 +38,9 @@ pub fn sign_pure(
     message: &[u8],
     context: &[u8],
     hedging: PqcHedging,
-    limits: InputLimits,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
-    session.sign_pqc(
-        key,
-        &parameters,
-        message,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+    session.sign_pqc(key, &parameters, message, None)
 }
 
 /// Verify with the exact same pure-message context at the native module.
@@ -60,19 +51,9 @@ pub fn verify_pure(
     context: &[u8],
     hedging: PqcHedging,
     signature: &PqcSignature,
-    limits: InputLimits,
 ) -> Result<Verification> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
-    session.verify_pqc(
-        key,
-        &parameters,
-        message,
-        signature,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+    session.verify_pqc(key, &parameters, message, signature, None)
 }
 
 /// Select the standardized external SHA-512 prehash mode explicitly.
@@ -82,22 +63,13 @@ pub fn sign_sha512_prehash(
     digest: &[u8; 64],
     context: &[u8],
     hedging: PqcHedging,
-    limits: InputLimits,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::new(
         PqcSignatureMode::Prehashed(PqcHash::Sha512),
         context,
         hedging,
     )?;
-    session.sign_pqc(
-        key,
-        &parameters,
-        digest,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+    session.sign_pqc(key, &parameters, digest, None)
 }
 
 /// Supply original bytes to a combined native hash/signature mechanism.
@@ -107,22 +79,13 @@ pub fn sign_hashed_message(
     message: &[u8],
     context: &[u8],
     hedging: PqcHedging,
-    limits: InputLimits,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::new(
         PqcSignatureMode::HashMessage(PqcHash::Sha512),
         context,
         hedging,
     )?;
-    session.sign_pqc(
-        key,
-        &parameters,
-        message,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+    session.sign_pqc(key, &parameters, message, None)
 }
 
 /// Verify a pure signature in the explicitly selected software component.
@@ -133,19 +96,9 @@ pub fn verify_in_software(
     context: &[u8],
     hedging: PqcHedging,
     signature: &PqcSignature,
-    limits: InputLimits,
 ) -> Result<Verification> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
-    public_key.verify(
-        engine,
-        message,
-        signature,
-        &parameters,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+    public_key.verify(engine, message, signature, &parameters, None)
 }
 
 /// Generate a caller-configured ML-KEM pair, preserving the creation outcome.

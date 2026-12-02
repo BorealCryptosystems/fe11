@@ -2,31 +2,13 @@
 use fe11::*;
 
 /// A native SHA-256 digest of an already available message.
-pub fn sha256(session: &Session, message: &[u8], limits: InputLimits) -> Result<PreparedDigest> {
-    session.digest(
-        HashAlgorithm::Sha256,
-        message,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+pub fn sha256(session: &Session, message: &[u8]) -> Result<PreparedDigest> {
+    session.digest(HashAlgorithm::Sha256, message, None)
 }
 
 /// Native Init/Update/Final preserving the supplied fragment boundaries.
-pub fn sha256_parts(
-    session: &Session,
-    parts: &[&[u8]],
-    limits: InputLimits,
-) -> Result<PreparedDigest> {
-    session.digest_multipart(
-        HashAlgorithm::Sha256,
-        parts,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+pub fn sha256_parts(session: &Session, parts: &[&[u8]]) -> Result<PreparedDigest> {
+    session.digest_multipart(HashAlgorithm::Sha256, parts, None)
 }
 
 /// Request random bytes from the selected native module.
@@ -39,7 +21,6 @@ pub fn sign_message(
     session: &Session,
     key: &NativeObjectRef,
     message: &[u8],
-    limits: InputLimits,
     signature_capacity: usize,
 ) -> Result<NativeSignature> {
     session.sign_native(
@@ -49,10 +30,7 @@ pub fn sign_message(
         &[message],
         signature_capacity,
         None,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 
@@ -62,7 +40,6 @@ pub fn verify_message(
     key: &NativeObjectRef,
     message: &[u8],
     signature: &[u8],
-    limits: InputLimits,
 ) -> Result<()> {
     session.verify_native(
         key,
@@ -71,10 +48,7 @@ pub fn verify_message(
         &[message],
         signature,
         None,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 
@@ -85,7 +59,6 @@ pub fn encrypt_record(
     nonce: [u8; 12],
     aad: &[u8],
     plaintext: &[u8],
-    limits: InputLimits,
 ) -> Result<AeadCiphertext> {
     session.encrypt_aead(
         key,
@@ -94,10 +67,7 @@ pub fn encrypt_record(
             aad,
         },
         plaintext,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 
@@ -108,7 +78,6 @@ pub fn decrypt_record(
     nonce: [u8; 12],
     aad: &[u8],
     ciphertext_and_tag: &[u8],
-    limits: InputLimits,
 ) -> Result<AeadPlaintext> {
     session.decrypt_aead(
         key,
@@ -117,9 +86,6 @@ pub fn decrypt_record(
             aad,
         },
         ciphertext_and_tag,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }

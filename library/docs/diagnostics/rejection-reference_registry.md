@@ -140,7 +140,7 @@ Local detection/handling phase and implementation owner:
 - `PreparedReader::acquire_ready` — `src/registry.rs`.
 - `ReadPermit::duplicate` — `src/registry.rs`.
 - `ReadPermit::duplicate` — `src/registry.rs`. Enclosing true branch: `let Some(uid) = self.owner`.
-- `ActivityState::operation_writer_available` — `src/registry/activity.rs`. Enclosing true branch: `Some(owner.uid) == borrowed_uid`.
+- `ActivityState::operation_writer_available` — `src/registry/activity.rs`. The borrowed-owner allowance must match the UID and cover its readers: `borrowed_uid.is_some_and(|(uid, maximum)| uid == owner.uid && owner.readers <= maximum)`. Accumulating the allowed reader count uses checked addition.
 - `Activity::prepare_reader_storage` — `src/registry/activity.rs`. Enclosing true branch: `let Some(owner) = state.owned.iter_mut().find(|owner| owner.uid == uid)`.
 - `Activity::prepare_reader_storage` — `src/registry/activity.rs`.
 - `Activity::acquire_write_owners` — `src/registry/activity.rs`. Enclosing true branch: `reader_allowed(owner.uid)`.

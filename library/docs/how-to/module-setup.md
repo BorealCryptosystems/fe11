@@ -10,6 +10,9 @@ expected digest from your authenticated deployment manifest. Fe11 rejects a
 mismatch before loading the module or verification engine. This is a Fe11 loading
 policy, additional to PKCS#11. It verifies the selected file against that reference;
 native code and its dependencies remain part of the application's trust boundary.
+On Linux, the opened descriptor pins the inode but does not freeze its bytes:
+prevent in-place writes during loading. Process-export selection uses code
+already loaded by the application and performs no late integrity attestation.
 
 `ProviderDefault` requests the module's default interface. A selected 3.x table
 must use the standard name `PKCS 11`; another layout is reported as

@@ -93,6 +93,12 @@ def main():
                 site_path += "index.html"
             return relative(output / site_path, destination.parent) + (
                 "#" + value.split("#", 1)[1] if "#" in value else "")
+        # Diagnostic fragments are included in crate Rustdoc and also rendered
+        # as standalone guides. Resolve their shared intradoc entry explicitly.
+        if value == "crate::Error":
+            return relative(version / "api/fe11/enum.Error.html", destination.parent)
+        if value.startswith("crate:"):
+            raise ValueError(f"Unresolved standalone intradoc link: {source}: {value}")
         parts = urlsplit(value)
         if parts.scheme or parts.netloc or not parts.path:
             return value

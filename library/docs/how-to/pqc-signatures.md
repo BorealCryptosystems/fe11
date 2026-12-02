@@ -59,17 +59,13 @@ pub fn sign_pure(
     message: &[u8],
     context: &[u8],
     hedging: PqcHedging,
-    limits: InputLimits,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
     session.sign_pqc(
         key,
         &parameters,
         message,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 
@@ -80,7 +76,6 @@ pub fn verify_pure(
     context: &[u8],
     hedging: PqcHedging,
     signature: &PqcSignature,
-    limits: InputLimits,
 ) -> Result<Verification> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
     session.verify_pqc(
@@ -88,10 +83,7 @@ pub fn verify_pure(
         &parameters,
         message,
         signature,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 ```

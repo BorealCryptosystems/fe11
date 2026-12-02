@@ -23,7 +23,6 @@ pub fn sign_sha512_prehash(
     digest: &[u8; 64],
     context: &[u8],
     hedging: PqcHedging,
-    limits: InputLimits,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::new(
         PqcSignatureMode::Prehashed(PqcHash::Sha512),
@@ -34,10 +33,7 @@ pub fn sign_sha512_prehash(
         key,
         &parameters,
         digest,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 ```
@@ -58,7 +54,6 @@ pub fn sign_hashed_message(
     message: &[u8],
     context: &[u8],
     hedging: PqcHedging,
-    limits: InputLimits,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::new(
         PqcSignatureMode::HashMessage(PqcHash::Sha512),
@@ -69,10 +64,7 @@ pub fn sign_hashed_message(
         key,
         &parameters,
         message,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 ```

@@ -1,6 +1,6 @@
 # Fe11 0.2.0
 
-[![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
+[![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=qualification%2Ffe11-0.2.0-softhsm)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
 
 Fe11 is a Rust interface to PKCS#11 modules, maintained by **Boreal Cryptosystems**
 and licensed under Apache-2.0. It loads the native module selected by the application
@@ -18,8 +18,9 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](library/docs/resources.md).
 
-This source version is under development. Validation results below identify the
-published version they cover.
+This is the 0.2.0 development candidate. The [validation record](VALIDATION.md#candidate-020)
+identifies the exact source revision and completed checks; changes after that
+revision require their own validation.
 
 ## Packages and installation
 
@@ -66,7 +67,9 @@ remains available.
 ## Documentation
 
 Browse the [documentation website](https://borealcryptosystems.github.io/fe11/) and
-the [0.1.1 API reference](https://borealcryptosystems.github.io/fe11/0.1.1/api/index.html).
+the [API reference guide](API-REFERENCE.md) for the current source version. The
+website retains references for published versions; build 0.2.0 locally as described
+in the guide.
 The source documentation is also directly accessible here:
 
 - [How To: detailed usage recipes](library/docs/how-to/index.md), including

@@ -20,7 +20,6 @@ pub fn encrypt_record(
     nonce: [u8; 12],
     aad: &[u8],
     plaintext: &[u8],
-    limits: InputLimits,
 ) -> Result<AeadCiphertext> {
     session.encrypt_aead(
         key,
@@ -29,10 +28,7 @@ pub fn encrypt_record(
             aad,
         },
         plaintext,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 
@@ -42,7 +38,6 @@ pub fn decrypt_record(
     nonce: [u8; 12],
     aad: &[u8],
     ciphertext_and_tag: &[u8],
-    limits: InputLimits,
 ) -> Result<AeadPlaintext> {
     session.decrypt_aead(
         key,
@@ -51,10 +46,7 @@ pub fn decrypt_record(
             aad,
         },
         ciphertext_and_tag,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 ```

@@ -1,10 +1,12 @@
+# Error recovery and retained operations
 
 ## Reading the local detection sites
 
 The table names the **local detection phase**, the Rust owner implementing it,
-and every current source site that emits or examines the cause. Paths are relative
-to the library crate; line numbers identify this source distribution. Several
-sites mean that the same cause can arise in several phases. A helper's local
+and source sites that emit or examine the cause. These entries are navigation
+aids alongside the method contracts, not a complete control-flow proof. Paths
+are relative to the library crate; owner names identify this source distribution.
+Several sites mean that the same cause can arise in several phases. A helper's local
 check is not a claim that its enclosing public request has made no native call.
 The source sites also identify checks carried through closures, macros and
 deferred-rejection fields; not every mention is a newly emitted public error.

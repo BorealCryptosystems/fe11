@@ -43,5 +43,5 @@ Browse the [case catalogue](tests/vectors/CASES.md), each family's manifest and
 its Rust assertions together. Results distinguish prerequisites, setup, body,
 cleanup, native codes and process completion. The repository CI keeps raw
 verdicts when it recognizes a documented module divergence or marks an affected
-operation domain as unqualified. Read the [validation policy](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/VALIDATION.md)
+operation domain as unqualified. Read the [validation policy](https://github.com/BorealCryptosystems/fe11/blob/qualification/fe11-0.2.0-softhsm/VALIDATION.md)
 alongside the original result.

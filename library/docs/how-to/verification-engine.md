@@ -50,7 +50,6 @@ pub fn verify_in_software(
     context: &[u8],
     hedging: PqcHedging,
     signature: &PqcSignature,
-    limits: InputLimits,
 ) -> Result<Verification> {
     let parameters = PqcSignatureParameters::pure(context, hedging)?;
     public_key.verify(
@@ -58,10 +57,7 @@ pub fn verify_in_software(
         message,
         signature,
         &parameters,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 ```
@@ -72,6 +68,11 @@ provide the same message, mode and context as the signer. This recipe chooses pu
 mode. The prehash guide explains the parameter substitution for other modes.
 Handle `Verification` separately from operational errors; an unavailable key or
 parameter combination is not an invalid-signature verdict.
+
+This recipe passes `None` to inherit `VerifyEngine::input_defaults()`. The setup
+above copies the selected module input values into that engine preference; the
+engine retains its own preference independently. See [resource scope](../resources.md)
+for the distinction between engine preferences and module ceilings.
 
 The software route is explicitly selected. A failed native verification does not
 automatically select it. Retain the engine image for its documented lifetime and

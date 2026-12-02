@@ -3,21 +3,18 @@
 ## Search by application identity
 
 Searches are templates, not uniqueness guarantees. This recipe selects private
-RSA objects with an exact `CKA_ID`. Set `AttributeTemplateLimits` for three
-attributes, their scalar storage and ID bytes; choose a nonzero batch size and
-the application's result bound. `maximum_objects: None` chooses an unbounded
-result count, subject to configured object resources.
+RSA objects with an exact `CKA_ID`. Configure the module's template bounds for
+three attributes, their scalar storage and ID bytes, and its search preference
+for the desired batch size and result bound. The call below inherits those
+settings. [Resource overrides](../resources.md) can change the bounds for one
+search without changing the session's defaults.
 
 ```rust,no_run
 use fe11::*;
-use std::num::NonZeroUsize;
 
 pub fn find_private_rsa(
     session: &Session,
     id: &[u8],
-    batch_size: NonZeroUsize,
-    maximum_objects: Option<usize>,
-    template_limits: AttributeTemplateLimits,
 ) -> Result<NativeObjectMatches> {
     let template = [
         AttributeInput {
@@ -33,17 +30,7 @@ pub fn find_private_rsa(
             value: AttributeInputValue::Bytes(id),
         },
     ];
-    session.find_native_objects(
-        &template,
-        Some(&fe11::ResourceOverrides {
-            templates: Some(template_limits),
-            search: Some(SearchPlan {
-                maximum_objects,
-                batch_size,
-            }),
-            ..fe11::ResourceOverrides::default()
-        }),
-    )
+    session.find_native_objects(&template, None)
 }
 ```
 
@@ -95,7 +82,6 @@ pub fn sign_message(
     session: &Session,
     key: &NativeObjectRef,
     message: &[u8],
-    limits: InputLimits,
     signature_capacity: usize,
 ) -> Result<NativeSignature> {
     session.sign_native(
@@ -105,10 +91,7 @@ pub fn sign_message(
         &[message],
         signature_capacity,
         None,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 
@@ -117,7 +100,6 @@ pub fn verify_message(
     key: &NativeObjectRef,
     message: &[u8],
     signature: &[u8],
-    limits: InputLimits,
 ) -> Result<()> {
     session.verify_native(
         key,
@@ -126,10 +108,7 @@ pub fn verify_message(
         &[message],
         signature,
         None,
-        Some(&fe11::ResourceOverrides {
-            input: Some(limits),
-            ..fe11::ResourceOverrides::default()
-        }),
+        None,
     )
 }
 ```
