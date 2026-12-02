@@ -201,21 +201,16 @@ fn module_integrity_sha256() {
             expected: expected.clone(),
             on_mismatch: ModuleDigestMismatch::Refuse,
         };
-        let ModuleIntegrity::Sha256 { expected, .. } = candidate else {
-            panic!("unexpected variant")
-        };
-        assert_eq!(expected, expected);
+        let ModuleIntegrity::Sha256 { expected: actual, .. } = candidate;
+        assert_eq!(actual, expected);
     }
-    let inputs: [ModuleDigestMismatch; 2] =
-        [ModuleDigestMismatch::Refuse, ModuleDigestMismatch::Report];
+    let inputs = [ModuleDigestMismatch::Refuse];
     for expected in inputs {
         let candidate = ModuleIntegrity::Sha256 {
             expected: [2; 32],
             on_mismatch: expected.clone(),
         };
-        let ModuleIntegrity::Sha256 { on_mismatch, .. } = candidate else {
-            panic!("unexpected variant")
-        };
+        let ModuleIntegrity::Sha256 { on_mismatch, .. } = candidate;
         assert_eq!(on_mismatch, expected);
     }
 }

@@ -154,5 +154,31 @@
       "code": "E0599",
       "line": 3
     }
+  },
+  {
+    "id": "NativeMessageResults-sync",
+    "positive": {
+      "file": "NativeMessageResults-sync-positive.rs",
+      "sha256": "9b99c95fba1bb6984063e307ee491ac50f0199c25f016bb19432abe48f7d0d7a"
+    },
+    "negative": {
+      "file": "NativeMessageResults-sync-negative.rs",
+      "sha256": "45e108c0b655ec497f1216c1219f6b8345521e82acf3053281fd90f398b199e0",
+      "code": "E0277",
+      "line": 3
+    }
+  },
+  {
+    "id": "NativeMessageResult-sync",
+    "positive": {
+      "file": "NativeMessageResult-sync-positive.rs",
+      "sha256": "9b99c95fba1bb6984063e307ee491ac50f0199c25f016bb19432abe48f7d0d7a"
+    },
+    "negative": {
+      "file": "NativeMessageResult-sync-negative.rs",
+      "sha256": "d13c44e215108cb91e3ef784b4310a30090c056099573dbbb34f0171683a3f71",
+      "code": "E0277",
+      "line": 3
+    }
   }
 ]

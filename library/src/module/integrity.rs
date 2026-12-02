@@ -1,83 +1,70 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Optional file pinning at the application-selected native-code trust boundary.
+//! Required file-digest verification at the native-code trust boundary.
 
 use crate::{Error, Result};
 
-/// Handling of a module-file digest mismatch, before the file is loaded.
+/// A module-file digest mismatch always rejects loading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModuleDigestMismatch {
-    /// Reject this module load.
+    /// Reject this module load before executing native code.
     Refuse,
-    /// Load the selected file and expose the mismatch in its report.
-    Report,
 }
 
-/// Explicit file pinning; no trust policy is inferred from a file identity.
+/// Required file verification against an application-approved reference.
+/// Obtain the expected digest from a trusted deployment manifest or equivalent
+/// source. Computing it from an untrusted candidate file does not authenticate
+/// that file. This Fe11 loading policy is additional to the PKCS#11 interface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModuleIntegrity {
-    /// Observe the file identity without comparing it with an expected digest.
-    NotRequested,
     /// Compare the opened file with the application's exact SHA-256 digest.
     Sha256 {
-        /// Public digest supplied by the application.
+        /// Public digest supplied by the application from a trusted source.
         expected: [u8; 32],
-        /// Handling selected specifically for this module load.
+        /// A mismatch must reject loading.
         on_mismatch: ModuleDigestMismatch,
     },
 }
 
-/// File comparison result; this is not an attestation of native-code safety.
+/// Successful file comparison; this does not attest native-code safety.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModuleDigestObservation {
-    /// No expected digest was supplied.
-    NotRequested,
     /// The opened file's digest matched the expected digest.
     Matched,
-    /// Digests differed and the application selected reporting.
-    Mismatched,
 }
 
-/// Comparison performed on the opened file before loading it.
+/// Successful comparison of the opened file before loading it.
+/// A mismatch or file-read failure produces an error, never a success report.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleIntegrityReport {
     selection: ModuleIntegrity,
     observation: ModuleDigestObservation,
 }
 impl ModuleIntegrityReport {
-    /// Exact choice made for this open.
+    /// Exact reference and required mismatch handling for this open.
     pub fn selection(&self) -> &ModuleIntegrity {
         &self.selection
     }
-    /// Observed comparison. A file-read error never becomes an observation.
+    /// Successful comparison, distinct from a native-code safety attestation.
     pub fn observation(&self) -> ModuleDigestObservation {
         self.observation
     }
 }
 impl ModuleIntegrity {
     pub(crate) fn evaluate(self, observed: [u8; 32]) -> Result<ModuleIntegrityReport> {
-        let observation = match &self {
-            Self::NotRequested => ModuleDigestObservation::NotRequested,
-            Self::Sha256 {
-                expected,
-                on_mismatch,
-            } => {
-                if *expected == observed {
-                    ModuleDigestObservation::Matched
-                } else {
-                    if *on_mismatch == ModuleDigestMismatch::Refuse {
-                        return Err(Error::Rejected(
-                            crate::RejectionReason::ModuleConfiguration(
-                                crate::ModuleConfigurationRejection::ModuleDigestMismatch,
-                            ),
-                        ));
-                    }
-                    ModuleDigestObservation::Mismatched
-                }
-            }
-        };
+        let Self::Sha256 {
+            expected,
+            on_mismatch: ModuleDigestMismatch::Refuse,
+        } = &self;
+        if *expected != observed {
+            return Err(Error::Rejected(
+                crate::RejectionReason::ModuleConfiguration(
+                    crate::ModuleConfigurationRejection::ModuleDigestMismatch,
+                ),
+            ));
+        }
         Ok(ModuleIntegrityReport {
             selection: self,
-            observation,
+            observation: ModuleDigestObservation::Matched,
         })
     }
 }

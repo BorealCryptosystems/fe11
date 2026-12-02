@@ -38,7 +38,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `ModuleIntegrity::evaluate` — `src/module/integrity.rs`. Enclosing true branch: `*on_mismatch == ModuleDigestMismatch::Refuse`.
+- `ModuleIntegrity::evaluate` — `src/module/integrity.rs`. Enclosing true branch: `*expected != observed`. The file digest differs from the required application reference; this file load is refused before native code executes.
 
 
 <a id="cause-ModuleFileRead"></a>

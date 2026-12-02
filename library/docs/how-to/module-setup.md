@@ -5,9 +5,11 @@ calling convention and PKCS#11 layout must match the selected target. Keep the
 module's dependent libraries under the same loader trust policy.
 
 The complete setup below takes application resource budgets. `ModuleIntegrity`
-can request a SHA-256 comparison with `ModuleDigestMismatch::Refuse`; obtain the
-expected digest from your authenticated deployment manifest. The integrity choice
-describes the file check; native loading remains a trust boundary.
+requires a SHA-256 reference with `ModuleDigestMismatch::Refuse`; obtain the
+expected digest from your authenticated deployment manifest. Fe11 rejects a
+mismatch before loading the module or verification engine. This is a Fe11 loading
+policy, additional to PKCS#11. It verifies the selected file against that reference;
+native code and its dependencies remain part of the application's trust boundary.
 
 `ProviderDefault` requests the module's default interface. A selected 3.x table
 must use the standard name `PKCS 11`; another layout is reported as

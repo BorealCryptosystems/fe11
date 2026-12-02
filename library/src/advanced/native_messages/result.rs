@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Completed generic outputs without retaining the operation's key role leases.
 use super::{Initialization, Message, MessageOutput, NativeMessageOperation};
-use crate::mechanism_extension::OwnedGraph;
+use crate::mechanism_extension::{message::initialization::CompletedInitialization, OwnedGraph};
 use crate::symmetric::memory::Credit;
 use crate::{Error, MechanismLayoutProvenance, Result, Verification};
 use std::mem::size_of;
@@ -20,19 +20,12 @@ pub struct NativeMessageRejection {
 /// published before parent Final and the requested observations have completed.
 /// Owned buffers are erased on drop; caller-made copies are outside that scope.
 pub struct NativeMessageResults {
-    initialization: Box<Initialization>,
+    initialization: CompletedInitialization,
     messages: Vec<Message>,
     verification: Option<Verification>,
     provenance: MechanismLayoutProvenance,
     _metadata: Credit,
 }
-
-// SAFETY: this owner is published only after native Final and established
-// memory return. All graph/descriptor pointers target its stable heap allocations;
-// moving the result moves no referent and no method can dispatch C. Accessors
-// expose only bounded immutable slices. This restores the Send guarantee of
-// the former completed Call without granting Sync or changing live-owner rules.
-unsafe impl Send for NativeMessageResults {}
 
 impl NativeMessageResults {
     /// Number of submitted messages, including operational refusals and invalid signatures.
@@ -172,8 +165,10 @@ impl NativeMessageOperation {
                 provenance = MechanismLayoutProvenance::CallerAssertedLayout;
             }
         }
-        // Retain only heap metadata that moves to the result. The remaining
-        // resident-owner charge and all key role leases leave with the ledger.
+        // Retain the admitted metadata envelope through result destruction,
+        // including the initialization header deallocated during transfer.
+        // Keeping that conservative charge avoids an early release or wake.
+        // The remaining owner charge and key role leases leave with the ledger.
         let metadata_bytes = self
             .messages
             .capacity()
@@ -196,7 +191,8 @@ impl NativeMessageOperation {
                 initialization: self
                     .initialization
                     .take()
-                    .expect("checked initialization output"),
+                    .expect("checked initialization output")
+                    .into_completed(),
                 messages: std::mem::take(&mut self.messages),
                 verification,
                 provenance,

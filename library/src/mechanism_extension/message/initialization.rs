@@ -68,8 +68,21 @@ impl Initialization {
         self.parameters.finish()
     }
 
-    pub(crate) fn output(&self, index: usize) -> Option<&[u8]> {
-        self.parameters.output(index)
+    /// Transfer only after the enclosing operation proves native memory return.
+    /// This consumes the dispatch descriptor without copying graph blocks or keys.
+    /// The empty Box header is deallocated under the operation guard; no buffer,
+    /// key identity or credit is destroyed here. The result keeps the admitted
+    /// header credit conservatively until its own destruction, without a wake.
+    pub(crate) fn into_completed(self: Box<Self>) -> CompletedInitialization {
+        let Self {
+            mechanism: _,
+            parameters,
+            keys,
+        } = *self;
+        CompletedInitialization {
+            parameters,
+            _keys: keys,
+        }
     }
 
     /// Private-copy preparation, not permission to restore native state. The
@@ -98,5 +111,18 @@ impl crate::symmetric::memory::RetainedStorage for Initialization {
     ) -> crate::Result<()> {
         self.parameters.retain_credits(retained)?;
         Ok(())
+    }
+}
+
+/// Returned parameter storage with no live dispatch descriptor.
+/// Keep graph destruction before the identities encoded in its scalar fields.
+pub(crate) struct CompletedInitialization {
+    parameters: OwnedGraph,
+    _keys: RetainedParameterKeys,
+}
+
+impl CompletedInitialization {
+    pub(crate) fn output(&self, index: usize) -> Option<&[u8]> {
+        self.parameters.output(index)
     }
 }

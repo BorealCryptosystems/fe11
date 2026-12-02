@@ -22,6 +22,16 @@
 
 ### Native interface safety
 
+- Let Rust derive thread transfer for completed generic message results by
+  discarding their finished native dispatch descriptor. Preserve parameter
+  outputs, key identities, erasure and the existing resource-credit lifetime.
+
+- Require an application-approved SHA-256 digest for file-based native module and
+  verification-engine loading. Already-loaded process exports remain application-managed.
+  Remove `ModuleIntegrity::NotRequested` and `ModuleDigestMismatch::Report`;
+  a mismatch always refuses loading. Successful integrity reports now contain only
+  `ModuleDigestObservation::Matched`. This loading policy is additional to PKCS#11.
+
 - Keep Linux loader names stable across module closure and verification-engine
   loading, including images retained by the operating-system loader. Repeated
   opens of the same file reuse its retained descriptor; integrity checks remain.

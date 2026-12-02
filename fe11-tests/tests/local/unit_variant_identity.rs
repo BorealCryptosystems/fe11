@@ -273,14 +273,15 @@ verify_variants!(
     ml_kem_parameter_set, MlKemParameterSet,
     MlKem1024, MlKem512, MlKem768,
 );
-verify_variants!(
-    module_digest_mismatch, ModuleDigestMismatch,
-    Refuse, Report,
-);
-verify_variants!(
-    module_digest_observation, ModuleDigestObservation,
-    Matched, Mismatched, NotRequested,
-);
+#[test]
+fn module_digest_mismatch() {
+    verify_values(&[ModuleDigestMismatch::Refuse]);
+}
+
+#[test]
+fn module_digest_observation() {
+    verify_values(&[ModuleDigestObservation::Matched]);
+}
 verify_variants!(
     montgomery_domain, MontgomeryDomain,
     Curve25519, Curve448, X25519, X448,
