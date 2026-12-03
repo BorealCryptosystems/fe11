@@ -5,7 +5,7 @@
     "fe11": "6ba45f3880b96d26796d952e5bc8316b15bffe54"
   },
   "repository_files": {
-    "ci/candidate/composition.json": "70f83efbe5d72efb0a670fe0b1a3902d0a806f7ddf7287e6dc5a5336af656be2",
+    "ci/candidate/composition.json": "bf6f53296083f30f24d0edab806e85297d54a903b53330c265ad8512a1421a27",
     "ci/candidate/fe11-0.2.0.crate": "276656a54e6baf2902dc4102ede851aa60727e4045a4a36efd5a89912af1f0b6",
     "ci/candidate/fe11-sys-0.2.0.crate": "5e6b8cbeb6816b513eabe1968c17178d53c9f9ff6e333f6c3ec859a88026defb",
     "ci/candidate/fe11-tests-0.2.0.crate": "b64a49d5a7a68ea44130cdaf9d2799918a44371ed840cfe8cf8bd6f8fa30c682",
@@ -34,6 +34,15 @@
   },
   "source_archives": {
     "scope": "Tracked source checkout with the sealed ci/candidate and docs/site-manifest.json; excludes distribution/0.2.0 to prevent self-reference",
-    "identities": "source_commits plus repository_files for derived package/site metadata"
+    "identities": "source_commits plus source_archives.derived_files identify the unchanged release archives; repository_files identifies the current checkout",
+    "derived_files": {
+      "ci/candidate/composition.json": "70f83efbe5d72efb0a670fe0b1a3902d0a806f7ddf7287e6dc5a5336af656be2",
+      "ci/candidate/fe11-0.2.0.crate": "276656a54e6baf2902dc4102ede851aa60727e4045a4a36efd5a89912af1f0b6",
+      "ci/candidate/fe11-sys-0.2.0.crate": "5e6b8cbeb6816b513eabe1968c17178d53c9f9ff6e333f6c3ec859a88026defb",
+      "ci/candidate/fe11-tests-0.2.0.crate": "b64a49d5a7a68ea44130cdaf9d2799918a44371ed840cfe8cf8bd6f8fa30c682",
+      "ci/candidate/fe11-verify-engine-0.2.0.crate": "82408b68bc5929542c0fed8d17feb06686ceff88bfeb09a0f7ee823220e6b964",
+      "ci/candidate/fe11-verify-engine-api-0.2.0.crate": "325a3c4194c3838b1901b38a5948f311c898046325739149de3c69ac640db2cc",
+      "docs/site-manifest.json": "4613a615d964eb7f6032bbd46601a5b45a5bb01135637dbe7e0d8bf845603f3e"
+    }
   }
 }
