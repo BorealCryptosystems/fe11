@@ -57,11 +57,14 @@ fn import(session: &Session, vector: &Vector) -> Result<NativeObjectRef> {
     }
     session.create_native_object(
         &template,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: template.len(),
-            maximum_value_bytes: 20 + vector.key.iter().map(Vec::len).sum::<usize>(),
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: template.len(),
+                maximum_value_bytes: 20 + vector.key.iter().map(Vec::len).sum::<usize>(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 
@@ -81,16 +84,22 @@ fn check<W: Write>(
             key,
             vector.signature()?,
             SignatureOutputPlan::Buffer { capacity: 256 },
-            256,
+            Some(&fe11::ResourceOverrides {
+                maximum_output: Some(256),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         match session.finish_signature_single(
             &mut unauthenticated,
             &vector.input,
             None,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: vector.input.len(),
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: vector.input.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         ) {
             Err(
                 error @ Error::Native {
@@ -136,7 +145,10 @@ fn check<W: Write>(
         key,
         vector.signature()?,
         SignatureOutputPlan::Buffer { capacity: 256 },
-        256,
+        Some(&fe11::ResourceOverrides {
+            maximum_output: Some(256),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if wrong_first {
         let mut wrong = pins.user.to_vec();
@@ -170,10 +182,13 @@ fn check<W: Write>(
         &mut ticket,
         &vector.input,
         None,
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: vector.input.len(),
-        },
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: vector.input.len(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )? {
         OperationProgress::NativeSignature(signature) => {
             if vector.randomized {

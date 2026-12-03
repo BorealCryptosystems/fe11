@@ -148,15 +148,19 @@ impl Session {
 
     /// CT-KIP MAC: requested_bytes is the desired MAC length passed in
     /// pulSignatureLen, not a locally inferred strength or default length.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn compute_native_kip_mac(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeKipParameters<'_>,
         input: &[u8],
-        limits: InputLimits,
         requested_bytes: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.compute_native_kip_mac_with_diagnostics(
@@ -216,14 +220,18 @@ impl Session {
     }
 
     /// CT-KIP verification, preserving the native refusal code.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_kip_mac(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeKipParameters<'_>,
         input: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_kip_mac_with_diagnostics(
@@ -274,16 +282,20 @@ impl Session {
 
     /// CMS signing returns the native DER SignerInfo bytes. Exact input and
     /// Update boundaries are preserved; Fe11 performs no prehash or DER rewrite.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_native_cms(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeCmsParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.sign_native_cms_with_diagnostics(
@@ -351,15 +363,19 @@ impl Session {
     }
 
     /// CMS sign-recover route, retaining the native output without ASN.1 rewriting.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_native_cms_recover(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeCmsParameters<'_>,
         input: &[u8],
-        limits: InputLimits,
         capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.sign_native_cms_recover_with_diagnostics(
@@ -409,6 +425,9 @@ impl Session {
     }
 
     /// CMS native verification. No local certificate, signature or content policy.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_cms(
         &self,
         key: &crate::NativeObjectRef,
@@ -416,8 +435,9 @@ impl Session {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_cms_with_diagnostics(
@@ -484,14 +504,18 @@ impl Session {
     }
 
     /// CMS native verify-recover, with no local reinterpretation of recovered bytes.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_cms_recover(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeCmsParameters<'_>,
         signature: &[u8],
-        limits: InputLimits,
         capacity: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_cms_recover_with_diagnostics(
@@ -597,15 +621,19 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous compute native kip mac through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn compute_native_kip_mac(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeKipParameters<'_>,
         input: &[u8],
-        limits: InputLimits,
         requested_bytes: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.compute_native_kip_mac_with_diagnostics(
@@ -620,14 +648,18 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous verify native kip mac through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_kip_mac(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeKipParameters<'_>,
         input: &[u8],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_kip_mac_with_diagnostics(
@@ -641,16 +673,20 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous sign native cms through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_native_cms(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeCmsParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.sign_native_cms_with_diagnostics(
@@ -666,15 +702,19 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous sign native cms recover through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_native_cms_recover(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeCmsParameters<'_>,
         input: &[u8],
-        limits: InputLimits,
         capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.sign_native_cms_recover_with_diagnostics(
@@ -689,6 +729,9 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous verify native cms through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_cms(
         &self,
         key: &crate::NativeObjectRef,
@@ -696,8 +739,9 @@ impl crate::AdvancedSession {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_cms_with_diagnostics(
@@ -712,14 +756,18 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous verify native cms recover through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_cms_recover(
         &self,
         key: &crate::NativeObjectRef,
         parameters: NativeCmsParameters<'_>,
         signature: &[u8],
-        limits: InputLimits,
         capacity: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_cms_recover_with_diagnostics(

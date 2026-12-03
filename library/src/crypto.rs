@@ -252,7 +252,7 @@ impl CryptoLimits {
         Ok(())
     }
 }
-/// Mandatory per-call input budgets, bounded by immutable module ceilings.
+/// Input bounds selected for a call, subject to its owner's existing ceilings.
 #[derive(Clone, Copy, Debug)]
 pub struct InputLimits {
     /// Maximum number of already available pieces; zero permits no pieces.
@@ -450,12 +450,16 @@ impl Session {
     /// Native one-part digest, without software/provider/algorithm fallback.
     /// The explicit algorithm is submitted to C_DigestInit even when discovery
     /// did not announce it; discovery observations remain available separately.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest(
         &self,
         algorithm: HashAlgorithm,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PreparedDigest> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.digest_parts(algorithm, &[message], limits, false, diagnostics)
@@ -463,12 +467,16 @@ impl Session {
     /// Real native Init/Update/Final over a bounded, already available list.
     /// Empty lists issue one zero-length Update to hash the empty message.
     /// No input concatenation, sizing retry or alternate path is performed.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn digest_multipart(
         &self,
         algorithm: HashAlgorithm,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PreparedDigest> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.digest_parts(algorithm, parts, limits, true, diagnostics)
@@ -622,9 +630,9 @@ impl Session {
                         zeroize::Zeroize::zeroize(call.input.as_mut_slice());
                         call.input.as_mut_slice()[..expected.len()].copy_from_slice(expected);
                         sequence.record_next("C_DigestUpdate")?;
-                        // SAFETY: writable protected copy retained by the frame;
-                        // lengths were checked before Init and are never resized.
                         let rv = returned.observe(
+                            // SAFETY: writable protected copy retained by the frame;
+                            // lengths were checked before Init and are never resized.
                             unsafe {
                                 update(handle, call.input.as_mut_slice().as_mut_ptr(), length)
                             },
@@ -657,9 +665,9 @@ impl Session {
                         inspected_return.check(false)?;
                     }
                     sequence.record_next("C_DigestFinal")?;
-                    // SAFETY: aligned length slot and exact output allocation both
-                    // stay in the frame; no NULL size query or retry is performed.
                     let rv = returned.observe(
+                        // SAFETY: aligned length slot and exact output allocation both
+                        // stay in the frame; no NULL size query or retry is performed.
                         unsafe {
                             finish(
                                 handle,
@@ -705,9 +713,9 @@ impl Session {
                     let length = bounds::ck_length(pieces[0].len())?;
                     call.input.as_mut_slice().copy_from_slice(pieces[0]);
                     sequence.record_next("C_Digest")?;
-                    // SAFETY: owned input, output and length slot are stable and
-                    // protected by the same guard owner as the outer operation.
                     let rv = returned.observe(
+                        // SAFETY: owned input, output and length slot are stable and
+                        // protected by the same guard owner as the outer operation.
                         unsafe {
                             digest(
                                 handle,

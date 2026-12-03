@@ -67,7 +67,13 @@ fn create(session: &Session, token: bool) -> Result<NativeObjectRef> {
         field(StandardAttribute::LABEL, AttributeInputValue::Bytes(LABEL)),
         field(StandardAttribute::VALUE, AttributeInputValue::Bytes(VALUE)),
     ];
-    session.create_native_object(&template, limits(template.len()))
+    session.create_native_object(
+        &template,
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(template.len())),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )
 }
 
 fn successor(config: &Configuration, old: &Module, attached: bool) -> Answer<Module> {
@@ -168,10 +174,13 @@ pub fn execute<W: Write>(
         let digest = session.digest_multipart(
             HashAlgorithm::Sha256,
             &[b"abc"],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         for session in &old_sessions {
             session.close()?;
@@ -235,7 +244,17 @@ pub fn execute<W: Write>(
         )];
         let batch = NonZeroUsize::new(2).ok_or(Failure::Input("successor_search_batch"))?;
         {
-            let mut iterator = session.iter_native_objects(&template, limits(1), batch)?;
+            let mut iterator = session.iter_native_objects(
+                &template,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(1)),
+                    search: Some(fe11::SearchPlan {
+                        maximum_objects: None,
+                        batch_size: batch,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             for object in &mut iterator {
                 found.push(object?);
             }
@@ -256,10 +275,13 @@ pub fn execute<W: Write>(
         let fresh = session.digest_multipart(
             HashAlgorithm::Sha256,
             &[b"abc"],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if fresh.as_bytes() != expected {
             return Err(Failure::Oracle("successor_new_digest"));

@@ -46,10 +46,13 @@ pub(super) fn execute<W: Write>(config: &Configuration, report: Report<W>) -> io
         match s.digest_multipart(
             HashAlgorithm::Sha256,
             &[b"abc"],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 2,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 2,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         ) {
             Err(Error::Rejected(RejectionReason::ClassicalSignatures(
                 ClassicalSignaturesRejection::CryptoTotalCeiling,

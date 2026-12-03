@@ -31,9 +31,10 @@ extern "system" {
 }
 
 fn os_error(function: &'static str) -> Unavailable {
-    // SAFETY: reads this thread's last OS error immediately after the failed call.
     Unavailable::Os {
         function,
+        // SAFETY: GetLastError only reads the calling thread error value;
+        // immediately after failure; no pointer or external buffer is involved.
         code: unsafe { GetLastError() },
     }
 }

@@ -53,11 +53,14 @@ fn object(session: &Session, case: &Case) -> Result<NativeObjectRef> {
     ];
     session.create_native_object(
         &template,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: template.len(),
-            maximum_value_bytes: 64,
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: template.len(),
+                maximum_value_bytes: 64,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 

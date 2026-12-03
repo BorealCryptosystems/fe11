@@ -191,7 +191,14 @@ fn boundary_encrypt(
             )?;
             for part in parts {
                 if !matches!(
-                    session.cipher_update(&mut ticket, part, limits)?,
+                    session.cipher_update(
+                        &mut ticket,
+                        part,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        })
+                    )?,
                     OperationProgress::Ready
                 ) {
                     return Err(Failure::Oracle("counter_update_boundary"));

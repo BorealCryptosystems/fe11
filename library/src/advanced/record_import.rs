@@ -44,7 +44,16 @@ impl ParsedRecord {
     /// Other envelope versions are rejected. No provider call or authentication
     /// occurs. Copies outside this owner are the caller's responsibility.
     /// Parsing validates the representation, not application authorization.
-    pub fn parse(module: &crate::Module, bytes: &[u8], limits: RecordLimits) -> Result<Self> {
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    pub fn parse(
+        module: &crate::Module,
+        bytes: &[u8],
+        resources: Option<&crate::ResourceOverrides>,
+    ) -> Result<Self> {
+        let limits =
+            crate::ResourceOverrides::records(resources, module.resource_defaults().records);
         let limits = limits.checked()?;
         record::decode(bytes, limits)?;
         // Traverse only declared graph sections. Arbitrary bytes containing an

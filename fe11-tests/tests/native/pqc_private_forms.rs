@@ -188,11 +188,14 @@ pub(super) fn check(
     ];
     let key = session.create_native_object(
         &template,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: template.len(),
-            maximum_value_bytes: public.len() + 27,
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: template.len(),
+                maximum_value_bytes: public.len() + 27,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     additional.push(key.clone());
     if is_signing {
@@ -212,9 +215,12 @@ pub(super) fn check(
             parameters(),
             MessageRoute::Single,
             &[b"abc"],
-            limits(),
             capacity,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if signature.as_bytes().len() != capacity {
             return Err(Failure::Oracle("pqc_private_signature_width"));
@@ -225,8 +231,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &[b"abc"],
             signature.as_bytes(),
-            limits(),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
     } else {
         kem_use(session, &private, &key, capacity, additional)?;

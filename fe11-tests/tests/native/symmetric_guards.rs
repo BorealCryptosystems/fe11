@@ -60,7 +60,10 @@ impl Case {
         })
     }
     fn advanced(&self) -> bool {
-        !matches!(self.action.as_str(), "managed_mac_bytes" | "aes_mac" | "hmac_ccm" | "hmac_aes")
+        !matches!(
+            self.action.as_str(),
+            "managed_mac_bytes" | "aes_mac" | "hmac_ccm" | "hmac_aes"
+        )
     }
 }
 
@@ -99,12 +102,24 @@ fn control(owner: &Owner) -> std::result::Result<(), Failure> {
         maximum_total_bytes: 3,
     };
     let digest = match owner {
-        Owner::Session(session) => {
-            session.digest_multipart(HashAlgorithm::Sha256, &[b"abc"], limits)?
-        }
+        Owner::Session(session) => session.digest_multipart(
+            HashAlgorithm::Sha256,
+            &[b"abc"],
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?,
         Owner::Advanced(session) => {
             let mut ticket = session.begin_digest(HashAlgorithm::Sha256)?;
-            session.digest_update(&mut ticket, b"abc", limits)?;
+            session.digest_update(
+                &mut ticket,
+                b"abc",
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             match session.finish_digest(&mut ticket)? {
                 OperationProgress::Digest(value) => value,
                 _ => return Err(Failure::Oracle("guard_idle_digest_result")),
@@ -133,19 +148,47 @@ fn check(
         let Owner::Session(session) = owner else {
             return Err(Failure::Input("managed_mac_session"));
         };
-        let limits = InputLimits { maximum_parts: 1, maximum_total_bytes: case.input.len() };
-        let mac = session.compute_mac(key, &case.input, limits)?;
+        let limits = InputLimits {
+            maximum_parts: 1,
+            maximum_total_bytes: case.input.len(),
+        };
+        let mac = session.compute_mac(
+            key,
+            &case.input,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         let before = module.call_counts()?;
         let bytes = mac.as_bytes();
         if bytes.len() != 32 || module.call_counts()? != before {
             return Err(Failure::Oracle("managed_mac_byte_view"));
         }
-        if session.verify_mac(key, &case.input, bytes, limits)? != Verification::Valid {
+        if session.verify_mac(
+            key,
+            &case.input,
+            bytes,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )? != Verification::Valid
+        {
             return Err(Failure::Oracle("managed_mac_bytes_did_not_verify"));
         }
         let mut altered = bytes.to_vec();
         altered[0] ^= 1;
-        if session.verify_mac(key, &case.input, &altered, limits)? != Verification::Invalid {
+        if session.verify_mac(
+            key,
+            &case.input,
+            &altered,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )? != Verification::Invalid
+        {
             return Err(Failure::Oracle("managed_mac_mutation_accepted"));
         }
         return Ok(());
@@ -175,7 +218,16 @@ fn check(
     let (result, reason) = match owner {
         Owner::Session(session) => match case.action.as_str() {
             "aes_mac" => (
-                session.compute_mac(key, &case.input, limits).map(|_| ()),
+                session
+                    .compute_mac(
+                        key,
+                        &case.input,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )
+                    .map(|_| ()),
                 RejectionReason::SymmetricParameters(
                     SymmetricParametersRejection::AeadKeyUsedForMac,
                 ),
@@ -194,7 +246,10 @@ fn check(
                             mac_length: 16,
                         },
                         &case.input,
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
                 RejectionReason::SymmetricParameters(
@@ -208,7 +263,10 @@ fn check(
                         AesCipherParameters::Ecb,
                         MessageRoute::Single,
                         &parts,
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
                 RejectionReason::CipherContinuation(
@@ -224,10 +282,13 @@ fn check(
                         key.managed(),
                         &[],
                         MessageRoute::Single,
-                        InputLimits {
-                            maximum_parts: 0,
-                            maximum_total_bytes: 0,
-                        },
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(InputLimits {
+                                maximum_parts: 0,
+                                maximum_total_bytes: 0,
+                            }),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
                 RejectionReason::AeadMessages(AeadMessagesRejection::EmptyStreamAeadSequence),
@@ -238,17 +299,29 @@ fn check(
                         key.managed(),
                         &[],
                         MessageRoute::Single,
-                        InputLimits {
-                            maximum_parts: 0,
-                            maximum_total_bytes: 0,
-                        },
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(InputLimits {
+                                maximum_parts: 0,
+                                maximum_total_bytes: 0,
+                            }),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
                 RejectionReason::AeadMessages(AeadMessagesRejection::EmptyStreamAeadSequence),
             ),
             "dual_aes" => (
                 session
-                    .decrypt_digest_with_hash(key, HashAlgorithm::Sha256, gcm(), &parts, limits)
+                    .decrypt_digest_with_hash(
+                        key,
+                        HashAlgorithm::Sha256,
+                        gcm(),
+                        &parts,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )
                     .map(|_| ()),
                 RejectionReason::CombinedOperations(
                     CombinedOperationsRejection::DualAesKeyRequired,
@@ -262,14 +335,27 @@ fn check(
                         gcm(),
                         &parts,
                         &case.mac,
-                        limits,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )
                     .map(|_| ()),
                 RejectionReason::CombinedOperations(CombinedOperationsRejection::DualFullMacLength),
             ),
             "dual_hmac" => (
                 session
-                    .decrypt_verify_with_mac(key, key, gcm(), &parts, &case.mac, limits)
+                    .decrypt_verify_with_mac(
+                        key,
+                        key,
+                        gcm(),
+                        &parts,
+                        &case.mac,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )
                     .map(|_| ()),
                 RejectionReason::CombinedOperations(
                     CombinedOperationsRejection::DualHmacKeyRequired,
@@ -289,7 +375,10 @@ fn check(
                             gcm(),
                             &parts,
                             expected,
-                            limits,
+                            Some(&fe11::ResourceOverrides {
+                                input: Some(limits),
+                                ..fe11::ResourceOverrides::default()
+                            }),
                         )
                         .map(|_| ()),
                     RejectionReason::CombinedOperations(
@@ -342,7 +431,10 @@ pub fn execute<W: Write>(
             Some(Owner::Session(value)) => value,
             _ => return Err(Failure::Input("guard_owner")),
         };
-        let algorithm = if matches!(case.action.as_str(), "managed_mac_bytes" | "hmac_ccm" | "hmac_aes" | "dual_aes") {
+        let algorithm = if matches!(
+            case.action.as_str(),
+            "managed_mac_bytes" | "hmac_ccm" | "hmac_aes" | "dual_aes"
+        ) {
             SymmetricAlgorithm::HmacSha256 { key_length: 32 }
         } else {
             SymmetricAlgorithm::Aes128
@@ -415,10 +507,17 @@ pub fn execute<W: Write>(
         outcome::record(&mut report, Phase::Cleanup, error)?;
     }
     if started {
-        let (assertion, producer) = if matches!(&setup, Ok((case, _, _)) if case.action == "managed_mac_bytes") {
-            ("managed_mac_byte_view_matches_native_verification", Producer::TestOracle)
+        let (assertion, producer) = if matches!(&setup, Ok((case, _, _)) if case.action == "managed_mac_bytes")
+        {
+            (
+                "managed_mac_byte_view_matches_native_verification",
+                Producer::TestOracle,
+            )
         } else {
-            ("typed_key_role_refused_without_dispatch_and_idle_digest_usable", Producer::Fe11Local)
+            (
+                "typed_key_role_refused_without_dispatch_and_idle_digest_usable",
+                Producer::Fe11Local,
+            )
         };
         report.observation(
             Phase::Body,

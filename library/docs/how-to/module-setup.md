@@ -5,11 +5,20 @@ calling convention and PKCS#11 layout must match the selected target. Keep the
 module's dependent libraries under the same loader trust policy.
 
 The complete setup below takes application resource budgets. `ModuleIntegrity`
-can request a SHA-256 comparison with `ModuleDigestMismatch::Refuse`; obtain the
-expected digest from your authenticated deployment manifest. The integrity choice
-describes the file check; native loading remains a trust boundary.
+requires a SHA-256 reference with `ModuleDigestMismatch::Refuse`; obtain the
+expected digest from your authenticated deployment manifest. Fe11 rejects a
+mismatch before loading the module or verification engine. This is a Fe11 loading
+policy, additional to PKCS#11. It verifies the selected file against that reference;
+native code and its dependencies remain part of the application's trust boundary.
+On Linux, the opened descriptor pins the inode but does not freeze its bytes:
+prevent in-place writes during loading. Process-export selection uses code
+already loaded by the application and performs no late integrity attestation.
 
-`ProviderDefault` selects the module's default interface. Applications requiring
+`ProviderDefault` requests the module's default interface. A selected 3.x table
+must use the standard name `PKCS 11`; another layout is reported as
+`NativeInterfacesUnsupported::NonStandardInterface`. An absent export, a
+successful null interface or a version below 3 uses `C_GetFunctionList`.
+Native selection errors are returned without retry. Applications requiring
 PKCS#11 3.2, including ML-KEM, can select
 `InterfaceSelection::Standard { version: (3, 2), required_flags: 0 }` explicitly
 before opening. `Concurrent` requests native OS locking. Select the appropriate
@@ -35,6 +44,7 @@ pub struct Budgets {
     pub input_parts: usize,
     pub input_bytes: usize,
     pub owned_buffer_bytes: usize,
+    pub resources: ResourceDefaults,
 }
 
 /// Configure explicit native loading, resource and representation choices.
@@ -50,6 +60,7 @@ pub fn open_module(path: PathBuf, integrity: ModuleIntegrity, b: Budgets) -> Res
         },
     };
     let options = ModuleOptions {
+        resources: b.resources,
         discovery: DiscoverySelection::AllPresentSlots,
         initialization: InitializationOptions {
             cannot_create_os_threads: false,
@@ -95,7 +106,11 @@ pub fn open_module(path: PathBuf, integrity: ModuleIntegrity, b: Budgets) -> Res
 
 /// Enumerate the completed opening snapshot's full token identities.
 pub fn token_identities(module: &Module) -> Vec<TokenIdentity> {
-    module.tokens().iter().map(|token| token.identity.clone()).collect()
+    module
+        .tokens()
+        .iter()
+        .map(|token| token.identity.clone())
+        .collect()
 }
 
 /// Use an exact identity selected by the application from discovery.
@@ -121,8 +136,8 @@ such as `slot_ids` and `token_info` return observations; they do not rewrite tha
 snapshot. Follow the [recovery contract](../error-recovery.md) if the token or
 runtime changes. Finish operations and close sessions before `module.close()`.
 
-Reference: [ModuleBuilder](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/struct.ModuleBuilder.html),
-[ModuleOptions](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/struct.ModuleOptions.html),
-[SessionPolicy](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/struct.SessionPolicy.html).
+Reference: [ModuleBuilder](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.ModuleBuilder.html),
+[ModuleOptions](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.ModuleOptions.html),
+[SessionPolicy](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.SessionPolicy.html).
 
 [All How To guides](index.md)

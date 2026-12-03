@@ -152,6 +152,8 @@ pub(crate) fn observe_process_file(addresses: &[usize]) -> Result<ModuleFileObse
             ));
         }
         let path = PathBuf::from(OsStr::from_bytes(
+            // SAFETY: successful dladdr supplied this nonnull NUL-terminated name;
+            // the caller retains the image while its filename bytes are borrowed.
             unsafe { CStr::from_ptr(info.name) }.to_bytes(),
         ));
         let mut file = File::open(&path).map_err(|_| {

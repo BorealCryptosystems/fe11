@@ -4,7 +4,18 @@ use fe11::{Error, ModuleIntegrity, RejectionReason, VerificationEngineRejection,
 
 #[test]
 fn relative_engine_path_is_rejected() {
-    let actual = VerifyEngine::builder("engine.so".into(), ModuleIntegrity::NotRequested).open();
+    let actual = VerifyEngine::builder(
+        "engine.so".into(),
+        ModuleIntegrity::Sha256 {
+            expected: [0; 32],
+            on_mismatch: fe11::ModuleDigestMismatch::Refuse,
+        },
+        fe11::InputLimits {
+            maximum_parts: 0,
+            maximum_total_bytes: 0,
+        },
+    )
+    .open();
     assert!(matches!(
         actual,
         Err(Error::Rejected(RejectionReason::VerificationEngine(
@@ -18,9 +29,21 @@ fn relative_engine_path_is_rejected() {
 #[cfg(target_os = "linux")]
 #[test]
 fn directory_cannot_be_a_verification_engine() {
-    let directory = std::env::current_dir().expect("the runner supplies an owned working directory");
+    let directory =
+        std::env::current_dir().expect("the runner supplies an owned working directory");
     assert!(directory.is_absolute() && directory.is_dir());
-    let actual = VerifyEngine::builder(directory, ModuleIntegrity::NotRequested).open();
+    let actual = VerifyEngine::builder(
+        directory,
+        ModuleIntegrity::Sha256 {
+            expected: [0; 32],
+            on_mismatch: fe11::ModuleDigestMismatch::Refuse,
+        },
+        fe11::InputLimits {
+            maximum_parts: 0,
+            maximum_total_bytes: 0,
+        },
+    )
+    .open();
     assert!(matches!(
         actual,
         Err(Error::Rejected(RejectionReason::VerificationEngine(

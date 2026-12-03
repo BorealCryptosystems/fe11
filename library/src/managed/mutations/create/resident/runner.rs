@@ -246,7 +246,7 @@ pub(super) fn run_with_native<'a, T>(
         drop(payload);
         drop(slot);
         drop(access.take());
-        loop {
+        {
             let candidate = prepare(need, admission, class, after, session, &policy, &waiter)?;
             // Attach empty storage using only the resident-owner lock. No
             // native dispatch or session access is needed for this transition.
@@ -277,7 +277,6 @@ pub(super) fn run_with_native<'a, T>(
                 session.access_progress_at_epoch(progress, epoch)?
             });
             waiter.check()?;
-            break;
         }
     })();
     if published {

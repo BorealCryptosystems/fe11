@@ -181,7 +181,7 @@ fn run<'a>(
         drop(payload);
         drop(slot);
         drop(owned_access);
-        loop {
+        {
             let candidate = prepare(
                 need,
                 class,
@@ -212,7 +212,6 @@ fn run<'a>(
             drop(payload);
             drop(slot);
             access = Some(session.access_progress_at_epoch(progress, epoch)?);
-            break;
         }
     })();
     drop(access);

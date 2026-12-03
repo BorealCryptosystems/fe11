@@ -301,17 +301,23 @@ impl Session {
     /// Produce an OTP through native Sign or SignFinal. The module owns all
     /// counter/time/PIN policy. No sizing probe or automatic replay is performed.
     /// Observations of stateful OTP keys are invalidated before initialization.
+    /// # Resources read
+    /// `otp`, `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn sign_native_otp(
         &self,
         key: &NativeObjectRef,
         algorithm: NativeOtpAlgorithm,
         parameters: &[NativeOtpParameter<'_>],
-        parameter_limits: NativeOtpLimits,
         route: MessageRoute,
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeOtpResult> {
+        let parameter_limits =
+            crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.sign_native_otp_with_diagnostics(
@@ -386,17 +392,22 @@ impl Session {
     /// Native verification refusals retain their exact codes. Unlike generation,
     /// success has no fallible result decoding: discarding the empty result cannot
     /// create a post-completion diagnostic or justify repeating verification.
+    /// # Resources read
+    /// `otp`, `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_otp(
         &self,
         key: &NativeObjectRef,
         algorithm: NativeOtpAlgorithm,
         parameters: &[NativeOtpParameter<'_>],
-        parameter_limits: NativeOtpLimits,
         value: &[u8],
         route: MessageRoute,
-        limits: InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let parameter_limits =
+            crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_otp_with_diagnostics(
@@ -460,17 +471,23 @@ impl Session {
 }
 impl crate::AdvancedSession {
     /// Synchronous OTP generation through the same owner and bounded decoder.
+    /// # Resources read
+    /// `otp`, `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn sign_native_otp(
         &self,
         key: &NativeObjectRef,
         algorithm: NativeOtpAlgorithm,
         parameters: &[NativeOtpParameter<'_>],
-        parameter_limits: NativeOtpLimits,
         route: MessageRoute,
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeOtpResult> {
+        let parameter_limits =
+            crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.sign_native_otp_with_diagnostics(
@@ -486,17 +503,22 @@ impl crate::AdvancedSession {
         )
     }
     /// Synchronous OTP verification preserving native refusal codes.
+    /// # Resources read
+    /// `otp`, `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native_otp(
         &self,
         key: &NativeObjectRef,
         algorithm: NativeOtpAlgorithm,
         parameters: &[NativeOtpParameter<'_>],
-        parameter_limits: NativeOtpLimits,
         value: &[u8],
         route: MessageRoute,
-        limits: InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let parameter_limits =
+            crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_otp_with_diagnostics(

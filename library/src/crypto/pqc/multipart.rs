@@ -32,13 +32,17 @@ impl Session {
     /// Pure and token-hashed modes are accepted; an external prehash is not.
     /// Each fragment, including an empty fragment, causes exactly one Update.
     /// A list without fragments represents one empty fragment.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_pqc_multipart(
         &self,
         key: &PqcSigningKey,
         parameters: &PqcSignatureParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PqcSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = super::frame::SigningDiagnostics::default();
         self.sign_pqc_multipart_selected(key, parameters, parts, limits, None, &mut diagnostics)
     }
@@ -46,14 +50,18 @@ impl Session {
     /// Sign fragments after one contextual login following Init and before
     /// the first Update. Native multipart viability rules remain unchanged.
     /// A refused login retains the initialized frame for session closure.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_pqc_multipart_with_context(
         &self,
         key: &PqcSigningKey,
         parameters: &PqcSignatureParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
         authentication: crate::ContextAuthentication,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PqcSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = super::frame::SigningDiagnostics::default();
         self.sign_pqc_multipart_selected(
             key,
@@ -137,14 +145,18 @@ impl Session {
     /// This explicitly selects the traditional verification family. Pure PQC
     /// multipart verification needs the separate VerifySignature family.
     /// A list without fragments represents one empty fragment and one Update.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pqc_multipart(
         &self,
         key: &PqcVerificationKey,
         parameters: &PqcSignatureParameters,
         parts: &[&[u8]],
         signature: &PqcSignature,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         multipart_mode(parameters.mode(), true)?;
         let parts = nonempty_parts(parts);
         limits.validate(self.inner.crypto_options.limits, parts)?;

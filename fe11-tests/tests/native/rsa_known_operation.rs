@@ -56,12 +56,26 @@ pub fn check<W: Write>(
     };
     if let Some(expected_code) = vector.cipher_refusal {
         let result = match owner {
-            Owner::Session(s) => {
-                s.encrypt_native_rsa(key, vector.cipher()?, &vector.input, 256, limits)
-            }
-            Owner::Advanced(s) => {
-                s.encrypt_native_rsa(key, vector.cipher()?, &vector.input, 256, limits)
-            }
+            Owner::Session(s) => s.encrypt_native_rsa(
+                key,
+                vector.cipher()?,
+                &vector.input,
+                256,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Owner::Advanced(s) => s.encrypt_native_rsa(
+                key,
+                vector.cipher()?,
+                &vector.input,
+                256,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         };
         return match result {
             Err(
@@ -128,32 +142,80 @@ pub fn check<W: Write>(
                 continue;
             }
             "sign" => match owner {
-                Owner::Session(s) => {
-                    s.sign_native(key, vector.signature()?, route, &parts, limits, 256, None)
-                }
-                Owner::Advanced(s) => {
-                    s.sign_native(key, vector.signature()?, route, &parts, limits, 256, None)
-                }
+                Owner::Session(s) => s.sign_native(
+                    key,
+                    vector.signature()?,
+                    route,
+                    &parts,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
+                Owner::Advanced(s) => s.sign_native(
+                    key,
+                    vector.signature()?,
+                    route,
+                    &parts,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
             }?
             .as_bytes()
             .to_vec(),
             "encrypt" => match owner {
-                Owner::Session(s) => {
-                    s.encrypt_native_rsa(key, vector.cipher()?, &vector.input, 256, limits)
-                }
-                Owner::Advanced(s) => {
-                    s.encrypt_native_rsa(key, vector.cipher()?, &vector.input, 256, limits)
-                }
+                Owner::Session(s) => s.encrypt_native_rsa(
+                    key,
+                    vector.cipher()?,
+                    &vector.input,
+                    256,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
+                Owner::Advanced(s) => s.encrypt_native_rsa(
+                    key,
+                    vector.cipher()?,
+                    &vector.input,
+                    256,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
             }?
             .as_bytes()
             .to_vec(),
             "decrypt" => match owner {
-                Owner::Session(s) => {
-                    s.decrypt_native_rsa(key, vector.cipher()?, &vector.input, 256, limits, None)
-                }
-                Owner::Advanced(s) => {
-                    s.decrypt_native_rsa(key, vector.cipher()?, &vector.input, 256, limits, None)
-                }
+                Owner::Session(s) => s.decrypt_native_rsa(
+                    key,
+                    vector.cipher()?,
+                    &vector.input,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
+                Owner::Advanced(s) => s.decrypt_native_rsa(
+                    key,
+                    vector.cipher()?,
+                    &vector.input,
+                    256,
+                    None,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
             }?
             .as_bytes()
             .to_vec(),

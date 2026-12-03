@@ -29,10 +29,14 @@ impl Drop for Methods<'_> {
 pub(crate) unsafe fn check(request: &VerificationAlgorithms) -> Result<()> {
     // SAFETY: descriptor storage is immutable and readable throughout the call.
     let key = unsafe { boundary::name(request.key_algorithm) }?;
+    // SAFETY: the synchronous ABI caller retains readable signature-name bytes.
+    // name validates the representation and returns an owned terminated string.
     let signature = unsafe { boundary::name(request.signature_algorithm) }?;
     let mut digests = [None, None];
     for (slot, name) in digests.iter_mut().zip([request.digest, request.mgf_digest]) {
         if name.length != 0 {
+            // SAFETY: each nonempty digest descriptor is readable for this ABI call;
+            // name copies it into a checked, owned C string.
             *slot = Some(unsafe { boundary::name(name) }?);
         }
     }
@@ -52,6 +56,8 @@ pub(crate) unsafe fn check(request: &VerificationAlgorithms) -> Result<()> {
     if methods.key.is_null() {
         return Err(Failure::Unavailable);
     }
+    // SAFETY: signature and PROPERTIES are terminated; context is still live.
+    // Methods owns the fetched reference and releases it before context.
     methods.signature = unsafe {
         native::EVP_SIGNATURE_fetch(
             context.raw(),
@@ -67,6 +73,8 @@ pub(crate) unsafe fn check(request: &VerificationAlgorithms) -> Result<()> {
         .zip(&digests)
     {
         if let Some(name) = name {
+            // SAFETY: the owned digest name and private context outlive this fetch.
+            // The returned reference is stored in its unique Methods slot.
             *slot = unsafe {
                 native::EVP_MD_fetch(context.raw(), name.as_ptr(), PROPERTIES.as_ptr().cast())
             };

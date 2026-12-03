@@ -142,15 +142,18 @@ pub fn execute<W: Write>(
         }];
         let found = session.find_native_objects(
             &template,
-            AttributeTemplateLimits {
-                maximum_depth: 0,
-                maximum_attributes: 1,
-                maximum_value_bytes: config.label.len(),
-            },
-            SearchPlan {
-                maximum_objects: Some(2),
-                batch_size: NonZeroUsize::new(2).unwrap(),
-            },
+            Some(&fe11::ResourceOverrides {
+                templates: Some(AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: 1,
+                    maximum_value_bytes: config.label.len(),
+                }),
+                search: Some(SearchPlan {
+                    maximum_objects: Some(2),
+                    batch_size: NonZeroUsize::new(2).unwrap(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         );
         match found {
             Ok(found) => {

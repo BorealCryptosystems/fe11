@@ -94,14 +94,18 @@ impl Session {
     /// Explicitly use C_VerifySignatureInit/C_VerifySignature (PKCS#11 3.2).
     /// The signature and context remain owned until verification terminates.
     /// An absent function or native refusal never selects another family.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pqc_signature(
         &self,
         key: &PqcVerificationKey,
         parameters: &PqcSignatureParameters,
         message: &[u8],
         signature: &PqcSignature,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         self.verify_pqc_signature_input(
             key,
@@ -117,14 +121,18 @@ impl Session {
     /// Pure and token-hashed modes accept bounded fragments, including empty ones.
     /// A list without fragments represents one empty fragment and one Update.
     /// External prehash input remains single-part only.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_pqc_signature_multipart(
         &self,
         key: &PqcVerificationKey,
         parameters: &PqcSignatureParameters,
         parts: &[&[u8]],
         signature: &PqcSignature,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         self.verify_pqc_signature_input(
             key,
@@ -200,10 +208,10 @@ impl Session {
             let call = body.data.call_mut();
             state.native.record("C_VerifySignatureInit")?;
             let sequence = Sequence::for_frame_prepared(state, self, returned, diagnostic);
-            // SAFETY: signature-bearing Init receives only owned stable frame
-            // storage; its parameters, signature, credits and guards survive all
-            // subsequent calls, or remain retained on unproven completion.
             let rv = returned.observe(
+                // SAFETY: signature-bearing Init receives only owned stable frame
+                // storage; its parameters, signature, credits and guards survive all
+                // subsequent calls, or remain retained on unproven completion.
                 unsafe {
                     init(
                         session_handle,
@@ -240,8 +248,8 @@ impl Session {
                         call.prepare_input(message);
                         let length = bounds::ck_length(message.len())?;
                         sequence.record_next("C_VerifySignature")?;
-                        // SAFETY: exact prevalidated input in the complete frame.
                         let rv = returned.observe(
+                            // SAFETY: exact prevalidated input in the complete frame.
                             unsafe {
                                 verify(session_handle, call.input.as_mut().as_mut_ptr(), length)
                             },
@@ -258,9 +266,9 @@ impl Session {
                             call.prepare_input(part);
                             let length = bounds::ck_length(part.len())?;
                             sequence.record_next("C_VerifySignatureUpdate")?;
-                            // SAFETY: scratch reuse follows only synchronous Update
-                            // success; all native addresses remain in the frame.
                             let rv = returned.observe(
+                                // SAFETY: scratch reuse follows only synchronous Update
+                                // success; all native addresses remain in the frame.
                                 unsafe {
                                     update(session_handle, call.input.as_mut().as_mut_ptr(), length)
                                 },

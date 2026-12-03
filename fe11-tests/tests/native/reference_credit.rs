@@ -72,7 +72,16 @@ pub(super) fn execute<W: Write>(
             maximum_objects: Some(3),
             batch_size: NonZeroUsize::new(2).ok_or(Failure::Input("reference_credit_batch"))?,
         };
-        let find = || s.find_native_objects(&template, fixture.limits(), plan);
+        let find = || {
+            s.find_native_objects(
+                &template,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(fixture.limits()),
+                    search: Some(plan),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
+        };
         if limit == 2 {
             match find() {
                 Err(Error::Rejected(RejectionReason::ReferenceRegistry(
@@ -82,7 +91,15 @@ pub(super) fn execute<W: Write>(
                 Ok(_) => return Err(Failure::Oracle("reference_quota_intrinsic_not_enforced")),
             }
             // A smaller caller-selected result still fits the unchanged quota.
-            let selected = s.find_native_object_at(&template, fixture.limits(), plan, 1)?;
+            let selected = s.find_native_object_at(
+                &template,
+                1,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(fixture.limits()),
+                    search: Some(plan),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             if selected.matched != 3 {
                 return Err(Failure::Oracle("reference_credit_population"));
             }

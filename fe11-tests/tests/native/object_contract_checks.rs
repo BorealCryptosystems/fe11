@@ -77,12 +77,15 @@ fn mac(
         NativeMacParameters::Full(algorithm),
         MessageRoute::Single,
         &[b"abc"],
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
-        },
         32,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 fn batch(
@@ -102,7 +105,14 @@ fn batch(
         requests.push(request(StandardAttribute::VALUE, VALUE.len()));
     }
     requests.push(request(StandardAttribute::APPLICATION, 8));
-    let result = session.read_flat_attributes(object, &requests, 64)?;
+    let result = session.read_flat_attributes(
+        object,
+        &requests,
+        Some(&fe11::ResourceOverrides {
+            flat_batch_bytes: Some(64),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     match result.calls() {
         AttributeBatchCalls::One(call)
             if call.attribute_count == requests.len()
@@ -303,7 +313,14 @@ pub(super) fn execute<W: Write>(
             }
         }
         "copy-refusal" => {
-            let result = session.copy_native_object(object, &[], limits(0));
+            let result = session.copy_native_object(
+                object,
+                &[],
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(0)),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            );
             if let Ok(created) = result {
                 objects.push(created);
                 return Err(Failure::Oracle("noncopyable_object_copied"));
@@ -339,7 +356,10 @@ pub(super) fn execute<W: Write>(
                             attribute,
                             AttributeInputValue::Unsigned(changed as u64),
                         )],
-                        limits(1),
+                        Some(&fe11::ResourceOverrides {
+                            templates: Some(limits(1)),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     "C_SetAttributeValue",
                     fe11_sys::CKR_ATTRIBUTE_READ_ONLY as u64,
@@ -362,7 +382,10 @@ pub(super) fn execute<W: Write>(
                     StandardAttribute::LABEL,
                     AttributeInputValue::Bytes(b"changed"),
                 )],
-                limits(1),
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(1)),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             refresh(session, objects, b"changed")?;
             if session.managed_object_size(&objects[0])? != expected {

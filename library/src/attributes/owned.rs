@@ -100,9 +100,9 @@ fn dispatch(
     let count = bounds::ck_length(data.descriptors.len())?;
     record(access, session)?;
     returned.arm();
-    // SAFETY: stable, aligned descriptors and every addressed value are owned
-    // by this frame, as are the session and object activity protections.
     let rv = returned.observe(
+        // SAFETY: stable, aligned descriptors and every addressed value are owned
+        // by this frame, as are the session and object activity protections.
         unsafe {
             get(
                 session.entry.handle,
@@ -242,9 +242,9 @@ impl<'a> PreparedClassRead<'a> {
         data.descriptor.pValue = pointer;
         record(access, session)?;
         returned.arm();
-        // SAFETY: the descriptor and its aligned scalar are in the same stable
-        // owned allocation. Unknown completion transfers both to recovery.
         let rv = returned.observe(
+            // SAFETY: the descriptor and its aligned scalar are in the same stable
+            // owned allocation. Unknown completion transfers both to recovery.
             unsafe { get(session.entry.handle, object, &mut data.descriptor, 1) },
             &access.native,
         );

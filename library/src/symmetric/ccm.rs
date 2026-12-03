@@ -241,13 +241,17 @@ fn dimensions(
 
 impl Session {
     /// Traditional CCM encryption. The returned byte representation appends its MAC.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_ccm(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         message: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.classic_ccm(
             key,
@@ -260,13 +264,17 @@ impl Session {
         )
     }
     /// Traditional CCM Update/Final; no implicit single-call fallback.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_ccm_multipart(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.classic_ccm(
             key,
@@ -279,13 +287,17 @@ impl Session {
         )
     }
     /// Decrypt ciphertext with its appended MAC; native refusals retain their CK_RV.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_ccm(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         ciphertext_and_mac: &[u8],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.classic_ccm(
             key,
@@ -300,13 +312,17 @@ impl Session {
     }
     /// Decrypt traditional fragments containing the appended MAC. No intermediate
     /// plaintext is published, including when the native operation later refuses.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_ccm_multipart(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.classic_ccm(
             key,
@@ -320,14 +336,18 @@ impl Session {
         .map(CcmCiphertext::into_plaintext)
     }
     /// Encrypt one CCM message using explicit Init layout and separate native MAC.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_ccm_message(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         message: &[u8],
-        limits: InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         self.ccm(
             key,
@@ -343,14 +363,18 @@ impl Session {
         )
     }
     /// Encrypt one message through Begin/Next with END_OF_MESSAGE on the last part.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_ccm_message_multipart(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         parts: &[&[u8]],
-        limits: InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         self.ccm(
             key,
@@ -367,15 +391,19 @@ impl Session {
     }
     /// Decrypt one CCM message with a separate MAC; generation fields are ignored
     /// by the native decrypt operation as specified, and are passed unchanged.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_ccm_message(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         ciphertext: &[u8],
         mac: &[u8],
-        limits: InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         self.ccm(
             key,
@@ -392,15 +420,19 @@ impl Session {
         .map(CcmCiphertext::into_plaintext)
     }
     /// Decrypt message fragments and a separate MAC without publishing partial data.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_ccm_message_multipart(
         &self,
         key: &SymmetricKey,
         parameters: CcmParameters<'_>,
         parts: &[&[u8]],
         mac: &[u8],
-        limits: InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         self.ccm(
             key,

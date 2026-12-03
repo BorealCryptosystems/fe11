@@ -161,10 +161,13 @@ impl Fixture {
                 aad: &[],
             },
             &[&case.ciphertext],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 44,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 44,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         let mut expected = before;
         *expected.entry("C_DigestInit").or_default() += 1;
@@ -206,7 +209,13 @@ impl Fixture {
             .old_ticket
             .as_ref()
             .ok_or(Failure::Input("recovery_ticket"))?;
-        self.record = Some(self.old()?.capture_dual_gcm_recovery(ticket, LIMITS)?);
+        self.record = Some(self.old()?.capture_dual_gcm_recovery(
+            ticket,
+            Some(&fe11::ResourceOverrides {
+                records: Some(LIMITS),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?);
         require(
             module.call_counts()? == expected,
             "recovery_capture_native_dispatch",
@@ -237,7 +246,14 @@ impl Fixture {
     }
     fn parse(&mut self, module: &Module) -> std::result::Result<(), Failure> {
         let before = module.call_counts()?;
-        let parsed = ParsedRecord::parse(module, &self.bytes, LIMITS)?;
+        let parsed = ParsedRecord::parse(
+            module,
+            &self.bytes,
+            Some(&fe11::ResourceOverrides {
+                records: Some(LIMITS),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         require(
             parsed.as_bytes() == self.bytes && module.call_counts()? == before,
             "recovery_exact_parse",

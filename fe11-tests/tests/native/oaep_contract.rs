@@ -27,16 +27,22 @@ fn decrypt(
             vector.parameters(),
             input,
             vector.key[0].len(),
-            limits(input.len()),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits(input.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         Owner::Advanced(session) => session.decrypt_native_rsa(
             key,
             vector.parameters(),
             input,
             vector.key[0].len(),
-            limits(input.len()),
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits(input.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
     }
 }
@@ -68,14 +74,20 @@ fn encrypt(
                 vector.parameters(),
                 &vector.plaintext,
                 width,
-                limits(vector.plaintext.len()),
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits(vector.plaintext.len())),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Owner::Advanced(session) => session.encrypt_native_rsa(
                 key,
                 vector.parameters(),
                 &vector.plaintext,
                 width,
-                limits(vector.plaintext.len()),
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits(vector.plaintext.len())),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }?);
     }
@@ -88,14 +100,20 @@ fn encrypt(
             vector.parameters(),
             &vector.plaintext,
             0,
-            limits(vector.plaintext.len()),
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits(vector.plaintext.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         Owner::Advanced(session) => session.begin_encrypt_native_rsa(
             key,
             vector.parameters(),
             &vector.plaintext,
             0,
-            limits(vector.plaintext.len()),
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits(vector.plaintext.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
     }?;
     for capacity in [0, width - 1] {

@@ -121,7 +121,10 @@ fn mechanism_observation_plan() {
 #[test]
 fn module_integrity() {
     let values: [ModuleIntegrity; 2] = [
-        ModuleIntegrity::NotRequested,
+        ModuleIntegrity::Sha256 {
+            expected: [4; 32],
+            on_mismatch: ModuleDigestMismatch::Refuse,
+        },
         ModuleIntegrity::Sha256 {
             expected: [3; 32],
             on_mismatch: ModuleDigestMismatch::Refuse,

@@ -200,18 +200,24 @@ pub fn execute<W: Write>(module: Module, args: &Arguments, report: Report<W>) ->
                 parameters,
                 MessageRoute::Single,
                 &[b"abc"],
-                limits,
                 256,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Owner::Advanced(s) => s.sign_native(
                 &objects[1],
                 parameters,
                 MessageRoute::Single,
                 &[b"abc"],
-                limits,
                 256,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }?;
         if signature.as_bytes().len() != 256 {

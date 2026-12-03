@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Fallible stable storage prepared before native possession.
+pub(crate) mod native;
 use crate::{Error, Result};
 use std::alloc::{alloc, Layout};
 

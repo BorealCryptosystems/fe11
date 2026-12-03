@@ -37,10 +37,10 @@ impl Session {
         let state = &body.access;
         state.native.record("C_GetSessionValidationFlags")?;
         returned.arm();
-        // SAFETY: the frame owns initialized, aligned CK_FLAGS storage and the
-        // session/module guards. The selected function's checked 3.2 table has
-        // this ABI. Uncertain returns retain that frame through session recovery.
         let rv = returned.observe(
+            // SAFETY: the frame owns initialized, aligned CK_FLAGS storage and the
+            // session/module guards. The selected function's checked 3.2 table has
+            // this ABI. Uncertain returns retain that frame through session recovery.
             unsafe { call(handle, flags_type, &mut body.data.value) },
             &state.native,
         );

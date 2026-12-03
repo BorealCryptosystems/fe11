@@ -1,4 +1,6 @@
-# fe11-verify-engine 0.1.0
+# fe11-verify-engine 0.2.0
+
+Version **0.2.0**, minimum Rust **1.81**.
 
 Fe11's optional software component performs **public-key signature verification and hashing** using a private, statically linked OpenSSL installation. It is distributed as a separately built dynamic library (`cdylib`) and selected explicitly by the application. It is licensed under Apache-2.0, maintained by Boreal Cryptosystems and requires Rust 1.81.
 
@@ -38,7 +40,10 @@ For fixed-size hashing, the requested length must equal the selected digest size
 
 1. Build the engine for the application's target.
 2. Deploy its dynamic library and establish trust in that native image.
-3. Create `VerifyEngine::builder(absolute_path, integrity_selection)`.
+3. Create `VerifyEngine::builder(absolute_path, integrity_selection, input_defaults)`.
+   `input_defaults` selects the `InputLimits` inherited by standalone verification.
+   A per-call override replaces that preference; verification through a module
+   uses that module's input limits.
 4. Apply any required Windows loader and file-observation options, then call `open()`.
 5. Attach the resulting handle with `ModuleBuilder::verify_engine(Some(engine))`.
 6. Use the Fe11 operations that explicitly request software verification.
@@ -92,6 +97,6 @@ From the unpacked crate, use `cargo build --release`. The build script checks th
 
 ## API reference
 
-The public C contract is declared by `fe11-verify-engine-api`. Its ABI version is **2**, independently of package version 0.1.0. Discovery uses `Fe11_VerifyEngine_GetInterface`, which fills the caller's exact-size table for the requested version.
+The public C contract is declared by `fe11-verify-engine-api`. Its ABI version is **2**, independently of package version 0.2.0. Discovery uses `Fe11_VerifyEngine_GetInterface`, which fills the caller's exact-size table for the requested version.
 
 Generate this component's Rustdoc with `cargo doc -p fe11-verify-engine --no-deps` after configuring its build prerequisites. The companion ABI crate documents request structures, table fields, callbacks, status constants and pointer-lifetime requirements.

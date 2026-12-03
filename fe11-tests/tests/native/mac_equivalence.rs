@@ -62,27 +62,60 @@ fn check(
             parts.as_slice()
         };
         let managed = if route == MessageRoute::Single {
-            session.compute_introduced_mac(key, &vector.message, limits)?
+            session.compute_introduced_mac(
+                key,
+                &vector.message,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?
         } else {
-            session.compute_introduced_mac_multipart(key, input, limits)?
+            session.compute_introduced_mac_multipart(
+                key,
+                input,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?
         };
         let raw = session.compute_native_mac(
             &native,
             NativeMacParameters::Full(NativeMacAlgorithm::SHA256_HMAC),
             route,
             input,
-            limits,
             32,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         // Neither implementation is the other's oracle: each must match RFC4231.
         if managed.as_bytes() != vector.tag || raw.as_bytes() != vector.tag {
             return Err(Failure::Oracle("mac_equivalence_published_tag"));
         }
         let verified = if route == MessageRoute::Single {
-            session.verify_introduced_mac(key, &vector.message, &vector.tag, limits)?
+            session.verify_introduced_mac(
+                key,
+                &vector.message,
+                &vector.tag,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?
         } else {
-            session.verify_introduced_mac_multipart(key, input, &vector.tag, limits)?
+            session.verify_introduced_mac_multipart(
+                key,
+                input,
+                &vector.tag,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?
         };
         if verified != Verification::Valid {
             return Err(Failure::Oracle("mac_equivalence_managed_verification"));
@@ -93,8 +126,11 @@ fn check(
             route,
             input,
             &vector.tag,
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
     }
     Ok(())

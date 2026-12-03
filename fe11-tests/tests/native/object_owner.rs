@@ -83,8 +83,20 @@ impl Owner {
         limits: AttributeTemplateLimits,
     ) -> Result<NativeObjectRef> {
         match self {
-            Self::Session(session) => session.create_native_object(template, limits),
-            Self::Advanced(session) => session.create_native_object(template, limits),
+            Self::Session(session) => session.create_native_object(
+                template,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Self::Advanced(session) => session.create_native_object(
+                template,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         }
     }
 

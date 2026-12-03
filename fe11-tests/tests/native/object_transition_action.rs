@@ -21,13 +21,19 @@ fn raw(f: &mut Fixture, action: &str) -> std::result::Result<(), Failure> {
             f.copied = Some(f.peer()?.copy_native_object(
                 f.object()?,
                 &label_template(&f.copy_label),
-                limits(1, f.copy_label.len()),
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(1, f.copy_label.len())),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?);
         }
         "mutate" => f.peer()?.set_native_attributes(
             f.object()?,
             &label_template(&f.changed),
-            limits(1, f.changed.len()),
+            Some(&fe11::ResourceOverrides {
+                templates: Some(limits(1, f.changed.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?,
         "destroy" => f.peer()?.destroy_native_object(f.object()?)?,
         "use" => {
@@ -43,12 +49,15 @@ fn mac(f: &Fixture) -> std::result::Result<NativeMac, Failure> {
         NativeMacParameters::Full(NativeMacAlgorithm::SHA256_HMAC),
         MessageRoute::Single,
         &[b"abc"],
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
-        },
         32,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?)
 }
 fn local<W: Write>(

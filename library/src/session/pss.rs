@@ -198,9 +198,9 @@ impl Session {
             call.bind()?;
             s.native.record("C_SignInit")?;
             let mut sequence = Sequence::for_frame_prepared(s, self, returned, diagnostic);
-            // SAFETY: mechanism and parameters are bound inside a stable frame
-            // owning the session guards, their referents and the object permit.
             let rv = returned.observe(
+                // SAFETY: mechanism and parameters are bound inside a stable frame
+                // owning the session guards, their referents and the object permit.
                 unsafe { init(handle, &mut call.mechanism, object) },
                 &s.native,
             );
@@ -240,9 +240,9 @@ impl Session {
 
             sequence.record_next("C_Sign")?;
             let rv = {
-                // SAFETY: digest, fixed output allocation and length slot are
-                // owned by the frame, retained before any fallible inspection.
                 returned.observe(
+                    // SAFETY: digest, fixed output allocation and length slot are
+                    // owned by the frame, retained before any fallible inspection.
                     unsafe {
                         sign(
                             handle,
@@ -397,9 +397,9 @@ impl Session {
             call.bind()?;
             s.native.record("C_VerifyInit")?;
             let sequence = Sequence::for_frame_prepared(s, self, returned, diagnostic);
-            // SAFETY: same complete native ownership as signing, including the
-            // copied public signature. No borrowed caller memory reaches C.
             let rv = returned.observe(
+                // SAFETY: same complete native ownership as signing, including the
+                // copied public signature. No borrowed caller memory reaches C.
                 unsafe { init(handle, &mut call.mechanism, object) },
                 &s.native,
             );
@@ -420,9 +420,9 @@ impl Session {
 
             inspected_return.check(false)?;
             sequence.record_next("C_Verify")?;
-            // SAFETY: exact owned input allocations remain stable through the
-            // native return; PENDING is observed before inspecting any input.
             let rv = returned.observe(
+                // SAFETY: exact owned input allocations remain stable through the
+                // native return; PENDING is observed before inspecting any input.
                 unsafe {
                     verify(
                         handle,

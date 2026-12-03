@@ -102,14 +102,19 @@ impl AdvancedSession {
     /// Input is copied before Init; poll explicitly to obtain ExtensionEncrypted.
     /// Validation capture follows this facade's configuration. Buffer selection,
     /// native refusals and abandonment follow Session::begin_encrypt_native_rsa.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn begin_encrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         plaintext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_rsa_cipher::begin(
             &self.session,
@@ -128,14 +133,19 @@ impl AdvancedSession {
     /// Contextual authentication is explicit between Init and poll. Completion
     /// yields ExtensionDecrypted, without a local authentication guarantee.
     /// Validation capture follows this facade's configuration.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn begin_decrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         ciphertext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_rsa_cipher::begin(
             &self.session,

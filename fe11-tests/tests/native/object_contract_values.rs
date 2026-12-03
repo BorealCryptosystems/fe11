@@ -97,12 +97,15 @@ fn mac(
         NativeMacParameters::Full(NativeMacAlgorithm::MD5_HMAC),
         MessageRoute::Single,
         &[b"abc"],
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
-        },
         16,
         None,
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if value.as_bytes() != expected {
         return Err(Failure::Oracle("copied_object_independent_mac"));
@@ -150,7 +153,13 @@ pub(super) fn execute<W: Write>(
                 AttributeInputValue::Boolean(true),
             ),
         ];
-        objects.push(session.create_native_object(&fields, limits(fields.len()))?);
+        objects.push(session.create_native_object(
+            &fields,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(limits(fields.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?);
         unsigned(
             session,
             &objects[0],
@@ -174,7 +183,10 @@ pub(super) fn execute<W: Write>(
                     StandardAttribute::VALUE,
                     AttributeInputValue::Bytes(changed),
                 )],
-                limits(1),
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(1)),
+                    ..fe11::ResourceOverrides::default()
+                }),
             );
             // A possibly partial mutation retires the old observation even on
             // native refusal. Refresh before examining its result so cleanup
@@ -227,7 +239,13 @@ pub(super) fn execute<W: Write>(
             _ => return Err(Failure::Input("missing_attribute_action")),
         };
         fields.retain(|field| field.attribute != missing);
-        return match session.create_native_object(&fields, limits(fields.len())) {
+        return match session.create_native_object(
+            &fields,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(limits(fields.len())),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ) {
             Err(
                 error @ Error::Native {
                     function: "C_CreateObject",
@@ -257,7 +275,13 @@ pub(super) fn execute<W: Write>(
             ),
         ]);
     }
-    objects.push(session.create_native_object(&fields, limits(fields.len()))?);
+    objects.push(session.create_native_object(
+        &fields,
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(fields.len())),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?);
     match action {
         "copy-token" => {
             let copied = session.copy_native_object(
@@ -266,7 +290,10 @@ pub(super) fn execute<W: Write>(
                     StandardAttribute::TOKEN,
                     AttributeInputValue::Boolean(true),
                 )],
-                limits(1),
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(1)),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             objects.push(copied);
             for (object, token) in objects.iter().zip([false, true]) {
@@ -300,8 +327,14 @@ pub(super) fn execute<W: Write>(
                     AttributeInputValue::Boolean(false),
                 ),
             ];
-            let copied =
-                session.copy_native_object(&objects[0], &changes, limits(changes.len()))?;
+            let copied = session.copy_native_object(
+                &objects[0],
+                &changes,
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(changes.len())),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             objects.push(copied);
             for (object, sensitive) in objects.iter().zip([false, true]) {
                 for attribute in [

@@ -83,7 +83,10 @@ fn check(
                     parameters,
                     &messages,
                     MessageRoute::Single,
-                    limits(),
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits()),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 classical(ClassicalSignaturesRejection::MessageRsaSigningKeyRequired),
             )?;
@@ -95,7 +98,10 @@ fn check(
                     &messages,
                     &[&[0u8; 256]],
                     MessageRoute::Single,
-                    limits(),
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits()),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ),
                 RejectionReason::PublicVerification(
                     PublicVerificationRejection::MessageRsaVerificationKeyRequired,
@@ -118,7 +124,10 @@ fn check(
                 execution: HashExecution::Pkcs11Combined,
             },
             b"abc",
-            limits(),
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if signature.as_bytes().len() != 256
             || signature.profile() != SignatureProfile::RsaPkcs1(HashAlgorithm::Sha256)
@@ -140,7 +149,10 @@ fn check(
             HashExecution::Pkcs11Combined,
             b"abc",
             signature.as_bytes(),
-            limits(),
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits()),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if verified.validity != Verification::Valid
             || verified.key_fingerprint != pair.public.fingerprint()
@@ -149,7 +161,14 @@ fn check(
         }
         return Ok(());
     }
-    let digest = session.digest(HashAlgorithm::Sha256, b"abc", limits())?;
+    let digest = session.digest(
+        HashAlgorithm::Sha256,
+        b"abc",
+        Some(&fe11::ResourceOverrides {
+            input: Some(limits()),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     let expected = super::arguments::hex(
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         32,

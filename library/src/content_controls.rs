@@ -258,10 +258,9 @@ impl ProtectedFingerprintHash {
 }
 impl Drop for ProtectedFingerprintHash {
     fn drop(&mut self) {
-        // SAFETY: a single live aligned MaybeUninit<Sha256> allocation, exclusively
-        // owned. Pinned Sha256 owns only flat state/buffer data and has no Drop.
-        // Zeroing MaybeUninit cannot create an invalid typed SHA value; there is
-        // no later assume_init access. Vec only deallocates the erased storage.
-        unsafe { zeroize::zeroize_flat_type(self.state.as_mut_ptr()) };
+        // Erase the initialized element's complete storage, including padding.
+        // The slice implementation does not read a typed SHA value or touch spare
+        // Vec capacity. No assume_init access follows; Vec only deallocates it.
+        self.state.as_mut_slice().zeroize();
     }
 }

@@ -21,7 +21,7 @@ def main():
     version = manifest["version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected a release version")
-    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise ValueError("Expected a SHA-256 identity")
     with args.archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()

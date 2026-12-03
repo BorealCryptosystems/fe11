@@ -51,10 +51,13 @@ pub fn invoke(
                 "digest_update" => $session.digest_update(
                     ticket,
                     b"d",
-                    InputLimits {
-                        maximum_parts: 1,
-                        maximum_total_bytes: 1,
-                    },
+                    Some(&ResourceOverrides {
+                        input: Some(InputLimits {
+                            maximum_parts: 1,
+                            maximum_total_bytes: 1,
+                        }),
+                        ..ResourceOverrides::default()
+                    }),
                 ),
                 "finish_digest" => $session.finish_digest(ticket).map(|_| ()),
                 "finish_native_digest" => $session.finish_native_digest(ticket).map(|_| ()),

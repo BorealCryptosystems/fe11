@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Owned initialization callbacks and explicitly declared extension arguments.
 
+use crate::allocation::native::NativeAllocation;
 use crate::mechanism_extension::{GraphStorage, OwnedGraph};
 use crate::{Error, ExtensionParameters, Result, SymmetricLimits};
 use fe11_sys::{CK_C_INITIALIZE_ARGS, CK_VOID_PTR};
@@ -81,7 +82,7 @@ enum Storage {
     Graph(OwnedGraph),
     External {
         // This owner, not the projected address, establishes Rust lifetime.
-        _owner: Box<dyn Send>,
+        _owner: NativeAllocation<dyn Send>,
         pointer: CK_VOID_PTR,
     },
 }
@@ -107,8 +108,12 @@ impl InitializationReserved {
     /// # Safety
     /// The graph must represent the exact initialization ABI of the selected
     /// native module. Its pointer directions, extents and alignments must be
-    /// truthful. The module may use it until Finalize; that use must be safe in
-    /// the requested concurrency mode. Fe11 cannot verify those ABI assertions.
+    /// truthful. Native use must be safe in the requested concurrency mode for
+    /// as long as the module can retain the graph, including beyond an unproven
+    /// Finalize. Fe11 cannot verify those ABI assertions. Input blocks and all
+    /// relocation fields (including in Output/InOut blocks) must remain immutable
+    /// throughout that lifetime. No native thread may concurrently write those
+    /// bytes during inspection. Adjacent mutable output bytes are not inspected.
     pub unsafe fn graph(
         parameters: ExtensionParameters<'_>,
         limits: SymmetricLimits,
@@ -141,16 +146,23 @@ impl InitializationReserved {
     /// storage must remain valid until owner destruction and must permit the
     /// module's reads/writes, including use on native threads. Native code must
     /// not destroy Rust allocations. The owner must also retain any external
-    /// runtime needed by its projected object. No safe raw-address entry exists.
+    /// runtime needed by its projected object. The projected address must retain
+    /// valid provenance after the callback returns; neither moving this owner
+    /// nor erasing its type creates a new borrow of the pointee. If projection
+    /// unwinds, no outstanding use may conflict with destruction of the owner.
+    /// No safe raw-address entry exists.
     pub unsafe fn external<T: Send + 'static>(
-        mut owner: Box<T>,
+        owner: Box<T>,
         project: unsafe fn(*mut T) -> CK_VOID_PTR,
     ) -> Self {
-        // SAFETY: the caller supplies and guarantees the projection contract.
-        let pointer = unsafe { project(&mut *owner) };
+        // Establish raw ownership before projection. If project unwinds, this
+        // local guard still destroys the unsubmitted allocation exactly once.
+        let owner = NativeAllocation::from_box(owner);
+        // SAFETY: the caller supplies the stable, provenance-preserving projection.
+        let pointer = unsafe { project(owner.as_ptr()) };
         Self {
             storage: Storage::External {
-                _owner: owner,
+                _owner: owner.erase(),
                 pointer,
             },
         }
@@ -174,7 +186,7 @@ impl InitializationReserved {
 /// The native argument descriptor also has a stable address after Initialize.
 /// No reference to it escapes Rust; native retention is covered by the image.
 pub(crate) struct InitializationFrame {
-    pub(crate) args: Box<CK_C_INITIALIZE_ARGS>,
+    pub(crate) args: NativeAllocation<CK_C_INITIALIZE_ARGS>,
     mutexes: Option<InitializationMutexes>,
     reserved: Option<InitializationReserved>,
     pointer: CK_VOID_PTR,
@@ -207,14 +219,14 @@ impl InitializationFrame {
             .as_ref()
             .map_or(InitializationMutexFunctions::default(), |m| m.functions);
         Ok(Self {
-            args: crate::allocation::boxed(CK_C_INITIALIZE_ARGS {
+            args: NativeAllocation::from_box(crate::allocation::boxed(CK_C_INITIALIZE_ARGS {
                 flags,
                 CreateMutex: functions.create,
                 DestroyMutex: functions.destroy,
                 LockMutex: functions.lock,
                 UnlockMutex: functions.unlock,
                 pReserved: pointer,
-            })?,
+            })?),
             reserved,
             mutexes,
             pointer,
@@ -224,12 +236,22 @@ impl InitializationFrame {
     }
 
     pub(crate) fn validate_return(&self) -> Result<()> {
-        // Copy function fields before Option methods borrow them: Windows
-        // Cryptoki structures may be packed according to the admitted ABI.
-        let create = self.args.CreateMutex;
-        let destroy = self.args.DestroyMutex;
-        let lock = self.args.LockMutex;
-        let unlock = self.args.UnlockMutex;
+        // The input-only descriptor may remain retained after Initialize. Read
+        // only its fields, never form a reference to the entire native object.
+        // SAFETY: ordinary return permits inspection of these immutable input
+        // fields. Their retained owner keeps them live; unaligned copies also
+        // support the packed Windows ABI. No callback or pointee is followed.
+        let (create, destroy, lock, unlock, flags, reserved) = unsafe {
+            let args = self.args.as_ptr();
+            (
+                std::ptr::addr_of!((*args).CreateMutex).read_unaligned(),
+                std::ptr::addr_of!((*args).DestroyMutex).read_unaligned(),
+                std::ptr::addr_of!((*args).LockMutex).read_unaligned(),
+                std::ptr::addr_of!((*args).UnlockMutex).read_unaligned(),
+                std::ptr::addr_of!((*args).flags).read_unaligned(),
+                std::ptr::addr_of!((*args).pReserved).read_unaligned(),
+            )
+        };
         let observed = InitializationMutexFunctions {
             create,
             destroy,
@@ -240,8 +262,8 @@ impl InitializationFrame {
             .mutexes
             .as_ref()
             .map_or(InitializationMutexFunctions::default(), |m| m.functions);
-        if self.args.flags != self.flags
-            || self.args.pReserved != self.pointer
+        if flags != self.flags
+            || reserved != self.pointer
             || observed.addresses() != expected.addresses()
             || !self
                 .reserved

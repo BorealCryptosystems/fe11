@@ -155,20 +155,53 @@ fn start(
             + if case.uses_mac() { 32 } else { 0 },
     };
     let value = match case.route.as_str() {
-        "digest_encrypt" => session.digest_encrypt(key, cipher, &parts, limits),
-        "decrypt_digest" => session.decrypt_digest(key, cipher, &parts, limits),
-        "digest_encrypt_with_hash" => {
-            session.digest_encrypt_with_hash(key, HashAlgorithm::Sha256, cipher, &parts, limits)
-        }
-        "decrypt_digest_with_hash" => {
-            session.decrypt_digest_with_hash(key, HashAlgorithm::Sha256, cipher, &parts, limits)
-        }
+        "digest_encrypt" => session.digest_encrypt(
+            key,
+            cipher,
+            &parts,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
+        "decrypt_digest" => session.decrypt_digest(
+            key,
+            cipher,
+            &parts,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
+        "digest_encrypt_with_hash" => session.digest_encrypt_with_hash(
+            key,
+            HashAlgorithm::Sha256,
+            cipher,
+            &parts,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
+        "decrypt_digest_with_hash" => session.decrypt_digest_with_hash(
+            key,
+            HashAlgorithm::Sha256,
+            cipher,
+            &parts,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ),
         "sign_encrypt" => session.sign_encrypt(
             key,
             mac.ok_or(Failure::Input("dual_mac_owner"))?,
             cipher,
             &parts,
-            limits,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         "decrypt_verify" => session.decrypt_verify(
             key,
@@ -176,14 +209,20 @@ fn start(
             cipher,
             &parts,
             &case.mac,
-            limits,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         "sign_encrypt_with_mac" => session.sign_encrypt_with_mac(
             key,
             mac.ok_or(Failure::Input("dual_mac_owner"))?,
             cipher,
             &parts,
-            limits,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         "decrypt_verify_with_mac" => session.decrypt_verify_with_mac(
             key,
@@ -191,7 +230,10 @@ fn start(
             cipher,
             &parts,
             &case.mac,
-            limits,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         _ => return Err(Failure::Input("dual_route")),
     };
@@ -224,10 +266,13 @@ pub fn execute<W: Write>(
         digest = Some(a.digest_native_single(
             NativeDigestAlgorithm::Sha256,
             b"abc",
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         if digest
             .as_ref()

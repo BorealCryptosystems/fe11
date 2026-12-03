@@ -264,6 +264,8 @@ impl Session {
             state,
             returned: false,
         };
+        // SAFETY: the validated session/object guards and native image remain
+        // held; the exact ABI receives scalar handles and borrows no allocation.
         let rv = unsafe { call(session_handle, resource.handle) };
         withdrawal.returned = true;
         if rv == CKR_PENDING {

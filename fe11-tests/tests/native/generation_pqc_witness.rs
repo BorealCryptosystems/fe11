@@ -77,9 +77,12 @@ pub(super) fn check(
             mechanism(parameters, &context),
             MessageRoute::Single,
             &parts,
-            limits,
             parameters.signature_bytes,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if signature.as_bytes().len() != parameters.signature_bytes {
             return Err(Failure::Oracle("generated_pqc_signature_width"));
@@ -90,8 +93,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &parts,
             signature.as_bytes(),
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         let mut changed = signature.as_bytes().to_vec();
         *changed
@@ -103,8 +109,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &parts,
             &changed,
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ))?;
         let mut wrong_context = context.clone();
         if let Some(last) = wrong_context.last_mut() {
@@ -118,8 +127,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &parts,
             signature.as_bytes(),
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ))?;
     }
     Ok(())

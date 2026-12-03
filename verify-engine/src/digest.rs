@@ -43,8 +43,10 @@ pub(crate) unsafe fn calculate(request: &DigestRequest) -> Result<boundary::Buff
         _ => return Err(Failure::InvalidRequest),
     };
     let context = Context::new()?;
-    // SAFETY: explicit live context and terminated names. The provider is private.
     let method = Method {
+        // SAFETY: name and PROPERTIES are terminated; context remains borrowed
+        // by Method until after the fetched reference is released. The provider
+        // is private to this context.
         raw: unsafe {
             native::EVP_MD_fetch(context.raw(), name.as_ptr(), PROPERTIES.as_ptr().cast())
         },
@@ -58,6 +60,7 @@ pub(crate) unsafe fn calculate(request: &DigestRequest) -> Result<boundary::Buff
         return Err(Failure::InvalidRequest);
     }
     if !xof {
+        // SAFETY: method.raw is a nonnull fetched method retained by Method.
         let width = unsafe { native::EVP_MD_get_size(method.raw) };
         if width <= 0 || usize::try_from(width).ok() != Some(request.output_length) {
             return Err(Failure::InvalidRequest);
@@ -69,6 +72,8 @@ pub(crate) unsafe fn calculate(request: &DigestRequest) -> Result<boundary::Buff
         return Err(Failure::InvalidRequest);
     }
     let operation = Operation {
+        // SAFETY: this argument-free allocator transfers a context to Operation;
+        // a null result is checked before any digest operation.
         raw: unsafe { native::EVP_MD_CTX_new() },
         _method: &method,
     };
@@ -78,6 +83,8 @@ pub(crate) unsafe fn calculate(request: &DigestRequest) -> Result<boundary::Buff
     // SAFETY: local owners keep the method, context and message alive; no ENGINE
     // or application default context participates in this operation.
     if unsafe { native::EVP_DigestInit_ex(operation.raw, method.raw, ptr::null_mut()) } != 1
+        // SAFETY: short-circuit evaluation requires successful initialization.
+        // The borrowed message remains readable and Operation owns the context.
         || unsafe {
             native::EVP_DigestUpdate(operation.raw, message.as_ptr().cast(), message.len())
         } != 1

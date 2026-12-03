@@ -91,9 +91,12 @@ pub(super) fn check(
                 mechanism,
                 MessageRoute::Single,
                 &parts,
-                limits,
                 v.parameters.signature_bytes,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(|_| ()),
         (Owner::Session(s), false) => s.verify_native(
@@ -102,8 +105,11 @@ pub(super) fn check(
             MessageRoute::Single,
             &parts,
             &v.signature,
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         (Owner::Advanced(_), _) => return Err(Failure::Input("pqc_absent_session_owner")),
     };

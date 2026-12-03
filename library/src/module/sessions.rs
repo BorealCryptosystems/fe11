@@ -534,9 +534,9 @@ impl TokenContext {
             Inner::validate(s)?;
             s.native.record(call.function())?;
             returned.arm();
-            // SAFETY: PIN/name/sentinels, selected session, token writer and
-            // module guard with their referents all belong to this stable frame.
             returned.observe(
+                // SAFETY: PIN/name/sentinels, selected session, token writer and
+                // module guard with their referents all belong to this stable frame.
                 unsafe {
                     native(
                         handle,
@@ -559,9 +559,9 @@ impl TokenContext {
             Inner::validate(s)?;
             s.native.record(call.function())?;
             returned.arm();
-            // SAFETY: the same complete owner covers the ordinary login route;
-            // no fallback from a named login or protected PIN source is taken.
             returned.observe(
+                // SAFETY: the same complete owner covers the ordinary login route;
+                // no fallback from a named login or protected PIN source is taken.
                 unsafe { native(handle, user_type, pointer, length) },
                 &s.native,
             )

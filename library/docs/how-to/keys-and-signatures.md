@@ -3,18 +3,18 @@
 ## Search by application identity
 
 Searches are templates, not uniqueness guarantees. This recipe selects private
-RSA objects with an exact `CKA_ID`. Set `AttributeTemplateLimits` for three
-attributes, their scalar storage and ID bytes; choose a nonzero batch size and
-the application's result bound. `maximum_objects: None` chooses an unbounded
-result count, subject to configured object resources.
+RSA objects with an exact `CKA_ID`. Configure the module's template bounds for
+three attributes, their scalar storage and ID bytes, and its search preference
+for the desired batch size and result bound. The call below inherits those
+settings. [Resource overrides](../resources.md) can change the bounds for one
+search without changing the session's defaults.
 
 ```rust,no_run
 use fe11::*;
-use std::num::NonZeroUsize;
 
 pub fn find_private_rsa(
-    session: &Session, id: &[u8], batch_size: NonZeroUsize,
-    maximum_objects: Option<usize>, template_limits: AttributeTemplateLimits,
+    session: &Session,
+    id: &[u8],
 ) -> Result<NativeObjectMatches> {
     let template = [
         AttributeInput {
@@ -30,11 +30,7 @@ pub fn find_private_rsa(
             value: AttributeInputValue::Bytes(id),
         },
     ];
-    session.find_native_objects(
-        &template,
-        template_limits,
-        SearchPlan { maximum_objects, batch_size },
-    )
+    session.find_native_objects(&template, None)
 }
 ```
 
@@ -58,7 +54,7 @@ pub fn generate_rsa(
 }
 ```
 
-Construct [KeySpec](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/struct.KeySpec.html) with the desired `bits`, `exponent`,
+Construct [KeySpec](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.KeySpec.html) with the desired `bits`, `exponent`,
 `id`, `label`, persistence, visibility, private protection and separate public and
 private observation plans. For example, an application's selected RSA-3072 key
 uses `bits: 3072` and `exponent: 65537`. These are application choices, not library
@@ -69,7 +65,7 @@ requested flags; this helper adds public verification and private signing.
 class. Set `CurrentKeyProtection` to the desired sensitive/extractable attributes.
 `ObjectAdmission` selects searches and observations after creation; provision its
 read capacities for the public representation and requested attributes. See
-[ObjectAdmission](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/struct.ObjectAdmission.html) for all observation fields.
+[ObjectAdmission](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.ObjectAdmission.html) for all observation fields.
 
 Treat `CreatedObjects<KeyPair>` as a creation outcome: native objects can exist
 even when a requested observation fails. Preserve `objects`, `observation` and
@@ -83,23 +79,27 @@ generated pair's `ObjectRef::native_object()` gives the native-operation referen
 use fe11::*;
 
 pub fn sign_message(
-    session: &Session, key: &NativeObjectRef, message: &[u8],
-    limits: InputLimits, signature_capacity: usize,
+    session: &Session,
+    key: &NativeObjectRef,
+    message: &[u8],
+    signature_capacity: usize,
 ) -> Result<NativeSignature> {
     session.sign_native(
         key,
         NativeSignatureParameters::Parameterless(NativeSignatureAlgorithm::SHA256_RSA_PKCS),
         MessageRoute::Single,
         &[message],
-        limits,
         signature_capacity,
+        None,
         None,
     )
 }
 
 pub fn verify_message(
-    session: &Session, key: &NativeObjectRef, message: &[u8],
-    signature: &[u8], limits: InputLimits,
+    session: &Session,
+    key: &NativeObjectRef,
+    message: &[u8],
+    signature: &[u8],
 ) -> Result<()> {
     session.verify_native(
         key,
@@ -107,7 +107,7 @@ pub fn verify_message(
         MessageRoute::Single,
         &[message],
         signature,
-        limits,
+        None,
         None,
     )
 }

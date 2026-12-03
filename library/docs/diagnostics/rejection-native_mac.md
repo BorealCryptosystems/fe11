@@ -49,7 +49,7 @@ Preserve the entire returned error rather than reducing it to this local cause.
 
 Local detection/handling phase and implementation owner:
 
-- `Session::compute_native_mac_with_diagnostics` — `src/native_mac.rs`. Enclosing true branch: `expected.is_some_and(|length| result.as_bytes().len() != length)`.
+- `Session::compute_native_mac_with_diagnostics` — `src/native_mac/api.rs`. Enclosing true branch: `expected.is_some_and(|length| result.as_bytes().len() != length)`.
 
 
 <a id="cause-SinglePartMacRequiresOneInput"></a>
@@ -59,7 +59,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Session::compute_native_mac_with_diagnostics` — `src/native_mac.rs`. Enclosing true branch: `parts.len() != 1`.
-- `Session::verify_native_mac_with_diagnostics` — `src/native_mac.rs`. Enclosing true branch: `parts.len() != 1`.
-- `Session::verify_signature_native_mac` — `src/native_mac.rs`. Enclosing true branch: `parts.len() != 1`.
-- `crate::AdvancedSession::verify_signature_native_mac` — `src/native_mac.rs`. Enclosing true branch: `parts.len() != 1`.
+- `Session::compute_native_mac_with_diagnostics` — `src/native_mac/api.rs`. Enclosing true branch: `parts.len() != 1`.
+- `Session::verify_native_mac_with_diagnostics` — `src/native_mac/api.rs`. Enclosing true branch: `parts.len() != 1`.
+- `Session::verify_signature_native_mac` — `src/native_mac/api.rs`. Enclosing true branch: `parts.len() != 1`.
+- `crate::AdvancedSession::verify_signature_native_mac` — `src/native_mac/api.rs`. Enclosing true branch: `parts.len() != 1`.

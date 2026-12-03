@@ -121,10 +121,13 @@ pub fn execute<W: Write>(
             let result = fixture.subject()?.digest_update(
                 &mut ticket,
                 bytes,
-                InputLimits {
-                    maximum_parts: 2,
-                    maximum_total_bytes: 56,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 2,
+                        maximum_total_bytes: 56,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             );
             fixture.ticket = Some(ticket);
             if appended {
@@ -198,7 +201,10 @@ pub fn execute<W: Write>(
                     .ticket
                     .as_ref()
                     .ok_or(Failure::Input("digest_ticket"))?,
-                4096,
+                Some(&fe11::ResourceOverrides {
+                    state_capture_bytes: Some(4096),
+                    ..fe11::ResourceOverrides::default()
+                }),
             );
             native(
                 result,

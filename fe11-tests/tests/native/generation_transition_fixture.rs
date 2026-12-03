@@ -383,15 +383,18 @@ impl Fixture {
             ];
             let search = peer.find_native_objects(
                 &template,
-                AttributeTemplateLimits {
-                    maximum_depth: 0,
-                    maximum_attributes: 2,
-                    maximum_value_bytes: label.len() * 2,
-                },
-                SearchPlan {
-                    maximum_objects: Some(8),
-                    batch_size: NonZeroUsize::new(4).unwrap(),
-                },
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(AttributeTemplateLimits {
+                        maximum_depth: 0,
+                        maximum_attributes: 2,
+                        maximum_value_bytes: label.len() * 2,
+                    }),
+                    search: Some(SearchPlan {
+                        maximum_objects: Some(8),
+                        batch_size: NonZeroUsize::new(4).unwrap(),
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             );
             match search {
                 Ok(objects) => {
@@ -446,15 +449,18 @@ impl Fixture {
                     if self.creation_outcome_unproven || observes_pair {
                         match peer.find_native_objects(
                             &template,
-                            AttributeTemplateLimits {
-                                maximum_depth: 0,
-                                maximum_attributes: 2,
-                                maximum_value_bytes: label.len() * 2,
-                            },
-                            SearchPlan {
-                                maximum_objects: Some(8),
-                                batch_size: NonZeroUsize::new(4).unwrap(),
-                            },
+                            Some(&fe11::ResourceOverrides {
+                                templates: Some(AttributeTemplateLimits {
+                                    maximum_depth: 0,
+                                    maximum_attributes: 2,
+                                    maximum_value_bytes: label.len() * 2,
+                                }),
+                                search: Some(SearchPlan {
+                                    maximum_objects: Some(8),
+                                    batch_size: NonZeroUsize::new(4).unwrap(),
+                                }),
+                                ..fe11::ResourceOverrides::default()
+                            }),
                         ) {
                             Ok(remaining) => {
                                 self.remaining_count = Some(remaining.as_slice().len());

@@ -13,6 +13,7 @@ pub struct Budgets {
     pub input_parts: usize,
     pub input_bytes: usize,
     pub owned_buffer_bytes: usize,
+    pub resources: ResourceDefaults,
 }
 
 /// Configure explicit native loading, resource and representation choices.
@@ -28,6 +29,7 @@ pub fn open_module(path: PathBuf, integrity: ModuleIntegrity, b: Budgets) -> Res
         },
     };
     let options = ModuleOptions {
+        resources: b.resources,
         discovery: DiscoverySelection::AllPresentSlots,
         initialization: InitializationOptions {
             cannot_create_os_threads: false,
@@ -73,7 +75,11 @@ pub fn open_module(path: PathBuf, integrity: ModuleIntegrity, b: Budgets) -> Res
 
 /// Enumerate the completed opening snapshot's full token identities.
 pub fn token_identities(module: &Module) -> Vec<TokenIdentity> {
-    module.tokens().iter().map(|token| token.identity.clone()).collect()
+    module
+        .tokens()
+        .iter()
+        .map(|token| token.identity.clone())
+        .collect()
 }
 
 /// Use an exact identity selected by the application from discovery.

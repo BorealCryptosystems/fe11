@@ -344,24 +344,34 @@ impl Session {
     /// Inventory metadata without values, with explicit byte budget and clarification.
     /// Unknown classes remain visible; an over-limit inventory returns no partial result.
     /// Search capacity and result limit are selected independently of metadata bytes.
+    /// # Resources read
+    /// `search`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn inventory(
         &self,
         plan: crate::AttributeReadPlan,
-        search_plan: SearchPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Vec<ObjectMetadata>> {
+        let search_plan =
+            crate::ResourceOverrides::search(resources, self.resource_defaults().search);
         inventory::observe(self, plan, search_plan)
     }
     /// Observe a public-key management fingerprint, not an independent trust decision.
     /// Hash format: domain tag, key type, then attribute tag/length/value, u64 big-endian.
     /// RSA uses modulus/exponent; EC uses params/point; standardized PQC uses parameter/value;
     /// other families require CKA_PUBLIC_KEY_INFO. No private key value is ever read.
+    /// # Resources read
+    /// `search`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn management_public_fingerprint(
         &self,
         id: &[u8],
-        search_plan: SearchPlan,
         read: crate::AttributeReadPlan,
         selection: crate::ObjectSearchSelection,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<(SecretBytes, crate::ObjectSearchReport)> {
+        let search_plan =
+            crate::ResourceOverrides::search(resources, self.resource_defaults().search);
         public_fingerprint::observe(self, id, search_plan, read, selection)
     }
     /// Resolve exactly one managed object and bind its observed policy/identity.

@@ -82,14 +82,20 @@ fn check(owner: &Owner, keys: &[NativeObjectRef], case: &Case) -> std::result::R
             NativeRsaCipherParameters::Pkcs1v15,
             &case.plaintext,
             256,
-            input,
+            Some(&fe11::ResourceOverrides {
+                input: Some(input),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         Owner::Advanced(session) => session.encrypt_native_rsa(
             &keys[0],
             NativeRsaCipherParameters::Pkcs1v15,
             &case.plaintext,
             256,
-            input,
+            Some(&fe11::ResourceOverrides {
+                input: Some(input),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
     }?;
     if ciphertext.as_bytes().len() != 256 {
@@ -105,16 +111,22 @@ fn check(owner: &Owner, keys: &[NativeObjectRef], case: &Case) -> std::result::R
             NativeRsaCipherParameters::Pkcs1v15,
             ciphertext.as_bytes(),
             256,
-            input,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(input),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         Owner::Advanced(session) => session.decrypt_native_rsa(
             &keys[1],
             NativeRsaCipherParameters::Pkcs1v15,
             ciphertext.as_bytes(),
             256,
-            input,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(input),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
     }?;
     if plaintext.as_bytes() != case.plaintext.as_slice() {

@@ -75,6 +75,8 @@ pub(crate) fn local_image_identity(address: usize) -> Result<usize> {
 
 #[cfg(windows)]
 mod windows;
+#[cfg(target_os = "linux")]
+mod linux;
 
 /// File and optional ancestor pins outlive every native image lease. Field
 /// order closes the file before releasing the ancestor handles after unload.
@@ -355,7 +357,7 @@ pub(crate) fn prepare(
     _path: &Path,
     _selection: crate::WindowsImageConsistency,
 ) -> Result<(PathBuf, FileIdentity, ExportFileCheck)> {
-    use std::os::{fd::AsRawFd, unix::fs::MetadataExt};
+    use std::os::unix::fs::MetadataExt;
     let metadata = file.metadata().map_err(|_| {
         Error::Rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::ModuleMetadata,
@@ -363,7 +365,7 @@ pub(crate) fn prepare(
     })?;
     let identity = (metadata.dev(), u128::from(metadata.ino()));
     Ok((
-        PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd())),
+        linux::loader_path(file, identity)?,
         identity,
         ExportFileCheck::LinuxPinned(identity),
     ))

@@ -122,10 +122,10 @@ impl PairGeneration {
             s.native.record(call.function())
         })?;
         returned.arm();
-        // SAFETY: the complete representation and destination guards are owned by
-        // the frame. Counts are checked, output slots distinct and stable. No
-        // caller-borrowed template data or stack output address reaches native code.
         let rv = returned.observe(
+            // SAFETY: the complete representation and destination guards are owned by
+            // the frame. Counts are checked, output slots distinct and stable. No
+            // caller-borrowed template data or stack output address reaches native code.
             unsafe {
                 generate(
                     session.entry.handle,
@@ -282,9 +282,9 @@ impl KeyGeneration {
             s.native.record(call.function())
         })?;
         returned.arm();
-        // SAFETY: checked descriptor count; all descriptor referents, mechanism
-        // and output belong to this retained frame under session/destination guards.
         let rv = returned.observe(
+            // SAFETY: checked descriptor count; all descriptor referents, mechanism
+            // and output belong to this retained frame under session/destination guards.
             unsafe {
                 generate(
                     session.entry.handle,

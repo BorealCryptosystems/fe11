@@ -7,7 +7,10 @@ use crate::{
     symmetric::memory::{Credit, UnboundBuffer},
     Error, Pbkdf2Layout, Result,
 };
-use fe11_sys::{CK_DSA_PARAMETER_GEN_PARAM, CK_VERSION};
+use fe11_sys::{
+    CK_DSA_PARAMETER_GEN_PARAM, CK_PBE_PARAMS, CK_PKCS5_PBKD2_PARAMS, CK_PKCS5_PBKD2_PARAMS2,
+    CK_VERSION,
+};
 
 pub(crate) enum Storage<'a> {
     Extension(crate::mechanism_extension::GraphStorage<'a>),
@@ -139,9 +142,15 @@ impl<'a> Storage<'a> {
                     iterations,
                 },
             ) if iv.is_some() == generator.has_iv() => Parameters::Pbe {
-                // SAFETY: nullable pointer/integer fields; projection binds
-                // every field after the enclosing native frame is stable.
-                raw: unsafe { std::mem::zeroed() },
+                // projection binds the owned inputs after the frame is stable.
+                raw: CK_PBE_PARAMS {
+                    pInitVector: std::ptr::null_mut(),
+                    pPassword: std::ptr::null_mut(),
+                    ulPasswordLen: 0,
+                    pSalt: std::ptr::null_mut(),
+                    ulSaltLen: 0,
+                    ulIteration: 0,
+                },
                 password: password.bind(input, prepaid)?,
                 salt: salt.bind(salt_input, prepaid)?,
                 iterations: ulong(*iterations)?,
@@ -162,13 +171,31 @@ impl<'a> Storage<'a> {
                     prf_data,
                 },
             ) if data.is_some() == prf_data.is_some() => Parameters::Pbkdf {
-                // SAFETY: both explicit ABI layouts have nullable pointers
-                // and integer fields; projection binds the selected layout.
-                raw: unsafe {
-                    match layout {
-                        Pbkdf2Layout::Current => PbkdfRaw::Current(std::mem::zeroed()),
-                        Pbkdf2Layout::Historical => PbkdfRaw::Historical(std::mem::zeroed()),
-                    }
+                // The historical ABI uses a pointer for the password length;
+                // the current ABI stores the length directly. Bind them separately.
+                raw: match layout {
+                    Pbkdf2Layout::Current => PbkdfRaw::Current(CK_PKCS5_PBKD2_PARAMS2 {
+                        saltSource: 0,
+                        pSaltSourceData: std::ptr::null_mut(),
+                        ulSaltSourceDataLen: 0,
+                        iterations: 0,
+                        prf: 0,
+                        pPrfData: std::ptr::null_mut(),
+                        ulPrfDataLen: 0,
+                        pPassword: std::ptr::null_mut(),
+                        ulPasswordLen: 0,
+                    }),
+                    Pbkdf2Layout::Historical => PbkdfRaw::Historical(CK_PKCS5_PBKD2_PARAMS {
+                        saltSource: 0,
+                        pSaltSourceData: std::ptr::null_mut(),
+                        ulSaltSourceDataLen: 0,
+                        iterations: 0,
+                        prf: 0,
+                        pPrfData: std::ptr::null_mut(),
+                        ulPrfDataLen: 0,
+                        pPassword: std::ptr::null_mut(),
+                        ulPasswordLen: std::ptr::null_mut(),
+                    }),
                 },
                 password: password.bind(input, prepaid)?,
                 salt: salt.bind(salt_input, prepaid)?,

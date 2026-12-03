@@ -20,7 +20,13 @@ fn rejected(
     reason: AttributeValuesRejection,
 ) -> std::result::Result<(), Failure> {
     let before = module.call_counts()?;
-    match session.create_native_object(fields, bound) {
+    match session.create_native_object(
+        fields,
+        Some(&fe11::ResourceOverrides {
+            templates: Some(bound),
+            ..fe11::ResourceOverrides::default()
+        }),
+    ) {
         Err(Error::Rejected(RejectionReason::AttributeValues(actual))) if actual == reason => (),
         Err(error) => return Err(error.into()),
         Ok(object) => {
@@ -56,8 +62,17 @@ pub(super) fn check(
 ) -> std::result::Result<(), Failure> {
     // Zero limits encode a genuinely empty search graph. The fresh disposable
     // token has no object; no malformed pointer or oversized slice is fabricated.
-    let mut search =
-        session.iter_native_objects(&[], limits(0, 0, 0), NonZeroUsize::new(1).unwrap())?;
+    let mut search = session.iter_native_objects(
+        &[],
+        Some(&fe11::ResourceOverrides {
+            templates: Some(limits(0, 0, 0)),
+            search: Some(fe11::SearchPlan {
+                maximum_objects: None,
+                batch_size: NonZeroUsize::new(1).unwrap(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     if search.next().transpose()?.is_some() {
         return Err(Failure::Oracle("empty_template_fresh_store"));
     }
@@ -146,7 +161,13 @@ pub(super) fn check(
         limits(depth + 1, count + 1, value_bytes + 1),
         limits(usize::MAX, usize::MAX, usize::MAX),
     ] {
-        let object = session.create_native_object(&fields, bound)?;
+        let object = session.create_native_object(
+            &fields,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(bound),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         objects.push(object);
         let object = objects.last().ok_or(Failure::Input("input_limit_owner"))?;
         let label = session.read_flat_attribute(
@@ -166,7 +187,10 @@ pub(super) fn check(
                 object,
                 StandardAttribute::WRAP_TEMPLATE,
                 TemplateAttributeReadPlan::LengthOnly,
-                limits(0, 1, 0),
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(limits(0, 1, 0)),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             if value.call().code != 0
                 || !matches!(value.root().value(),TemplateAttributeValue::SizeKnown{required_bytes}if required_bytes==3*size_of::<fe11_sys::CK_ATTRIBUTE>())

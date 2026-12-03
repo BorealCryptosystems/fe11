@@ -1,5 +1,91 @@
 # Changelog
 
+## 0.2.0 — 2026-12-02
+
+### Breaking changes
+
+- Resource arguments on 246 methods are replaced by one common optional
+  `ResourceOverrides` argument. Configure `ResourceDefaults` once at module
+  creation, then pass `None` to inherit them or `Some(&overrides)` per call.
+- File-based module and verification-engine loading requires an expected SHA-256
+  digest. `ModuleIntegrity::NotRequested` and `ModuleDigestMismatch::Report` are
+  removed; a digest mismatch refuses loading. Already-loaded process exports
+  remain application-managed.
+- Follow the [migration guide](https://github.com/BorealCryptosystems/fe11/blob/v0.2.0/library/docs/resources.md#migrating-from-011)
+  when updating a 0.1.1 application.
+
+### Resource configuration and API migration
+
+- Add immutable `ResourceDefaults` to module configuration and borrowed
+  `ResourceOverrides` for individual calls. A single operation method inherits
+  preferences with `None` or uses the supplied fields of `Some(&overrides)`.
+  No parallel family of resource-specific methods is added.
+- Replace explicit resource arguments on 246 existing methods with the common
+  final override argument. Keep native parameters, concrete observation plans,
+  physical output capacities, effect diagnostics and continuation semantics.
+- Expose resource and input preferences on Module, Session and AdvancedSession.
+  The optional verification engine accepts an input preference when opened;
+  standalone verification can override it without introducing a new ceiling.
+- Document fields consumed by each method, including iterator batch-only bounds,
+  explicit output capacities and record restoration behavior. Adapt the existing
+  public suite and examples while preserving their explicit bounds and oracles.
+- Align Fe11, Fe11-sys, both verification-engine crates and fe11-tests at 0.2.0.
+  Preserve Rust 1.81 and the existing native and verification-engine ABI layouts.
+
+### Documentation
+
+- API and usage guides describe inherited resource preferences and reusable
+  overrides; common native signature, digest, AEAD and PQC recipes inherit the
+  module settings, while software verification inherits the engine preference.
+  Search examples retain explicit application identity selection.
+- Loader documentation states the file-integrity comparison scope, the Linux
+  in-place-write precondition and the responsibility for already loaded exports.
+- Diagnostic owner descriptions and package navigation follow the current API.
+  Standalone diagnostic guides link to the generated Error API page.
+
+### Static analysis
+
+- Replace four single-pass loops with lexical scopes, preserving cleanup and
+  operation admission behavior.
+- Place explicit safety justifications at native calls and ownership transfers
+  in the library and verification engine.
+- Add Clippy correctness and unsafe-justification checks to the Windows and
+  Linux build jobs on Rust 1.81 and 1.100; retain other diagnostics in the
+  downloadable report.
+
+### Native interface safety
+
+- Let Rust derive thread transfer for completed generic message results by
+  discarding their finished native dispatch descriptor. Preserve parameter
+  outputs, key identities, erasure and the existing resource-credit lifetime.
+
+- Require an application-approved SHA-256 digest for file-based native module and
+  verification-engine loading. Already-loaded process exports remain application-managed.
+  Remove `ModuleIntegrity::NotRequested` and `ModuleDigestMismatch::Report`;
+  a mismatch always refuses loading. Successful integrity reports now contain only
+  `ModuleDigestObservation::Matched`. This loading policy is additional to PKCS#11.
+
+- Keep Linux loader names stable across module closure and verification-engine
+  loading, including images retained by the operating-system loader. Repeated
+  opens of the same file reuse its retained descriptor; integrity checks remain.
+  One descriptor per distinct prepared file, and storage for any unlinked file,
+  remain retained until process exit.
+- Check the `PKCS 11` interface name before copying a selected 3.x function
+  table. Report `NativeInterfacesUnsupported::NonStandardInterface` for another
+  layout, preserving native errors and the existing legacy selection paths.
+- Use safe erasure and pointer-offset operations where no unsafe access is
+  needed, and explicit field initialization for native parameter and output
+  structures. Preserve buffer bounds, memory accounting and native call behavior.
+
+### Retained native memory
+
+- Keep native-addressed allocations under raw ownership across transfers and
+  recovery. Access recovery metadata without borrowing the retained payload;
+  preserve existing memory-return, cleanup, image-retention and quota rules.
+- Inspect immutable graph regions without borrowing adjacent mutable output.
+  Clarify the existing unsafe graph contract: relocation fields remain immutable
+  while native code can retain the graph, including uncertain finalization.
+
 ## 0.1.1
 
 ### Sessions and operations
@@ -65,8 +151,8 @@
   Rust 1.81 as the minimum supported compiler. Fe11 pins `base64ct = 1.6.0` and
   `zeroize_derive = 1.4.3` for fresh resolutions with Rust 1.81. Applications
   requiring newer versions of either package should check their combined graph.
-- Add public local API tests, SoftHSM integration scenarios, a [case catalogue](fe11-tests/tests/vectors/CASES.md)
-  and a [guide to observed module results](fe11-tests/tests/README.md#known-softhsm-results).
+- Add public local API tests, SoftHSM integration scenarios, a [case catalogue](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/fe11-tests/tests/vectors/CASES.md)
+  and a [guide to observed module results](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/fe11-tests/tests/README.md#known-softhsm-results).
   The GitHub workflow schedules the native suite with both Rust versions,
   the file and database object stores, and the legacy and standard module
   interfaces. Its coverage report retains raw results and identifies exact

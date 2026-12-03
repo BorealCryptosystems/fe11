@@ -155,13 +155,19 @@ impl Fixture {
     pub fn import_public(&mut self, set: u64, width: usize) -> std::result::Result<(), Failure> {
         let pair = self.pair.as_ref().ok_or(Failure::Input("kem_pair"))?;
         let read = |key: &NativeObjectRef, attribute, capacity| {
-            self.session.read_flat_attribute(key, attribute, FlatAttributeReadPlan::Buffer { capacity })
+            self.session.read_flat_attribute(
+                key,
+                attribute,
+                FlatAttributeReadPlan::Buffer { capacity },
+            )
         };
         let original = read(pair.public.native(), StandardAttribute::VALUE, width)?;
         let FlatAttributeValue::Available(bytes) = original.value else {
             return Err(Failure::Oracle("kem_public_encoding_absent"));
         };
-        if original.calls != (AttributeReadCalls::Direct { code: 0 }) || bytes.as_bytes().len() != width {
+        if original.calls != (AttributeReadCalls::Direct { code: 0 })
+            || bytes.as_bytes().len() != width
+        {
             return Err(Failure::Oracle("kem_public_encoding_width"));
         }
         let class = fe11_sys::CKO_PUBLIC_KEY as u64;
@@ -178,23 +184,38 @@ impl Fixture {
                 value: AttributeInputValue::Bytes(bytes.as_bytes()),
             },
         ];
-        let imported = self.session.create_native_object(&attributes, AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: attributes.len(),
-            maximum_value_bytes: width + 3 * std::mem::size_of::<fe11_sys::CK_ULONG>() + 3,
-        })?;
+        let imported = self.session.create_native_object(
+            &attributes,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: attributes.len(),
+                    maximum_value_bytes: width + 3 * std::mem::size_of::<fe11_sys::CK_ULONG>() + 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         self.imported_public = Some(imported);
-        let key = self.imported_public.as_ref().ok_or(Failure::Oracle("kem_import_owner"))?;
-        for (attribute, expected) in [(StandardAttribute::CLASS, class),
-            (StandardAttribute::KEY_TYPE, key_type), (StandardAttribute::PARAMETER_SET, set)] {
+        let key = self
+            .imported_public
+            .as_ref()
+            .ok_or(Failure::Oracle("kem_import_owner"))?;
+        for (attribute, expected) in [
+            (StandardAttribute::CLASS, class),
+            (StandardAttribute::KEY_TYPE, key_type),
+            (StandardAttribute::PARAMETER_SET, set),
+        ] {
             let value = read(key, attribute, std::mem::size_of::<fe11_sys::CK_ULONG>())?;
-            if value.calls != (AttributeReadCalls::Direct { code: 0 }) || value.unsigned()? != expected {
+            if value.calls != (AttributeReadCalls::Direct { code: 0 })
+                || value.unsigned()? != expected
+            {
                 return Err(Failure::Oracle("kem_import_identity"));
             }
         }
         let reread = read(key, StandardAttribute::VALUE, width)?;
         if reread.calls != (AttributeReadCalls::Direct { code: 0 })
-            || !matches!(reread.value, FlatAttributeValue::Available(value) if value.as_bytes() == bytes.as_bytes()) {
+            || !matches!(reread.value, FlatAttributeValue::Available(value) if value.as_bytes() == bytes.as_bytes())
+        {
             return Err(Failure::Oracle("kem_import_encoding_changed"));
         }
         Ok(())
@@ -223,7 +244,12 @@ impl Fixture {
         }
         let created = if encapsulate {
             self.session.encapsulate_native(
-                Some(self.denied.as_ref().or(self.imported_public.as_ref()).unwrap_or(pair.public.native())),
+                Some(
+                    self.denied
+                        .as_ref()
+                        .or(self.imported_public.as_ref())
+                        .unwrap_or(pair.public.native()),
+                ),
                 NativeKemParameters::MlKem,
                 self.ciphertext_bytes,
                 template(&attributes),
@@ -304,11 +330,14 @@ impl Fixture {
         self.denied = Some(self.session.copy_native_object(
             key,
             &attributes,
-            AttributeTemplateLimits {
-                maximum_depth: 0,
-                maximum_attributes: 1,
-                maximum_value_bytes: 1,
-            },
+            Some(&fe11::ResourceOverrides {
+                templates: Some(AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: 1,
+                    maximum_value_bytes: 1,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         Ok(())
     }

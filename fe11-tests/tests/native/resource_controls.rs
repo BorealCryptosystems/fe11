@@ -18,6 +18,8 @@ mod observer;
 mod owner_progress;
 #[path = "resource_preparation.rs"]
 mod preparation;
+#[path = "resource_preferences.rs"]
+mod preferences;
 
 fn expired() -> ResourceAdmission {
     ResourceAdmission::WaitUntil {
@@ -74,6 +76,9 @@ pub(super) fn execute<W: Write>(
     action: &str,
     report: Report<W>,
 ) -> io::Result<bool> {
+    if matches!(action, "preferences-3" | "preferences-4") {
+        return preferences::execute(config, if action == "preferences-3" { 3 } else { 4 }, report);
+    }
     if action.starts_with("owner-") {
         return owner_progress::execute(config, action, report);
     }

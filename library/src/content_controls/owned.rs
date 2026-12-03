@@ -65,9 +65,9 @@ fn dispatch(
     let data = &mut *body.data;
     attributes::record(access, session)?;
     returned.arm();
-    // SAFETY: the stable frame owns the descriptor, secret buffer and access
-    // protections. Neither allocation is freed or erased on uncertain return.
     let rv = returned.observe(
+        // SAFETY: the stable frame owns the descriptor, secret buffer and access
+        // protections. Neither allocation is freed or erased on uncertain return.
         unsafe { get(session.entry.handle, object, &mut data.descriptor, 1) },
         &access.native,
     );

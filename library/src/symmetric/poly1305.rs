@@ -165,14 +165,18 @@ impl crate::Session {
     /// Fragments are concatenated for Single and preserved for Multipart.
     /// The native module decides key compatibility. There is no retry, nonce
     /// generation, alternative mechanism or byte-length compatibility encoding.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_stream_aead(
         &self,
         key: &crate::ManagedObjectRef,
         parameters: StreamAeadParameters<'_>,
         parts: &[&[u8]],
         route: crate::MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<StreamAeadEncrypted> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.stream_aead(
@@ -189,14 +193,18 @@ impl crate::Session {
     /// Decrypt ciphertext with its complete sixteen-byte tag appended.
     /// Fragments form one message. Intermediate native output remains private
     /// until C_Decrypt or C_DecryptFinal succeeds; rejection returns no plaintext.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_stream_aead(
         &self,
         key: &crate::ManagedObjectRef,
         parameters: StreamAeadParameters<'_>,
         parts: &[&[u8]],
         route: crate::MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<super::AeadPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
         self.stream_aead(

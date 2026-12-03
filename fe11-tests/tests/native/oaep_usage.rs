@@ -49,12 +49,26 @@ impl<const ENCRYPT: bool> SingleKeyCase for Usage<ENCRYPT> {
                 maximum_total_bytes: v.plaintext.len(),
             };
             match owner {
-                Owner::Session(s) => {
-                    s.encrypt_native_rsa(key, v.parameters(), &v.plaintext, v.key[0].len(), limits)
-                }
-                Owner::Advanced(s) => {
-                    s.encrypt_native_rsa(key, v.parameters(), &v.plaintext, v.key[0].len(), limits)
-                }
+                Owner::Session(s) => s.encrypt_native_rsa(
+                    key,
+                    v.parameters(),
+                    &v.plaintext,
+                    v.key[0].len(),
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
+                Owner::Advanced(s) => s.encrypt_native_rsa(
+                    key,
+                    v.parameters(),
+                    &v.plaintext,
+                    v.key[0].len(),
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                ),
             }
         } else {
             v.decrypt(owner, key)

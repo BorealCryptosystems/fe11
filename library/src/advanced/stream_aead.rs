@@ -133,13 +133,17 @@ impl AdvancedSession {
     /// select the same family; nonce variants may differ between messages.
     /// Init has no parameter as specified by PKCS#11 3.2 §6.61.2. There is no
     /// automatic retry, nonce generation or selection of another mechanism.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_stream_aead_messages(
         &self,
         key: &crate::ManagedObjectRef,
         messages: &[StreamAeadEncryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let first =
             messages
                 .first()
@@ -157,13 +161,17 @@ impl AdvancedSession {
     }
     /// Decrypt a complete batch with separate sixteen-byte tags. A refused
     /// message releases no plaintext from any message in this batch.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_stream_aead_messages(
         &self,
         key: &crate::ManagedObjectRef,
         messages: &[StreamAeadDecryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let first =
             messages
                 .first()

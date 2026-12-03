@@ -121,10 +121,10 @@ pub(super) fn attempt(
     state.native.record(function)?;
     call.data.operation.revoke_before_init();
     returned.arm();
-    // SAFETY: the new frame owns its mechanism graph, key protection and input
-    // storage at stable addresses. Session possession excludes another C call;
-    // no pointer or ticket of the earlier owner is transferred or released.
     let rv = returned.observe(
+        // SAFETY: the new frame owns its mechanism graph, key protection and input
+        // storage at stable addresses. Session possession excludes another C call;
+        // no pointer or ticket of the earlier owner is transferred or released.
         unsafe { call.data.operation.dispatch(native_call, &session.entry) },
         &state.native,
     );

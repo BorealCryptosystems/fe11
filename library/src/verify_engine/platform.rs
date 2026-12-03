@@ -33,9 +33,9 @@ pub(super) unsafe fn load(
     }
     #[cfg(windows)]
     {
-        // SAFETY: inherited trusted-native-code contract; existing local Windows
-        // flags and observation controls retain their documented behavior.
         let (library, report) =
+            // SAFETY: inherited trusted-native-code contract; existing local Windows
+            // flags and observation controls retain their documented behavior.
             unsafe { crate::native::platform::load_library(path, search, observations) }?;
         // Initializers have already run. Establish image lifetime before any
         // subsequent path/export/ABI check can refuse this selection.
@@ -67,9 +67,9 @@ extern "system" {
 fn pin_loaded_image(library: libloading::Library) -> Result<libloading::Library> {
     let native: libloading::os::windows::Library = library.into();
     let handle = native.into_raw();
-    // SAFETY: reconstruct exactly the owned reference just extracted. No
-    // fallible action or native call intervenes between these ownership moves.
     let library: libloading::Library =
+        // SAFETY: reconstruct exactly the owned reference just extracted. No
+        // fallible action or native call intervenes between these ownership moves.
         unsafe { libloading::os::windows::Library::from_raw(handle) }.into();
     const PIN: u32 = 0x1;
     const FROM_ADDRESS: u32 = 0x4;
@@ -100,7 +100,12 @@ pub(super) fn image_for_address(address: usize) -> Result<usize> {
     }
     #[cfg(target_os = "linux")]
     {
-        let mut information: libc::Dl_info = unsafe { std::mem::zeroed() };
+        let mut information = libc::Dl_info {
+            dli_fname: std::ptr::null(),
+            dli_fbase: std::ptr::null_mut(),
+            dli_sname: std::ptr::null(),
+            dli_saddr: std::ptr::null_mut(),
+        };
         // SAFETY: dladdr inspects a value, not pointed-to application memory;
         // information is an initialized aligned output and the image stays live.
         if unsafe { libc::dladdr(address as *const _, &mut information) } == 0
@@ -154,8 +159,8 @@ pub(super) fn identify(
     {
         let native: libloading::os::windows::Library = library.into();
         let handle = native.into_raw();
-        // SAFETY: restore the exact owned handle before any fallible work.
         let library: libloading::Library =
+            // SAFETY: restore the exact owned handle before any fallible work.
             unsafe { libloading::os::windows::Library::from_raw(handle) }.into();
         if identity != handle as usize {
             return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(

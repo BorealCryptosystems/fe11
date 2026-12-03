@@ -52,9 +52,9 @@ impl Context {
         if owner.raw.is_null() {
             return Err(Failure::Allocation);
         }
-        // SAFETY: live private context and a static terminated provider name.
-        // Only the built-in default provider is selected, with no config load.
         owner.provider =
+            // SAFETY: live private context and a static terminated provider name.
+            // Only the built-in default provider is selected, with no config load.
             unsafe { native::OSSL_PROVIDER_load(owner.raw, b"default\0".as_ptr().cast()) };
         if owner.provider.is_null() {
             return Err(Failure::Unavailable);

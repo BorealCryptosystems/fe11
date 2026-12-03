@@ -3,8 +3,8 @@
 use super::{
     authentication, check_dual_functions, output_bounds, preparation, reconstruction, record,
     validation, AdvancedSession, Authentication, CallerAssertedAuthenticatedRecord, DualOperation,
-    DualStep, MessageRoute, Mode, OperationBody, OperationTicket, RecordLimits, SymmetricAlgorithm,
-    SymmetricKey, ValidationCaptureMode, ValidationReport,
+    DualStep, MessageRoute, Mode, OperationBody, OperationTicket, SymmetricAlgorithm, SymmetricKey,
+    ValidationCaptureMode, ValidationReport,
 };
 use crate::advanced::record::Family;
 use crate::symmetric::memory::{Budget, Buffer, Credit};
@@ -140,11 +140,15 @@ impl AdvancedSession {
     /// Capture immutable inputs of an unfinished dual GCM decryption. Neither
     /// pending output nor opaque native state is read or exported. Capture does
     /// not stop the old executor or authorize another operation.
+    /// # Resources read
+    /// `records`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn capture_dual_gcm_recovery(
         &self,
         ticket: &OperationTicket,
-        limits: RecordLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<DualRecoveryRecord> {
+        let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
         if ticket.id == 0
             || ticket.uid != self.session.uid
             || !Arc::ptr_eq(&ticket.owner, &self.session.inner)

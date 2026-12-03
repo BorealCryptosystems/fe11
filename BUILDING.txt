@@ -1,8 +1,8 @@
-Fe11 0.1.1 — building from source
+Fe11 0.2.0 — building from source
 ================================
 
 Minimum Rust version: 1.81. Supported targets: Linux x86_64 GNU and Windows
-x86_64 MSVC with the Windows SDK. The workspace contains library,
+x86_64 MSVC with the Windows SDK. The workspace contains library, fe11-tests,
 verify-engine-api and verify-engine. The fe11-sys package has its own repository.
 Direct dependencies are pinned; registry access or a complete cache is required.
 
@@ -17,7 +17,9 @@ the root Cargo.toml of fe11:
   [patch.crates-io]
   fe11-sys = { path = "../fe11-sys" }
 
-Keep this development override in the local workspace. The engine API uses a
+Keep this development override in the local workspace. All five packages use version 0.2.0. Before registry publication, use the
+matching fe11-sys checkout or the sealed candidate composition described in
+ci/PACKAGING.md. The engine API uses a
 workspace path together with its declared registry version.
 
 The workspace release profile enables overflow-checks and panic="unwind".

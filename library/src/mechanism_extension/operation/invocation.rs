@@ -491,8 +491,8 @@ pub(super) fn execute_published<'a, T>(
             drop(revocation.arm());
         }
         let sequence = Sequence::for_frame_prepared(access, session, returned, diagnostic);
-        // SAFETY: exact bound route, owned aligned graph, retained key activity.
         let rv = returned.observe(
+            // SAFETY: exact bound route, owned aligned graph, retained key activity.
             unsafe { route.init(session.entry.handle, data, handle) },
             &access.native,
         );
@@ -527,9 +527,9 @@ pub(super) fn execute_published<'a, T>(
             for piece in pieces {
                 data.length = bounds::ck_length(capacity - data.produced)?;
                 sequence.record_next(name)?;
-                // SAFETY: each checked chunk is a span of the complete copied
-                // input allocation. The frame retains all chunks on uncertainty.
                 let rv = returned.observe(
+                    // SAFETY: each checked chunk is a span of the complete copied
+                    // input allocation. The frame retains all chunks on uncertainty.
                     unsafe {
                         update.run(session.entry.handle, data, offset, piece.len() as CK_ULONG)
                     },
@@ -564,8 +564,8 @@ pub(super) fn execute_published<'a, T>(
         }
         data.length = bounds::ck_length(capacity - data.produced)?;
         sequence.record_next(function)?;
-        // SAFETY: same stable graph and frame, no replay or output size probe.
         let rv = returned.observe(
+            // SAFETY: same stable graph and frame, no replay or output size probe.
             unsafe { route.run(session.entry.handle, data, single_input) },
             &access.native,
         );

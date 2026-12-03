@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 use fe11::*;
-use std::num::NonZeroUsize;
 
 /// Search all private RSA objects with an exact application-supplied CKA_ID.
-pub fn find_private_rsa(
-    session: &Session, id: &[u8], batch_size: NonZeroUsize,
-    maximum_objects: Option<usize>, template_limits: AttributeTemplateLimits,
-) -> Result<NativeObjectMatches> {
+pub fn find_private_rsa(session: &Session, id: &[u8]) -> Result<NativeObjectMatches> {
     let template = [
         AttributeInput {
             attribute: AttributeType::Standard(StandardAttribute::CLASS),
@@ -21,17 +17,11 @@ pub fn find_private_rsa(
             value: AttributeInputValue::Bytes(id),
         },
     ];
-    session.find_native_objects(
-        &template,
-        template_limits,
-        SearchPlan { maximum_objects, batch_size },
-    )
+    session.find_native_objects(&template, None)
 }
 
 /// Preserve native objects and the independent descriptive result.
-pub fn generate_rsa(
-    session: &Session, mut spec: KeySpec,
-) -> Result<CreatedObjects<KeyPair>> {
+pub fn generate_rsa(session: &Session, mut spec: KeySpec) -> Result<CreatedObjects<KeyPair>> {
     spec.public_usages.verify = Some(true);
     spec.private_usages.sign = Some(true);
     session.generate_rsa_signing_key_pair(spec)

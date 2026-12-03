@@ -183,11 +183,14 @@ impl Fixture {
                     parts: &[b"abc"],
                     output_capacity: 31,
                 },
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ))?;
         }
         if case.state != "FACADE_RETAINED" {
@@ -209,10 +212,13 @@ impl Fixture {
                     self.subject()?.digest_update(
                         &mut ticket,
                         part,
-                        InputLimits {
-                            maximum_parts: parts.len(),
-                            maximum_total_bytes: 3,
-                        },
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(InputLimits {
+                                maximum_parts: parts.len(),
+                                maximum_total_bytes: 3,
+                            }),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     )?;
                 }
                 Ok(())

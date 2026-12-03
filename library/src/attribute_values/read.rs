@@ -117,9 +117,9 @@ fn dispatch(
     let count = bounds::ck_length(data.descriptors.len())?;
     record_observation(access, session)?;
     returned.arm();
-    // SAFETY: the armed frame owns every descriptor and aligned value buffer,
-    // the image/session references and the object's retained activity permit.
     let code = returned.observe(
+        // SAFETY: the armed frame owns every descriptor and aligned value buffer,
+        // the image/session references and the object's retained activity permit.
         unsafe {
             get(
                 session.entry.handle,

@@ -10,16 +10,21 @@ impl Session {
     /// required. Single requires one supplied fragment; Multipart preserves each
     /// Update boundary and lets the module reject unsupported combinations.
     /// HSS/XMSS observations are invalidated before dispatch and never revived.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn sign_native(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.sign_native_with_diagnostics(
@@ -90,6 +95,9 @@ impl Session {
 
     /// Native verification; exact signature bytes and native refusal codes are
     /// retained. In particular, short ECDSA signatures are not padded locally.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native(
         &self,
         key: &NativeObjectRef,
@@ -97,9 +105,10 @@ impl Session {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_with_diagnostics(
@@ -168,6 +177,9 @@ impl Session {
     /// bytes at Init. Single and Multipart retain their exact native calls;
     /// no fallback to C_VerifyInit or local comparison is performed.
     /// The module decides whether this standard mechanism supports the route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_signature_native(
         &self,
         key: &NativeObjectRef,
@@ -175,9 +187,10 @@ impl Session {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         let (input, operation) = match route {
@@ -218,15 +231,20 @@ impl Session {
     }
 
     /// Exact C_SignRecover route with caller-sized output; never substitutes Sign.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn sign_native_recover(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         message: &[u8],
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.sign_native_recover_with_diagnostics(
@@ -273,15 +291,20 @@ impl Session {
     }
 
     /// Exact C_VerifyRecover route; publishes recovered bytes only after success.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn verify_native_recover(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         signature: &[u8],
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeRecoveredMessage> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.verify_native_recover_with_diagnostics(
@@ -330,16 +353,21 @@ impl Session {
 
 impl crate::AdvancedSession {
     /// Synchronous native signing through the common owner; no native asynchronous mode protocol.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn sign_native(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         route: MessageRoute,
         parts: &[&[u8]],
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.sign_native_with_diagnostics(
@@ -355,6 +383,9 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous native verification through the common owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_native(
         &self,
         key: &NativeObjectRef,
@@ -362,9 +393,10 @@ impl crate::AdvancedSession {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_with_diagnostics(
@@ -384,6 +416,9 @@ impl crate::AdvancedSession {
     /// observations, while None means capture was disabled. Flags do not assert
     /// certification. Exact native refusals remain errors, without route fallback.
     /// This synchronous facade preserves context authentication and input chunks.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_signature_native(
         &self,
         key: &NativeObjectRef,
@@ -391,9 +426,10 @@ impl crate::AdvancedSession {
         route: MessageRoute,
         parts: &[&[u8]],
         signature: &[u8],
-        limits: InputLimits,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Option<crate::ValidationReport>> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut signature_diagnostics = crate::advanced::signature::batch::Invocation::default();
         let (input, operation) = match route {
             MessageRoute::Single => {
@@ -433,15 +469,20 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous signature with recovery; no replacement mechanism.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn sign_native_recover(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         message: &[u8],
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeSignature> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.sign_native_recover_with_diagnostics(
@@ -456,15 +497,20 @@ impl crate::AdvancedSession {
     }
 
     /// Synchronous verification with message recovery.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn verify_native_recover(
         &self,
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
         signature: &[u8],
-        limits: InputLimits,
         output_capacity: usize,
         authentication: Option<crate::ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeRecoveredMessage> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.verify_native_recover_with_diagnostics(

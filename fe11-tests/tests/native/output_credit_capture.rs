@@ -86,13 +86,22 @@ fn digest(session: &AdvancedSession, capture: bool) -> std::result::Result<(), F
     session.digest_update(
         &mut ticket,
         b"abc",
-        InputLimits {
-            maximum_parts: 1,
-            maximum_total_bytes: 3,
-        },
+        Some(&fe11::ResourceOverrides {
+            input: Some(InputLimits {
+                maximum_parts: 1,
+                maximum_total_bytes: 3,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     if capture {
-        match session.start_state_capture(&ticket, 4096) {
+        match session.start_state_capture(
+            &ticket,
+            Some(&fe11::ResourceOverrides {
+                state_capture_bytes: Some(4096),
+                ..fe11::ResourceOverrides::default()
+            }),
+        ) {
             Err(Error::Native {
                 function: "C_GetOperationState",
                 code,

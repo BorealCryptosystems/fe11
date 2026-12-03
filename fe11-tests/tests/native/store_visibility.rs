@@ -19,7 +19,14 @@ fn read_value(session: &Session, object: &NativeObjectRef, expected: &[u8]) -> R
             capacity: expected.len(),
         },
     }];
-    let values = session.read_flat_attributes(object, &request, expected.len())?;
+    let values = session.read_flat_attributes(
+        object,
+        &request,
+        Some(&fe11::ResourceOverrides {
+            flat_batch_bytes: Some(expected.len()),
+            ..fe11::ResourceOverrides::default()
+        }),
+    )?;
     if values.len() != 1
         || values.calls()
             != AttributeBatchCalls::One(AttributeBatchCall {
@@ -95,11 +102,14 @@ pub(super) fn execute<W: Write>(
             });
             object = Some(session.create_native_object(
                 &fields,
-                AttributeTemplateLimits {
-                    maximum_depth: 0,
-                    maximum_attributes: fields.len(),
-                    maximum_value_bytes: 128,
-                },
+                Some(&fe11::ResourceOverrides {
+                    templates: Some(AttributeTemplateLimits {
+                        maximum_depth: 0,
+                        maximum_attributes: fields.len(),
+                        maximum_value_bytes: 128,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?);
         }
         let expected = if role == "isolated" {

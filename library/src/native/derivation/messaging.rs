@@ -142,15 +142,45 @@ impl Messaging {
         keys: [CK_OBJECT_HANDLE; 4],
         bytes: [Option<InputBytes>; 4],
     ) -> Result<Self> {
-        // SAFETY: only integers and nullable pointers. projection fills each
-        // input of the selected C layout before any native dispatch.
-        let raw = unsafe {
-            match layout {
-                Layout::Initiate => Raw::Initiate(std::mem::zeroed()),
-                Layout::Respond => Raw::Respond(std::mem::zeroed()),
-                Layout::RatchetInitialize => Raw::RatchetInitialize(std::mem::zeroed()),
-                Layout::RatchetRespond => Raw::RatchetRespond(std::mem::zeroed()),
-            }
+        // projection binds every input after the enclosing frame is stable.
+        let raw = match layout {
+            Layout::Initiate => Raw::Initiate(CK_X3DH_INITIATE_PARAMS {
+                kdf: 0,
+                pPeer_identity: 0,
+                pPeer_prekey: 0,
+                pPrekey_signature: std::ptr::null_mut(),
+                pOnetime_key: std::ptr::null_mut(),
+                pOwn_identity: 0,
+                pOwn_ephemeral: 0,
+            }),
+            Layout::Respond => Raw::Respond(CK_X3DH_RESPOND_PARAMS {
+                kdf: 0,
+                pIdentity_id: std::ptr::null_mut(),
+                pPrekey_id: std::ptr::null_mut(),
+                pOnetime_id: std::ptr::null_mut(),
+                pInitiator_identity: 0,
+                pInitiator_ephemeral: std::ptr::null_mut(),
+            }),
+            Layout::RatchetInitialize => Raw::RatchetInitialize(CK_X2RATCHET_INITIALIZE_PARAMS {
+                sk: std::ptr::null_mut(),
+                peer_public_prekey: 0,
+                peer_public_identity: 0,
+                own_public_identity: 0,
+                bEncryptedHeader: 0,
+                eCurve: 0,
+                aeadMechanism: 0,
+                kdfMechanism: 0,
+            }),
+            Layout::RatchetRespond => Raw::RatchetRespond(CK_X2RATCHET_RESPOND_PARAMS {
+                sk: std::ptr::null_mut(),
+                own_prekey: 0,
+                initiator_identity: 0,
+                own_public_identity: 0,
+                bEncryptedHeader: 0,
+                eCurve: 0,
+                aeadMechanism: 0,
+                kdfMechanism: 0,
+            }),
         };
         Ok(Self {
             raw,

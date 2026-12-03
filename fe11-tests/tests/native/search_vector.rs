@@ -137,7 +137,17 @@ fn verify_closed_scope(
     let result = (|| -> std::result::Result<(), Failure> {
         let template = case.template();
         let batch = std::num::NonZeroUsize::new(2).ok_or(Failure::Input("search_batch"))?;
-        let mut iterator = session.iter_native_objects(&template, case.limits(), batch)?;
+        let mut iterator = session.iter_native_objects(
+            &template,
+            Some(&fe11::ResourceOverrides {
+                templates: Some(case.limits()),
+                search: Some(fe11::SearchPlan {
+                    maximum_objects: None,
+                    batch_size: batch,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
+        )?;
         let observed = match iterator.next() {
             None => Ok(()),
             Some(Err(error)) => Err(error.into()),

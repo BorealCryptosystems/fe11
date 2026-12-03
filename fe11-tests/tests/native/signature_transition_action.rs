@@ -175,7 +175,10 @@ pub fn execute<W: Write>(
                 f.ticket
                     .as_ref()
                     .ok_or(Failure::Input("signature_ticket"))?,
-                4096,
+                Some(&fe11::ResourceOverrides {
+                    state_capture_bytes: Some(4096),
+                    ..fe11::ResourceOverrides::default()
+                }),
             );
             if retired {
                 rejected(result.map_err(Failure::from), closed)?;

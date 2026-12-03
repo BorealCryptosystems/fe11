@@ -114,3 +114,6 @@ mod algorithm_metadata;
 
 #[path = "local/aggregate_fields.rs"]
 mod aggregate_fields;
+
+#[path = "local/required_integrity.rs"]
+mod required_integrity;

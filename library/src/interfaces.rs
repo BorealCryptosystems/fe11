@@ -11,10 +11,12 @@ mod collection;
 /// Native errors never trigger a retry through another interface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterfaceSelection {
-    /// Ask for the provider's default interface, as cryptoki does. An absent
-    /// C_GetInterface export, a successful null interface, or a table below
-    /// version 3 selects C_GetFunctionList. A native error never triggers retry.
-    /// Future 3.x tables use only the known 3.2 prefix; major 4+ is unsupported.
+    /// Ask for the provider's default interface. An absent C_GetInterface export,
+    /// a successful null interface, or a table below version 3 selects
+    /// C_GetFunctionList. A native error never triggers retry.
+    /// A 3.x table must have the standard name `PKCS 11`; another name is reported
+    /// as unsupported without selecting a different interface. Future 3.x tables
+    /// use only the known 3.2 prefix; major 4+ is unsupported.
     ProviderDefault,
     /// Published 2.20 historical table, accessed through C_GetFunctionList.
     Legacy220,
@@ -59,7 +61,8 @@ impl InterfaceSelection {
     }
 }
 
-// SAFETY: each named field is read from its exact, prefix-checked OASIS layout.
+// SAFETY: each named field is read from its exact OASIS layout, established
+// by the legacy export contract or the selected interface name and version.
 // No larger table is reinterpreted. Field values enter an aligned Rust view,
 // not another ABI allocation; this also avoids borrowing packed Windows fields.
 macro_rules! common_table {
@@ -352,7 +355,8 @@ pub(crate) fn select(
                 if !unsafe { standard_name(interface.pInterfaceName)? } {
                     continue;
                 }
-                // SAFETY: only a named standard table promises the version prefix.
+                // SAFETY: the live conforming table starts with CK_VERSION.
+                // The name check identifies the standard function layout.
                 let actual = unsafe { prefix(interface)? };
                 if actual == version && (interface.flags as u64 & required_flags) == required_flags
                 {
@@ -379,8 +383,10 @@ pub(crate) fn select(
         selected: std::ptr::null_mut(),
     })?;
     record_selection(&mut calls.interface)?;
-    // SAFETY: owned name/version/output pointer remain live; flags already bounded.
     let body = &mut *request;
+    // SAFETY: body borrows the owned NativeFrame, whose name, version and
+    // output slot stay live through this retained-provider selection call;
+    // the requested flags have already been bounded.
     let rv = unsafe {
         get(
             body.name.as_mut_ptr(),
@@ -397,7 +403,11 @@ pub(crate) fn select(
     }
     // SAFETY: conforming provider returns one complete CK_INTERFACE descriptor.
     let selected = unsafe { std::ptr::read_unaligned(request.selected) };
+    // SAFETY: the retained conforming provider owns the returned descriptor
+    // and its readable NUL-terminated interface name.
     if !unsafe { standard_name(selected.pInterfaceName)? }
+        // SAFETY: the standard-name check succeeded; the retained provider
+        // supplies a readable CK_VERSION prefix, read without alignment assumptions.
         || unsafe { prefix(&selected)? } != version
         || (selected.flags as u64 & required_flags) != required_flags
         || !matches
@@ -413,25 +423,39 @@ pub(crate) fn select(
     Ok((table, selected.flags as u64))
 }
 
-/// The caller retains the library and trusts its announced table version.
-/// This checks a version prefix, not the allocation length of a hostile module.
+/// The caller retains the library and trusts its descriptor and table storage.
+/// Standard selection validates the 2.40 name before calling; 3.x names are
+/// checked here. The provider supplies the layout identified by name and version.
 unsafe fn table_from_interface(selected: &CK_INTERFACE) -> Result<SelectedTable> {
     // SAFETY: the caller guarantees a live native interface descriptor.
     let version = unsafe { prefix(selected)? };
-    // SAFETY: under the native-module trust boundary, the announced version
-    // guarantees the respective table. For future 3.x only the known prefix
-    // is copied; no future suffix is accessed.
+    // SAFETY: the retained provider owns the descriptor, name and table. The
+    // 2.40 caller has already checked the standard name; 3.x checks it below
+    // before interpreting the functions. Only the known standard layout is
+    // copied, including just the 3.2 prefix of a future 3.x table.
     unsafe {
         match version {
             (2, 40) => Ok(SelectedTable::V240(std::ptr::read_unaligned(
                 selected.pFunctionList.cast::<CK_FUNCTION_LIST>(),
             ))),
-            (3, 0 | 1) => Ok(SelectedTable::V30Or31(std::ptr::read_unaligned(
-                selected.pFunctionList.cast::<CK_FUNCTION_LIST_3_0>(),
-            ))),
-            (3, 2..) => Ok(SelectedTable::V32(std::ptr::read_unaligned(
-                selected.pFunctionList.cast::<CK_FUNCTION_LIST_3_2>(),
-            ))),
+            (3, minor) => {
+                if !standard_name(selected.pInterfaceName)? {
+                    return Err(Error::Unsupported(
+                        crate::UnsupportedReason::NativeInterfaces(
+                            crate::NativeInterfacesUnsupported::NonStandardInterface,
+                        ),
+                    ));
+                }
+                if minor <= 1 {
+                    Ok(SelectedTable::V30Or31(std::ptr::read_unaligned(
+                        selected.pFunctionList.cast::<CK_FUNCTION_LIST_3_0>(),
+                    )))
+                } else {
+                    Ok(SelectedTable::V32(std::ptr::read_unaligned(
+                        selected.pFunctionList.cast::<CK_FUNCTION_LIST_3_2>(),
+                    )))
+                }
+            }
             _ => Err(Error::Unsupported(
                 crate::UnsupportedReason::NativeInterfaces(
                     crate::NativeInterfacesUnsupported::FunctionTableVersion,
@@ -470,12 +494,16 @@ pub(crate) fn select_default(
     }
     // SAFETY: the trusted provider returns a live CK_INTERFACE descriptor.
     let selected = unsafe { std::ptr::read_unaligned(*chosen) };
-    // Do not inspect or impose a standard name in this explicitly chosen mode.
+    // Every conforming interface has this version prefix. Preserve the legacy
+    // selection below version 3; table_from_interface checks the name before
+    // copying a standard 3.x function layout.
+    // SAFETY: the retained provider owns the referenced table storage.
+    // prefix rejects null before reading the common CK_VERSION representation.
     if unsafe { prefix(&selected)? }.0 < 3 {
         return Ok(None);
     }
-    // SAFETY: selected is owned by the retained native library.
     Ok(Some((
+        // SAFETY: selected is owned by the retained native library.
         unsafe { table_from_interface(&selected)? },
         selected.flags as u64,
     )))

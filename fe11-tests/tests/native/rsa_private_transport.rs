@@ -122,12 +122,15 @@ pub(super) fn execute<W: Write>(
                 NativeSignatureParameters::Parameterless(NativeSignatureAlgorithm::SHA256_RSA_PKCS),
                 MessageRoute::Single,
                 &message,
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 3,
-                },
                 case.plain.len(),
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?;
             if signature.as_bytes() != case.plain {
                 return Err(Failure::Oracle("unwrapped_key_signature"));

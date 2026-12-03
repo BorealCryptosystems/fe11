@@ -102,18 +102,24 @@ impl Case {
                         parameters,
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         255,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s.sign_native(
                         key,
                         parameters,
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         255,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                 }
                 .map(|_| ())
@@ -152,8 +158,24 @@ impl Case {
                     maximum_total_bytes: 16,
                 };
                 match owner {
-                    Owner::Session(s) => s.execute_extension(request, input, limits, None),
-                    Owner::Advanced(s) => s.execute_extension(request, input, limits, None),
+                    Owner::Session(s) => s.execute_extension(
+                        request,
+                        input,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
+                    Owner::Advanced(s) => s.execute_extension(
+                        request,
+                        input,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
                 }
                 .map(|_| ())
             }

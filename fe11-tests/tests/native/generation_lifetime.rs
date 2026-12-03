@@ -22,12 +22,18 @@ fn find(session: &Session, fields: &[Field]) -> std::result::Result<Vec<NativeOb
     let inputs: Vec<_> = selected.iter().map(|f| f.input()).collect();
     let mut search = session.iter_native_objects(
         &inputs,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: 2,
-            maximum_value_bytes: selected.iter().map(|f| f.bytes()).sum(),
-        },
-        NonZeroUsize::new(2).unwrap(),
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: 2,
+                maximum_value_bytes: selected.iter().map(|f| f.bytes()).sum(),
+            }),
+            search: Some(fe11::SearchPlan {
+                maximum_objects: None,
+                batch_size: NonZeroUsize::new(2).unwrap(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?;
     let mut found = Vec::new();
     while let Some(object) = search.next() {

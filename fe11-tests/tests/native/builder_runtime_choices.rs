@@ -67,10 +67,16 @@ pub fn execute<W: Write>(
         {
             return notification_ownership::execute(config, action, report);
         }
-        if let Some(selection) = selector.strip_prefix("agreement-absence:").and_then(|s| s.strip_suffix('\n')) {
+        if let Some(selection) = selector
+            .strip_prefix("agreement-absence:")
+            .and_then(|s| s.strip_suffix('\n'))
+        {
             return absent_operation_selectors::agreement::execute(config, selection, report);
         }
-        if let Some(selection) = selector.strip_prefix("legacy-key-absence:").and_then(|s| s.strip_suffix('\n')) {
+        if let Some(selection) = selector
+            .strip_prefix("legacy-key-absence:")
+            .and_then(|s| s.strip_suffix('\n'))
+        {
             return absent_operation_selectors::legacy::execute(config, selection, report);
         }
         if let Some(selection) = selector
@@ -222,10 +228,13 @@ pub fn execute<W: Write>(
             match s.digest_native_single(
                 request,
                 &[],
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: 0,
-                },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 0,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ) {
                 Err(Error::ResourceLimitExceeded { limit, .. }) if limit == 16 * 1024 * 1024 => (),
                 Err(error) => return Err(error.into()),

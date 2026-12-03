@@ -1,20 +1,31 @@
 # Hash messages and obtain random bytes
 
 These operations use the selected native module. SHA-256 requests need the
-corresponding digest mechanism. `InputLimits` must cover the number of parts and
-their aggregate bytes, within the module's configured `CryptoLimits`.
+corresponding digest mechanism. The module's configured input bounds must cover
+the number of parts and their aggregate bytes. These recipes pass `None` to
+inherit those bounds. Use a reusable [resource override](../resources.md) when
+a particular call needs different bounds within the module's `CryptoLimits`.
 
 ```rust,no_run
 use fe11::*;
 
-pub fn sha256(session: &Session, message: &[u8], limits: InputLimits) -> Result<PreparedDigest> {
-    session.digest(HashAlgorithm::Sha256, message, limits)
+pub fn sha256(session: &Session, message: &[u8]) -> Result<PreparedDigest> {
+    session.digest(
+        HashAlgorithm::Sha256,
+        message,
+        None,
+    )
 }
 
 pub fn sha256_parts(
-    session: &Session, parts: &[&[u8]], limits: InputLimits,
+    session: &Session,
+    parts: &[&[u8]],
 ) -> Result<PreparedDigest> {
-    session.digest_multipart(HashAlgorithm::Sha256, parts, limits)
+    session.digest_multipart(
+        HashAlgorithm::Sha256,
+        parts,
+        None,
+    )
 }
 
 pub fn random_bytes(session: &Session, length: usize) -> Result<SecretBytes> {

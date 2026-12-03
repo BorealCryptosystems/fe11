@@ -56,18 +56,24 @@ impl SingleKeyCase for Usage {
                         v.signature()?,
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         256,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                     Owner::Advanced(s) => s.sign_native(
                         key,
                         v.signature()?,
                         MessageRoute::Single,
                         &parts,
-                        limits,
                         256,
                         None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ),
                 }
                 .map(|_| ()),
@@ -86,24 +92,54 @@ impl SingleKeyCase for Usage {
             ),
             "encrypt" => (
                 match owner {
-                    Owner::Session(s) => {
-                        s.encrypt_native_rsa(key, v.cipher()?, &v.input, 256, limits)
-                    }
-                    Owner::Advanced(s) => {
-                        s.encrypt_native_rsa(key, v.cipher()?, &v.input, 256, limits)
-                    }
+                    Owner::Session(s) => s.encrypt_native_rsa(
+                        key,
+                        v.cipher()?,
+                        &v.input,
+                        256,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
+                    Owner::Advanced(s) => s.encrypt_native_rsa(
+                        key,
+                        v.cipher()?,
+                        &v.input,
+                        256,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
                 }
                 .map(|_| ()),
                 "C_EncryptInit",
             ),
             "decrypt" => (
                 match owner {
-                    Owner::Session(s) => {
-                        s.decrypt_native_rsa(key, v.cipher()?, &v.input, 256, limits, None)
-                    }
-                    Owner::Advanced(s) => {
-                        s.decrypt_native_rsa(key, v.cipher()?, &v.input, 256, limits, None)
-                    }
+                    Owner::Session(s) => s.decrypt_native_rsa(
+                        key,
+                        v.cipher()?,
+                        &v.input,
+                        256,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
+                    Owner::Advanced(s) => s.decrypt_native_rsa(
+                        key,
+                        v.cipher()?,
+                        &v.input,
+                        256,
+                        None,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    ),
                 }
                 .map(|_| ()),
                 "C_DecryptInit",

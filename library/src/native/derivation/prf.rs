@@ -278,9 +278,9 @@ pub(crate) fn derive(
             .store(true, Ordering::Release);
         access.native.record_derivation_without_objects()?;
         returned.arm();
-        // SAFETY: exact byte-output mechanism, stable owned descriptors and
-        // output. Its normative contract requires NULL template and phKey.
         let rv = returned.observe(
+            // SAFETY: exact byte-output mechanism, stable owned descriptors and
+            // output. Its normative contract requires NULL template and phKey.
             unsafe {
                 native(
                     session.entry.handle,

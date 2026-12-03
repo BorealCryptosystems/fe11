@@ -205,24 +205,79 @@ impl KeyMaterial {
             hash,
             sequence,
         };
-        // SAFETY: these C structures contain only integer fields and nullable
-        // raw pointers. Zero is a valid unbound representation; bind replaces
-        // every input before dispatch, including the invalid-handle slots.
-        let raw = unsafe {
-            match request.mechanism {
-                Kind::Ssl3 | Kind::Tls => Raw::Ssl {
-                    parameters: std::mem::zeroed(),
-                    output: std::mem::zeroed(),
+        // Keep each ABI layout unbound until the complete frame is stable.
+        // bind installs the owned randoms, IVs and output addresses before dispatch.
+        // Zero output handles are CK_INVALID_HANDLE sentinels for collect_handles.
+        let raw = match request.mechanism {
+            Kind::Ssl3 | Kind::Tls => Raw::Ssl {
+                parameters: CK_SSL3_KEY_MAT_PARAMS {
+                    ulMacSizeInBits: 0,
+                    ulKeySizeInBits: 0,
+                    ulIVSizeInBits: 0,
+                    bIsExport: 0,
+                    RandomInfo: CK_SSL3_RANDOM_DATA {
+                        pClientRandom: std::ptr::null_mut(),
+                        ulClientRandomLen: 0,
+                        pServerRandom: std::ptr::null_mut(),
+                        ulServerRandomLen: 0,
+                    },
+                    pReturnedKeyMaterial: std::ptr::null_mut(),
                 },
-                Kind::Tls12 { .. } | Kind::Tls12Safe { .. } => Raw::Tls12 {
-                    parameters: std::mem::zeroed(),
-                    output: std::mem::zeroed(),
+                output: CK_SSL3_KEY_MAT_OUT {
+                    hClientMacSecret: 0,
+                    hServerMacSecret: 0,
+                    hClientKey: 0,
+                    hServerKey: 0,
+                    pIVClient: std::ptr::null_mut(),
+                    pIVServer: std::ptr::null_mut(),
                 },
-                Kind::WtlsServer { .. } | Kind::WtlsClient { .. } => Raw::Wtls {
-                    parameters: std::mem::zeroed(),
-                    output: std::mem::zeroed(),
+            },
+            Kind::Tls12 { .. } | Kind::Tls12Safe { .. } => Raw::Tls12 {
+                parameters: CK_TLS12_KEY_MAT_PARAMS {
+                    ulMacSizeInBits: 0,
+                    ulKeySizeInBits: 0,
+                    ulIVSizeInBits: 0,
+                    bIsExport: 0,
+                    RandomInfo: CK_SSL3_RANDOM_DATA {
+                        pClientRandom: std::ptr::null_mut(),
+                        ulClientRandomLen: 0,
+                        pServerRandom: std::ptr::null_mut(),
+                        ulServerRandomLen: 0,
+                    },
+                    pReturnedKeyMaterial: std::ptr::null_mut(),
+                    prfHashMechanism: 0,
                 },
-            }
+                output: CK_SSL3_KEY_MAT_OUT {
+                    hClientMacSecret: 0,
+                    hServerMacSecret: 0,
+                    hClientKey: 0,
+                    hServerKey: 0,
+                    pIVClient: std::ptr::null_mut(),
+                    pIVServer: std::ptr::null_mut(),
+                },
+            },
+            Kind::WtlsServer { .. } | Kind::WtlsClient { .. } => Raw::Wtls {
+                parameters: CK_WTLS_KEY_MAT_PARAMS {
+                    DigestMechanism: 0,
+                    ulMacSizeInBits: 0,
+                    ulKeySizeInBits: 0,
+                    ulIVSizeInBits: 0,
+                    ulSequenceNumber: 0,
+                    bIsExport: 0,
+                    RandomInfo: CK_WTLS_RANDOM_DATA {
+                        pClientRandom: std::ptr::null_mut(),
+                        ulClientRandomLen: 0,
+                        pServerRandom: std::ptr::null_mut(),
+                        ulServerRandomLen: 0,
+                    },
+                    pReturnedKeyMaterial: std::ptr::null_mut(),
+                },
+                output: CK_WTLS_KEY_MAT_OUT {
+                    hMacSecret: 0,
+                    hKey: 0,
+                    pIV: std::ptr::null_mut(),
+                },
+            },
         };
         Ok(Self {
             mechanism: CK_MECHANISM {
@@ -475,9 +530,9 @@ impl KeyMaterial {
             state.native.record(call.function())
         })?;
         returned.arm();
-        // SAFETY: the stable frame owns all nested pointers. This mechanism
-        // returns handles in its parameter output structure, so phKey is NULL.
         let rv = returned.observe(
+            // SAFETY: the stable frame owns all nested pointers. This mechanism
+            // returns handles in its parameter output structure, so phKey is NULL.
             unsafe {
                 native(
                     session.entry.handle,

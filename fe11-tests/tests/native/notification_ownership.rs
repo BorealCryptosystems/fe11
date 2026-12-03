@@ -89,12 +89,26 @@ pub(super) fn execute<W: Write>(
         };
         let (digest, diagnostics) = match o {
             Owner::Session(s) => (
-                s.digest_native(algorithm, &[b"abc"], limits)?,
+                s.digest_native(
+                    algorithm,
+                    &[b"abc"],
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )?,
                 s.notify_diagnostics(),
             ),
             Owner::Advanced(s) => {
                 let mut ticket = s.begin_native_digest(algorithm)?;
-                s.digest_update(&mut ticket, b"abc", limits)?;
+                s.digest_update(
+                    &mut ticket,
+                    b"abc",
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )?;
                 let digest = match s.finish_native_digest(&mut ticket)? {
                     OperationProgress::NativeDigest(value) => value,
                     _ => return Err(Failure::Oracle("notification_digest_not_completed")),

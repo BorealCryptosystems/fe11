@@ -12,6 +12,9 @@
 )))]
 compile_error!("Fe11 implementation targets are Linux x86_64 GNU and Windows x86_64 MSVC.");
 
+mod resources;
+pub use resources::{ResourceDefaults, ResourceOverrides};
+
 mod allocation;
 mod atomic_update;
 

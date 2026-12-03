@@ -138,7 +138,14 @@ impl Fixture {
             .as_mut()
             .ok_or(Failure::Input("digest_ticket"))?;
         owner
-            .digest_update(ticket, bytes, limits)
+            .digest_update(
+                ticket,
+                bytes,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )
             .map_err(Failure::from)
     }
 

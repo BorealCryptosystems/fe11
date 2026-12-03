@@ -62,10 +62,16 @@ impl Parameters {
         let unused_pss = request.mgf_digest.length == 0 && request.salt_length == 0;
         match request.scheme {
             scheme::RSA_PKCS1 if unused_context && unused_pss => Ok(Self::RsaPkcs1 {
+                // SAFETY: the ABI caller retains the readable digest descriptor;
+                // name validates and copies it into an owned terminated string.
                 digest: unsafe { boundary::name(request.digest) }?,
             }),
             scheme::RSA_PSS if unused_context => Ok(Self::RsaPss {
+                // SAFETY: the ABI caller retains the readable digest descriptor;
+                // name returns an owned terminated string.
                 digest: unsafe { boundary::name(request.digest) }?,
+                // SAFETY: the same ABI lifetime applies to the distinct MGF digest
+                // descriptor; name validates and owns its copied bytes.
                 mgf_digest: unsafe { boundary::name(request.mgf_digest) }?,
                 // Negative OpenSSL sentinel salts are never inferred from the
                 // caller's exact nonnegative PKCS#11 salt length.
@@ -75,6 +81,8 @@ impl Parameters {
                     .map_err(|_| Failure::InvalidRequest)?,
             }),
             scheme::DIGEST_SIGNATURE if unused_context && unused_pss => Ok(Self::DigestSignature {
+                // SAFETY: the digest descriptor remains readable throughout this
+                // synchronous call and is copied by name.
                 digest: unsafe { boundary::name(request.digest) }?,
             }),
             scheme::PURE_EDDSA if unused_context && unused_pss && request.digest.length == 0 => {
@@ -138,6 +146,8 @@ impl Parameters {
 /// Import only public material. Core Fe11 additionally validates the exact
 /// canonical SPKI and expected key identity before constructing the request.
 unsafe fn import<'a>(context: &'a Context, request: &VerificationRequest) -> Result<Key<'a>> {
+    // SAFETY: the caller supplies readable algorithm-name bytes for this
+    // synchronous ABI operation; name validates and copies their representation.
     let algorithm = unsafe { boundary::name(request.algorithm) }?;
     if request.scheme == scheme::PQC
         && !algorithm.as_bytes().starts_with(b"ML-DSA-")
@@ -147,6 +157,8 @@ unsafe fn import<'a>(context: &'a Context, request: &VerificationRequest) -> Res
         // Refuse that mismatch instead of reporting a successful exact probe.
         return Err(Failure::InvalidRequest);
     }
+    // SAFETY: the ABI caller retains readable key bytes until this import
+    // returns; the view is used only for the synchronous public-key decoder.
     let input = unsafe { boundary::bytes(request.key) }?;
     if input.is_empty() {
         return Err(Failure::InvalidRequest);
@@ -210,6 +222,8 @@ fn prepare<'a>(key: &'a Key<'_>, parameters: &mut Parameters) -> Result<Digest<'
         Parameters::RsaPkcs1 { .. } | Parameters::RsaPss { .. } => Some(b"RSA\0".as_slice()),
         Parameters::DigestSignature { .. } => Some(b"EC\0".as_slice()),
         Parameters::PureEdDsa => {
+            // SAFETY: Key retains a nonnull imported key; both family names are
+            // static NUL-terminated strings and these calls only inspect its type.
             let edwards = unsafe {
                 native::EVP_PKEY_is_a(key.raw, b"ED25519\0".as_ptr().cast()) == 1
                     || native::EVP_PKEY_is_a(key.raw, b"ED448\0".as_ptr().cast()) == 1
@@ -223,11 +237,15 @@ fn prepare<'a>(key: &'a Key<'_>, parameters: &mut Parameters) -> Result<Digest<'
         Parameters::Pqc { .. } => None,
     };
     if let Some(family) = family {
+        // SAFETY: the borrowed Key is live and nonnull; every selected family
+        // is a static NUL-terminated string from the checked Parameters variant.
         if unsafe { native::EVP_PKEY_is_a(key.raw, family.as_ptr().cast()) } != 1 {
             return Err(Failure::InvalidRequest);
         }
     }
     let operation = Digest {
+        // SAFETY: this argument-free allocator returns an owned context;
+        // the null check precedes every native use and Digest releases it once.
         raw: unsafe { native::EVP_MD_CTX_new() },
         _key: PhantomData,
     };
@@ -236,6 +254,8 @@ fn prepare<'a>(key: &'a Key<'_>, parameters: &mut Parameters) -> Result<Digest<'
     }
     let digest = parameters.digest();
     let mut native_parameters: [native::OSSL_PARAM; 3] =
+        // SAFETY: constructing an end marker has no pointer preconditions;
+        // each array element receives a fully initialized OSSL_PARAM value.
         std::array::from_fn(|_| unsafe { native::OSSL_PARAM_construct_end() });
     if let Parameters::Pqc { context, encoding } = parameters {
         // SAFETY: parameter storage is stable for synchronous initialization.
@@ -259,6 +279,9 @@ fn prepare<'a>(key: &'a Key<'_>, parameters: &mut Parameters) -> Result<Digest<'
     } = parameters
     {
         instance_name[..instance.len()].copy_from_slice(instance);
+        // SAFETY: instance_name and context storage stay live through the
+        // synchronous initialization below; the names are NUL-terminated.
+        // The parameter constructors borrow this storage rather than owning it.
         native_parameters = unsafe {
             [
                 native::OSSL_PARAM_construct_utf8_string(
@@ -294,12 +317,18 @@ fn prepare<'a>(key: &'a Key<'_>, parameters: &mut Parameters) -> Result<Digest<'
         return Err(Failure::Unavailable);
     }
     let configured = match parameters {
+        // SAFETY: successful initialization returned a nonnull key_context
+        // owned by the still-live operation; the padding constant is an ABI value.
         Parameters::RsaPkcs1 { .. } => unsafe {
             native::EVP_PKEY_CTX_set_rsa_padding(key_context, native::RSA_PKCS1_PADDING) == 1
         },
         Parameters::RsaPss {
             mgf_digest, salt, ..
-        } => unsafe {
+        } =>
+        // SAFETY: key_context belongs to the initialized operation; the owned
+        // MGF digest and static property names stay terminated and live.
+        // salt was checked to fit the nonnegative native integer representation.
+        unsafe {
             native::EVP_PKEY_CTX_set_rsa_padding(key_context, native::RSA_PKCS1_PSS_PADDING) == 1
                 && native::EVP_PKEY_CTX_set_rsa_mgf1_md_name(
                     key_context,
@@ -322,8 +351,12 @@ pub(crate) unsafe fn run(
     request: &VerificationRequest,
     input: Option<(&[u8], &[u8])>,
 ) -> Result<bool> {
+    // SAFETY: the ABI caller retains all descriptor buffers through run;
+    // Parameters validates their representations and owns any copied values.
     let mut parameters = unsafe { Parameters::read(request) }?;
     let context = Context::new()?;
+    // SAFETY: request buffers remain readable for this synchronous import;
+    // context outlives the returned key, which is destroyed before context.
     let key = unsafe { import(&context, request) }?;
     let operation = prepare(&key, &mut parameters)?;
     let Some((message, signature)) = input else {

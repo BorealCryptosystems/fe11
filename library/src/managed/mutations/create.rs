@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Generic standard object creation through the shared native creation owner.
 use crate::{
-    AttributeInput, AttributeInputValue, AttributeTemplateLimits, ContentObservation,
-    DestinationPlan, Error, ManagedClass, ManagedObjectRef, ObjectAdmission, Result, Session,
-    StandardAttribute,
+    AttributeInput, AttributeInputValue, ContentObservation, DestinationPlan, Error, ManagedClass,
+    ManagedObjectRef, ObjectAdmission, Result, Session, StandardAttribute,
 };
 pub(crate) use resident::{
     create_public, create_public_prepared, create_public_with_publication,
@@ -55,14 +54,19 @@ impl Session {
     /// CreatedObjects separates that ownership from the observation result; an
     /// observation failure neither destroys the object nor authorizes creation replay.
     /// Resource waits release coordination guards while retaining completed results.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn create_object<'a>(
         &self,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
         admission: ObjectAdmission,
         content: ContentObservation,
         destination_plan: DestinationPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         resident::create(
             self,
@@ -79,14 +83,19 @@ impl Session {
 impl crate::AdvancedSession {
     /// Synchronous standard object creation, with the same contract as Session.
     /// This method neither enables PKCS#11 native asynchronous mode nor adds a worker thread.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn create_object<'a>(
         &self,
         input: &'a [AttributeInput<'a>],
-        limits: AttributeTemplateLimits,
         admission: ObjectAdmission,
         content: ContentObservation,
         destination: DestinationPlan,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
         resident::create(
             &self.session,

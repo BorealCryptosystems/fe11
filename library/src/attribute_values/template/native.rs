@@ -38,10 +38,10 @@ impl ReadCall {
                 Storage::Query => (std::ptr::null_mut(), None),
                 Storage::Buffer(bytes) => (bytes.pointer(), Some(bytes.capacity())),
                 Storage::Template { start, count } => {
-                    // SAFETY: this is our original, measured child range; the
+                    // This is our original, measured child descriptor range; the
                     // returned pValue is only compared, never dereferenced.
                     (
-                        unsafe { array.add(*start) }.cast(),
+                        array.wrapping_add(*start).cast(),
                         Some(*count * size_of::<CK_ATTRIBUTE>()),
                     )
                 }
@@ -211,9 +211,9 @@ fn dispatch(
         )))?;
     crate::attributes::record(access, session)?;
     returned.arm();
-    // SAFETY: the frame owns the complete wired graph, session/module and object
-    // activity; root count is one and no allocation can move during this call.
     let code = returned.observe(
+        // SAFETY: the frame owns the complete wired graph, session/module and object
+        // activity; root count is one and no allocation can move during this call.
         unsafe {
             get(
                 session.entry.handle,

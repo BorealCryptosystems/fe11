@@ -206,27 +206,35 @@ impl crate::Session {
     /// be discovered; reading them requires an explicitly established extension
     /// contract, never a guessed value layout. Partial native
     /// results preserve usable branches. Returned storage is erased on drop.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn read_template_attribute(
         &self,
         object: &crate::NativeObjectRef,
         attribute: impl Into<AttributeType>,
         plan: TemplateAttributeReadPlan<'_>,
-        limits: AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<TemplateAttributeTree> {
+        let limits =
+            crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         native::observe(self, object, attribute.into(), plan, limits)
     }
 }
 impl crate::AdvancedSession {
     /// Synchronous metadata read with the same contract as
     /// [`crate::Session::read_template_attribute`]; no native asynchronous mode or pacing.
+    /// # Resources read
+    /// `templates`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn read_template_attribute(
         &self,
         object: &crate::NativeObjectRef,
         attribute: impl Into<AttributeType>,
         plan: TemplateAttributeReadPlan<'_>,
-        limits: AttributeTemplateLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<TemplateAttributeTree> {
         self.session
-            .read_template_attribute(object, attribute, plan, limits)
+            .read_template_attribute(object, attribute, plan, resources)
     }
 }

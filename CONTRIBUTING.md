@@ -25,3 +25,31 @@ reporting a failure.
 The checked-in Cargo.lock fixes CI dependency versions. Release validation also
 builds a fresh application without inheriting that lock, using the package
 prepared for crates.io, to check the minimum compiler against registry resolution.
+
+## Static analysis
+
+The build jobs install Clippy from the same checksum-verified Rust manifest as
+the compiler. Run the product library checks with:
+
+```sh
+cargo clippy --locked --release --no-deps --lib -p fe11 -p fe11-verify-engine-api -p fe11-verify-engine -- -D clippy::correctness -D clippy::undocumented_unsafe_blocks
+```
+
+Unset `RUSTFLAGS=-Dwarnings` for this command so that the two explicit Clippy
+gates apply while other lint warnings remain visible. For an unpublished
+Fe11-sys version, provide its matching checkout with Cargo configuration:
+`--config 'patch.crates-io.fe11-sys.path="../fe11-sys"'`. Place this option
+after `clippy` and before the `--` separator so that it reaches Clippy's Cargo
+subprocess.
+
+Use Rust 1.81 and the newer toolchain pinned in CI. Native build prerequisites
+are the same as for a normal build. The checks do not execute PKCS#11 operations.
+CI preserves compiler messages in `clippy.json`, including non-gating warnings.
+A successful gate does not mean that every Clippy warning has been eliminated.
+
+Review argument-count warnings against the distinct native parameters, borrowed
+guards and ownership being passed. A parameter bundle is useful only when it
+expresses a coherent contract. Recovery errors intentionally return unconsumed
+state, operations or created-object information to the caller. Changing their
+representation must preserve that ownership and resource accounting, including
+on allocation failure; adding an allocation on the refusal path is insufficient.

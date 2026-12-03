@@ -133,12 +133,30 @@ impl Owner {
         limits: InputLimits,
     ) -> Result<()> {
         match self {
-            Self::Session(session) => {
-                session.verify_native(key, parameters, route, parts, signature, limits, None)
-            }
-            Self::Advanced(session) => {
-                session.verify_native(key, parameters, route, parts, signature, limits, None)
-            }
+            Self::Session(session) => session.verify_native(
+                key,
+                parameters,
+                route,
+                parts,
+                signature,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Self::Advanced(session) => session.verify_native(
+                key,
+                parameters,
+                route,
+                parts,
+                signature,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         }
     }
 }

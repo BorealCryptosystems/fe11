@@ -190,7 +190,7 @@ pub(crate) fn observe(
         drop(payload);
         drop(slot);
         drop(owned_access);
-        loop {
+        {
             let candidate = prepare(
                 need,
                 &selection,
@@ -218,7 +218,6 @@ pub(crate) fn observe(
             drop(payload);
             drop(slot);
             access = Some(session.access_progress_at_epoch(&progress, epoch)?);
-            break;
         }
     })();
     drop(access);

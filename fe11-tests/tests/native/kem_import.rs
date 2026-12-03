@@ -104,11 +104,14 @@ impl Case {
         ];
         session.create_native_object(
             &attributes,
-            AttributeTemplateLimits {
-                maximum_depth: 0,
-                maximum_attributes: attributes.len(),
-                maximum_value_bytes: self.value.len() + 27,
-            },
+            Some(&fe11::ResourceOverrides {
+                templates: Some(AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: attributes.len(),
+                    maximum_value_bytes: self.value.len() + 27,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )
     }
     fn observe(

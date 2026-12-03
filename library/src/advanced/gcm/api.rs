@@ -7,13 +7,17 @@ use super::*;
 impl AdvancedSession {
     /// Encrypt messages with native AES-128/192/256-GCM and the chosen IV/tag. The route
     /// and nonce origin are explicit; refusal never selects another mechanism.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_gcm_messages(
         &self,
         key: &SymmetricKey,
         messages: &[GcmEncryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
             Requests::Encrypt(messages),
@@ -28,13 +32,17 @@ impl AdvancedSession {
     /// rejects the batch and releases no plaintext from earlier messages.
     /// A native insufficient-buffer return retains the exact call and exposes
     /// CipherBufferRequired through polling; replacement and retry are explicit.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_gcm_messages(
         &self,
         key: &SymmetricKey,
         messages: &[GcmDecryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
             Requests::Decrypt(messages),
@@ -47,14 +55,18 @@ impl AdvancedSession {
     /// Encrypt a batch with an explicit Init layout. The owned-parameters
     /// variant shares stable IV/tag targets across every message and refuses
     /// changed fixed scalars before any native call for the batch.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_gcm_messages_with_init(
         &self,
         key: &SymmetricKey,
         messages: &[GcmEncryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
             Requests::Encrypt(messages),
@@ -66,14 +78,18 @@ impl AdvancedSession {
 
     /// Decrypt with the same explicit shared-target contract; all plaintexts
     /// remain private until every message and the native process succeed.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_gcm_messages_with_init(
         &self,
         key: &SymmetricKey,
         messages: &[GcmDecryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
             Requests::Decrypt(messages),

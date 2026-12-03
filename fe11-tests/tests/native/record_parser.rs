@@ -205,11 +205,14 @@ pub fn execute<W: Write>(module: Module, path: &Path, mut report: Report<W>) -> 
         let positive = ParsedRecord::parse(
             &module,
             &case.positive,
-            RecordLimits {
-                bytes: case.positive.len(),
-                messages: 1,
-                fragments: 1,
-            },
+            Some(&fe11::ResourceOverrides {
+                records: Some(RecordLimits {
+                    bytes: case.positive.len(),
+                    messages: 1,
+                    fragments: 1,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if positive.as_bytes() != case.positive || module.call_counts()? != counts {
             return Err(Failure::Oracle("record_structural_positive"));
@@ -234,11 +237,14 @@ pub fn execute<W: Write>(module: Module, path: &Path, mut report: Report<W>) -> 
                     match ParsedRecord::parse(
                         &module,
                         &case.positive[..end],
-                        RecordLimits {
-                            bytes: case.positive.len(),
-                            messages: 1,
-                            fragments: 1,
-                        },
+                        Some(&fe11::ResourceOverrides {
+                            records: Some(RecordLimits {
+                                bytes: case.positive.len(),
+                                messages: 1,
+                                fragments: 1,
+                            }),
+                            ..fe11::ResourceOverrides::default()
+                        }),
                     ) {
                         Err(Error::Rejected(actual)) if actual == reason.into() => (),
                         Err(error) => return Err(error.into()),
@@ -252,11 +258,14 @@ pub fn execute<W: Write>(module: Module, path: &Path, mut report: Report<W>) -> 
                 match ParsedRecord::parse(
                     &module,
                     &case.negative,
-                    RecordLimits {
-                        bytes: case.negative.len(),
-                        messages: 1,
-                        fragments: 1,
-                    },
+                    Some(&fe11::ResourceOverrides {
+                        records: Some(RecordLimits {
+                            bytes: case.negative.len(),
+                            messages: 1,
+                            fragments: 1,
+                        }),
+                        ..fe11::ResourceOverrides::default()
+                    }),
                 ) {
                     Err(Error::Rejected(reason)) if reason == case.reason => (),
                     Err(error) => return Err(error.into()),

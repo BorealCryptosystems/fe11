@@ -31,10 +31,13 @@ pub(super) fn execute<W: Write>(
         ticket = Some(s.digest_native(
             NativeDigestAlgorithm::Sha256,
             &[b"a", b"b", b"c"],
-            InputLimits {
-                maximum_parts: 3,
-                maximum_total_bytes: 3,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 3,
+                    maximum_total_bytes: 3,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         let after = m.call_counts()?;
         for (name, expected) in [

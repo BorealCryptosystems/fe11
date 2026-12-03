@@ -144,18 +144,24 @@ pub fn check<W: Write>(
                 v.mechanism(),
                 route,
                 parts,
-                limits,
                 v.parameters.signature_bytes,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
             Owner::Advanced(s) => s.sign_native(
                 key,
                 v.mechanism(),
                 route,
                 parts,
-                limits,
                 v.parameters.signature_bytes,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             ),
         }?;
         if v.randomized {

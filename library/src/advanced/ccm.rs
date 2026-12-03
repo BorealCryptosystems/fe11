@@ -140,14 +140,18 @@ impl AdvancedSession {
     /// Encrypt one native CCM sequence with explicit route and Init layout.
     /// Owned Init permits per-message data lengths; fixed scalar changes are
     /// rejected before installing the sequence or consuming a nonce.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_ccm_messages(
         &self,
         key: &SymmetricKey,
         messages: &[CcmEncryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
             Requests::CcmEncrypt(messages),
@@ -158,14 +162,18 @@ impl AdvancedSession {
     }
     /// Decrypt one native CCM sequence. A refused message releases no plaintext
     /// from any message in the batch; there is no native business replay.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_ccm_messages(
         &self,
         key: &SymmetricKey,
         messages: &[CcmDecryptMessage<'_>],
         route: MessageRoute,
-        limits: crate::InputLimits,
         init: MessageInitLayout,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
             Requests::CcmDecrypt(messages),

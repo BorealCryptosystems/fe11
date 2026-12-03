@@ -113,11 +113,14 @@ impl Fixture {
                 case.parameters,
                 MessageRoute::Single,
                 &[&case.input],
-                InputLimits {
-                    maximum_parts: 1,
-                    maximum_total_bytes: case.input.len(),
-                },
                 CipherOutputPlan::Buffer { capacity },
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: case.input.len(),
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )?,
         );
         // Cooperative start must stop after Init. A retained ticket alone is
@@ -226,7 +229,13 @@ impl Fixture {
             "capture" => {
                 // Cooperative capture first observes session state, then yields.
                 // Poll this control explicitly; Ready is not a captured state.
-                match self.subject()?.start_state_capture(self.ticket()?, 4096)? {
+                match self.subject()?.start_state_capture(
+                    self.ticket()?,
+                    Some(&fe11::ResourceOverrides {
+                        state_capture_bytes: Some(4096),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )? {
                     StateCaptureProgress::Ready => (),
                     _ => return Err(Failure::Oracle("cipher_capture_initial_progress")),
                 }

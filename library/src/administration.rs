@@ -564,9 +564,9 @@ impl Module {
         crate::module::Inner::validate(s)?;
         s.native.record("C_GetTokenInfo")?;
         returned.arm();
-        // SAFETY: aligned observation output, token writer and module guard
-        // with their Arc referents belong to the same stable retained frame.
         let rv = returned.observe(
+            // SAFETY: aligned observation output, token writer and module guard
+            // with their Arc referents belong to the same stable retained frame.
             unsafe { query(slot, &mut body.data.observation) },
             &s.native,
         );
@@ -604,11 +604,11 @@ impl Module {
             armed: true,
         };
         returned.arm();
-        // SAFETY: owned PIN/sentinel and exact 32-byte label remain stable even
-        // on unexpected PENDING. The writer excludes concurrent local calls;
-        // an idle session may receive the module's SESSION_EXISTS refusal.
-        // The application coordinates sessions the module cannot detect.
         let rv = returned.observe(
+            // SAFETY: owned PIN/sentinel and exact 32-byte label remain stable even
+            // on unexpected PENDING. The writer excludes concurrent local calls;
+            // an idle session may receive the module's SESSION_EXISTS refusal.
+            // The application coordinates sessions the module cannot detect.
             unsafe { init(slot, pin_pointer, length, body.data.label.as_mut_ptr()) },
             &s.native,
         );
@@ -791,9 +791,9 @@ impl Session {
         let (new_pointer, new_n) = body.data.new.arguments()?;
         s.native.record("C_SetPIN")?;
         returned.arm();
-        // SAFETY: paired PIN choice owns separate stable buffers/sentinels;
-        // the retained token writer excludes authentication and crypto calls.
         let rv = returned.observe(
+            // SAFETY: paired PIN choice owns separate stable buffers/sentinels;
+            // the retained token writer excludes authentication and crypto calls.
             unsafe { call(h, old_pointer, old_n, new_pointer, new_n) },
             &s.native,
         );

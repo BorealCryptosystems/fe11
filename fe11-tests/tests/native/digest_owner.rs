@@ -40,8 +40,22 @@ impl Owner {
             maximum_total_bytes: bytes.len(),
         };
         match self {
-            Self::Session(session) => session.digest_update(ticket, bytes, limits),
-            Self::Advanced(session) => session.digest_update(ticket, bytes, limits),
+            Self::Session(session) => session.digest_update(
+                ticket,
+                bytes,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
+            Self::Advanced(session) => session.digest_update(
+                ticket,
+                bytes,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            ),
         }
     }
 

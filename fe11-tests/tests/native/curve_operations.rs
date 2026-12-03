@@ -26,9 +26,9 @@ pub(super) fn selected(path: &Path) -> bool {
 
 // Public point-shape observations for curves with intermittent native refusals.
 const OBSERVED_CURVES: &[&[u8]] = &[
-    &[6, 5, 43, 129, 4, 0, 3],             // sect239k1
-    &[6, 5, 43, 129, 4, 0, 9],             // secp160k1
-    &[6, 8, 42, 134, 72, 206, 61, 3, 1, 2], // prime192v2
+    &[6, 5, 43, 129, 4, 0, 3],               // sect239k1
+    &[6, 5, 43, 129, 4, 0, 9],               // secp160k1
+    &[6, 8, 42, 134, 72, 206, 61, 3, 1, 2],  // prime192v2
     &[6, 8, 42, 134, 72, 206, 61, 3, 0, 12], // c2tnb239v2
 ];
 
@@ -281,11 +281,14 @@ fn body<W: Write>(
     ));
     owners.imports.push(session.create_native_object(
         &imported_public,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: imported_public.len(),
-            maximum_value_bytes: 512,
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: imported_public.len(),
+                maximum_value_bytes: 512,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?);
     let mut imported_private = private_template(&case.oid);
     imported_private.push(attr(
@@ -294,11 +297,14 @@ fn body<W: Write>(
     ));
     owners.imports.push(session.create_native_object(
         &imported_private,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: imported_private.len(),
-            maximum_value_bytes: 512,
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: imported_private.len(),
+                maximum_value_bytes: 512,
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )?);
     if read(
         session,
@@ -329,9 +335,12 @@ fn body<W: Write>(
             parameters(),
             MessageRoute::Single,
             &[&digest],
-            limits,
             signature_capacity,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if signature.as_bytes().is_empty()
             || signature.as_bytes().len() % 2 != 0
@@ -345,8 +354,11 @@ fn body<W: Write>(
             MessageRoute::Single,
             &[&digest],
             signature.as_bytes(),
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
     }
     let mut secrets = Vec::new();

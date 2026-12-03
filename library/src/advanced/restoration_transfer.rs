@@ -319,6 +319,9 @@ impl AdvancedSession {
                     );
                     op.restore_transfer_mut().unwrap().id = Some(id);
                     op.state_io_mut().unwrap().detached_restore_release();
+                    // GetID succeeded for this exact operation/session after
+                    // continuation was frozen. PKCS#11 returns the previous
+                    // joined buffers even though the detached work may continue.
                     op.joined.take();
                 }
             }

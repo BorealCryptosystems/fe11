@@ -109,17 +109,41 @@ pub fn run(module: &Module, config: &Configuration, path: &Path) -> Outcome {
         };
         let actual = match owner.as_ref().expect("digest owner was assigned") {
             Owner::Session(session) => match vector.route {
-                Route::SessionSingle => {
-                    session.digest_native_single(vector.algorithm, &vector.input, limits)?
-                }
-                _ => session.digest_native(vector.algorithm, &parts, limits)?,
+                Route::SessionSingle => session.digest_native_single(
+                    vector.algorithm,
+                    &vector.input,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )?,
+                _ => session.digest_native(
+                    vector.algorithm,
+                    &parts,
+                    Some(&fe11::ResourceOverrides {
+                        input: Some(limits),
+                        ..fe11::ResourceOverrides::default()
+                    }),
+                )?,
             },
             Owner::Advanced(session) => {
                 let mut ticket = match vector.route {
-                    Route::AdvancedSingle => {
-                        session.digest_native_single(vector.algorithm, &vector.input, limits)?
-                    }
-                    _ => session.digest_native(vector.algorithm, &parts, limits)?,
+                    Route::AdvancedSingle => session.digest_native_single(
+                        vector.algorithm,
+                        &vector.input,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )?,
+                    _ => session.digest_native(
+                        vector.algorithm,
+                        &parts,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )?,
                 };
                 match session.poll(&mut ticket)? {
                     OperationProgress::NativeDigest(digest) => digest,

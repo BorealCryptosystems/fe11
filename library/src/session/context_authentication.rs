@@ -225,9 +225,9 @@ impl<'a> PreparedContextLogin<'a> {
             s.native.record(call.function())?;
             previously_bound = binding.map(ContextKeyBinding::arm);
             returned.arm();
-            // SAFETY: PIN/name/sentinels belong to this stable frame; the
-            // caller's sequence owner and token writer preserve its parent.
             returned.observe(
+                // SAFETY: PIN/name/sentinels belong to this stable frame; the
+                // caller's sequence owner and token writer preserve its parent.
                 unsafe {
                     native(
                         session.entry.handle,
@@ -249,9 +249,9 @@ impl<'a> PreparedContextLogin<'a> {
             s.native.record(call.function())?;
             previously_bound = binding.map(ContextKeyBinding::arm);
             returned.arm();
-            // SAFETY: the frame retains the same complete ownership for the
-            // ordinary login variant; the writer excludes concurrent calls.
             returned.observe(
+                // SAFETY: the frame retains the same complete ownership for the
+                // ordinary login variant; the writer excludes concurrent calls.
                 unsafe { native(session.entry.handle, CKU_CONTEXT_SPECIFIC, pointer, length) },
                 &s.native,
             )

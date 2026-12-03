@@ -100,8 +100,11 @@ fn start(
                 NativeMessageAction::Sign {
                     output_capacity: 32,
                 },
-                limits,
                 None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(|_| ())),
         (Owner::Session(session), false) => Ok(session
@@ -109,9 +112,12 @@ fn start(
                 key,
                 RecoverMechanism::RsaPkcs,
                 b"abc",
-                limits,
                 RecoverOutputPlan::Buffer { capacity: 256 },
-                256,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits),
+                    maximum_output: Some(256),
+                    ..fe11::ResourceOverrides::default()
+                }),
             )
             .map(|_| ())),
         _ => Err(Failure::Input("unsupported_lifecycle_owner")),

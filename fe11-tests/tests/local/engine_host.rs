@@ -141,16 +141,30 @@ fn verify(engine: &VerifyEngine, fixture: &str, expected: Verification) {
     let parameters = PqcSignatureParameters::pure(&hex(fields[2]), PqcHedging::Preferred)
         .expect("exact published context");
     let signature = PqcSignature::from_bytes(algorithm, &hex(fields[3])).expect("signature width");
+    // The opening preference is zero. Inheritance must refuse locally, while
+    // the explicit selection below may exceed this preference for an engine.
+    let empty = ResourceOverrides::default();
+    for resources in [None, Some(&empty)] {
+        assert!(matches!(
+            public.verify(engine, &message, &signature, &parameters, resources),
+            Err(Error::Rejected(RejectionReason::PostQuantumKeys(
+                PostQuantumKeysRejection::PqcMessageCeiling
+            )))
+        ));
+    }
     let actual = public
         .verify(
             engine,
             &message,
             &signature,
             &parameters,
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: message.len(),
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: message.len(),
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )
         .expect("public verification call");
     assert_eq!(actual, expected);
@@ -190,9 +204,15 @@ fn host_context_isolation() {
             expected: engine_digest,
             on_mismatch: ModuleDigestMismatch::Refuse,
         },
+        fe11::InputLimits {
+            maximum_parts: 0,
+            maximum_total_bytes: 0,
+        },
     )
     .open()
     .expect("load isolated optional engine");
+    let defaults = engine.input_defaults();
+    assert_eq!((defaults.maximum_parts, defaults.maximum_total_bytes), (0, 0));
     verify(
         &engine,
         include_str!("../vectors/engine-host/valid.txt"),

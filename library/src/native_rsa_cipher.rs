@@ -124,14 +124,19 @@ impl Session {
     /// is required, use resize_cipher_output before polling again; Init is not
     /// repeated. Dropping a ticket does not cancel the native operation. Use
     /// the existing cancellation or session-close API when abandoning it.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn begin_encrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         plaintext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             self,
@@ -151,14 +156,19 @@ impl Session {
     /// poll_cipher. Completion yields ExtensionDecrypted; this provides no
     /// authentication guarantee for the selected RSA padding or raw operation.
     /// Buffer selection and abandonment follow begin_encrypt_native_rsa.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn begin_decrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         ciphertext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             self,
@@ -177,14 +187,19 @@ impl Session {
     /// caller; no size probe, retry or alternative padding is performed. Input
     /// and parameters are copied into the retained native frame before Init.
     /// Native errors remain observable. Output is published only after success.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn encrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         plaintext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.encrypt_native_rsa_with_diagnostics(
@@ -223,15 +238,20 @@ impl Session {
     /// Decrypt once, optionally authenticating after Init. All output remains
     /// withheld until native completion and context validation. This API adds
     /// no authentication guarantee to the selected RSA padding or raw operation.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn decrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         ciphertext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
         authentication: Option<ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.decrypt_native_rsa_with_diagnostics(
@@ -272,14 +292,19 @@ impl Session {
 }
 impl crate::AdvancedSession {
     /// Synchronous native RSA encryption through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn encrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         plaintext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.encrypt_native_rsa_with_diagnostics(
@@ -292,15 +317,20 @@ impl crate::AdvancedSession {
         )
     }
     /// Synchronous native RSA decryption through the common Session owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
+    /// maximum_output is ignored; explicit output_capacity remains authoritative.
     pub fn decrypt_native_rsa(
         &self,
         key: &NativeObjectRef,
         parameters: NativeRsaCipherParameters<'_>,
         ciphertext: &[u8],
         output_capacity: usize,
-        limits: InputLimits,
         authentication: Option<ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         self.session.decrypt_native_rsa_with_diagnostics(

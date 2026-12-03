@@ -2,7 +2,7 @@
 //! Shared file provenance checks for read-only loading observations.
 use super::ModuleBuilder;
 use crate::native::{platform, Native};
-use crate::{InterfaceInventory, InterfaceInventoryLimits, Result};
+use crate::{InterfaceInventory, Result};
 
 pub(super) enum ObservationSource {
     File {
@@ -26,10 +26,17 @@ impl ModuleBuilder {
     /// a future image nor proves operational support. Missing list exports are
     /// errors, including on legacy modules. Bounds and retries are explicit.
     /// Native count diagnostics use descriptor units, not bytes.
+    /// # Resources read
+    /// `interface_inventory`. Other override fields have no effect.
+    /// Absent fields inherit the builder preferences.
     pub fn observe_interfaces(
         &self,
-        limits: InterfaceInventoryLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<InterfaceInventory> {
+        let limits = crate::ResourceOverrides::interface_inventory(
+            resources,
+            self.resources.interface_inventory,
+        );
         match self.observation_source()? {
             ObservationSource::File {
                 load_path,

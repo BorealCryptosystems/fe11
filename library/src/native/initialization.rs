@@ -147,7 +147,7 @@ pub(super) fn establish(
     // SAFETY: the descriptor and all callback/pReserved referents have stable
     // owners through the native result, including the existing quarantine path.
     // The caller's unsafe ABI declarations cover native-thread callback use.
-    let rv = unsafe { initialize((&mut *args.args as *mut CK_C_INITIALIZE_ARGS).cast()) };
+    let rv = unsafe { initialize(args.args.as_ptr().cast()) };
     let result = match args.loading_result(
         rv,
         "C_Initialize",

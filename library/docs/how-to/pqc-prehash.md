@@ -18,13 +18,23 @@ implementation, or the native digest API. Supply the resulting 64 bytes:
 use fe11::*;
 
 pub fn sign_sha512_prehash(
-    session: &Session, key: &PqcSigningKey, digest: &[u8; 64], context: &[u8],
-    hedging: PqcHedging, limits: InputLimits,
+    session: &Session,
+    key: &PqcSigningKey,
+    digest: &[u8; 64],
+    context: &[u8],
+    hedging: PqcHedging,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::new(
-        PqcSignatureMode::Prehashed(PqcHash::Sha512), context, hedging,
+        PqcSignatureMode::Prehashed(PqcHash::Sha512),
+        context,
+        hedging,
     )?;
-    session.sign_pqc(key, &parameters, digest, limits)
+    session.sign_pqc(
+        key,
+        &parameters,
+        digest,
+        None,
+    )
 }
 ```
 
@@ -39,13 +49,23 @@ to `Session::verify_pqc` or `PqcPublicKey::verify`.
 use fe11::*;
 
 pub fn sign_hashed_message(
-    session: &Session, key: &PqcSigningKey, message: &[u8], context: &[u8],
-    hedging: PqcHedging, limits: InputLimits,
+    session: &Session,
+    key: &PqcSigningKey,
+    message: &[u8],
+    context: &[u8],
+    hedging: PqcHedging,
 ) -> Result<PqcSignature> {
     let parameters = PqcSignatureParameters::new(
-        PqcSignatureMode::HashMessage(PqcHash::Sha512), context, hedging,
+        PqcSignatureMode::HashMessage(PqcHash::Sha512),
+        context,
+        hedging,
     )?;
-    session.sign_pqc(key, &parameters, message, limits)
+    session.sign_pqc(
+        key,
+        &parameters,
+        message,
+        None,
+    )
 }
 ```
 
@@ -58,7 +78,7 @@ context are protocol data and must agree between peers.
 3.2 API, external SHAKE prehash identifiers have a specific representation limit:
 the parameters API reports `Unsupported` where a standardized native identifier
 is unavailable. Combined SHAKE mechanisms have their own explicit selectors.
-See [PqcSignatureMode](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/enum.PqcSignatureMode.html) and
-[PqcHash](https://borealcryptosystems.github.io/fe11/0.1.1/api/fe11/enum.PqcHash.html) for the exact supported representations.
+See [PqcSignatureMode](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/enum.PqcSignatureMode.html) and
+[PqcHash](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/enum.PqcHash.html) for the exact supported representations.
 
 [All How To guides](index.md)

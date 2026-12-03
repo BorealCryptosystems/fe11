@@ -2,7 +2,7 @@
 //! Standalone AES calls with the same owned parameters as combined operations.
 use super::cipher::DualCipher;
 use super::memory::Buffer;
-use crate::{InputLimits, MessageRoute, Result, Session, SymmetricKey};
+use crate::{MessageRoute, Result, Session, SymmetricKey};
 
 /// Explicit parameters for classic AES modes without authentication.
 ///
@@ -156,13 +156,17 @@ impl Session {
     /// Decrypted output remains unauthenticated; native refusals are preserved.
     /// Error::CipherBufferRequired leaves work active. Retrieve the continuation
     /// with take_cipher_ticket, select storage and poll, or explicitly close.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::advanced::cipher::api::encrypt_synchronous(
             self,
@@ -179,13 +183,17 @@ impl Session {
     /// Decrypted output remains unauthenticated; native refusals are preserved.
     /// Error::CipherBufferRequired leaves work active. Retrieve the continuation
     /// with take_cipher_ticket, select storage and poll, or explicitly close.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_aes_multipart(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::advanced::cipher::api::encrypt_synchronous(
             self,
@@ -202,13 +210,17 @@ impl Session {
     /// Decrypted output remains unauthenticated; native refusals are preserved.
     /// Error::CipherBufferRequired leaves work active. Retrieve the continuation
     /// with take_cipher_ticket, select storage and poll, or explicitly close.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::advanced::cipher::api::decrypt_synchronous(
             self,
@@ -225,13 +237,17 @@ impl Session {
     /// Decrypted output remains unauthenticated; native refusals are preserved.
     /// Error::CipherBufferRequired leaves work active. Retrieve the continuation
     /// with take_cipher_ticket, select storage and poll, or explicitly close.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_aes_multipart(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::advanced::cipher::api::decrypt_synchronous(
             self,
@@ -248,46 +264,58 @@ impl Session {
 impl crate::AdvancedSession {
     /// Synchronous standalone AES encryption through the Session owner.
     /// Does not create a ticket or change pacing; an occupied session is refused.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
-        self.session.encrypt_aes(key, parameters, parts, limits)
+        self.session.encrypt_aes(key, parameters, parts, resources)
     }
     /// Synchronous multipart AES encryption; no cooperative or native asynchronous mode claim.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn encrypt_aes_multipart(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
         self.session
-            .encrypt_aes_multipart(key, parameters, parts, limits)
+            .encrypt_aes_multipart(key, parameters, parts, resources)
     }
     /// Synchronous standalone AES decryption; returns unauthenticated plaintext.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_aes(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
-        self.session.decrypt_aes(key, parameters, parts, limits)
+        self.session.decrypt_aes(key, parameters, parts, resources)
     }
     /// Synchronous multipart AES decryption through the same retained owner.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn decrypt_aes_multipart(
         &self,
         key: &SymmetricKey,
         parameters: AesCipherParameters,
         parts: &[&[u8]],
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
         self.session
-            .decrypt_aes_multipart(key, parameters, parts, limits)
+            .decrypt_aes_multipart(key, parameters, parts, resources)
     }
 }
 

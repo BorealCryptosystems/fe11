@@ -236,7 +236,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `InitializationFrame::validate_return` — `src/module/initialization.rs`. Enclosing true branch: `self.args.flags != self.flags || self.args.pReserved != self.pointer || observed.addresses() != expected.addresses() || !self .reserved .as_ref() .map_or(true, InitializationReserved::unchanged)`.
+- `InitializationFrame::validate_return` — `src/module/initialization.rs`. Enclosing true branch: `flags != self.flags || reserved != self.pointer || observed.addresses() != expected.addresses() || !self .reserved .as_ref() .map_or(true, InitializationReserved::unchanged)`.
 
 
 <a id="cause-InvalidOrDuplicateProviderSession"></a>
@@ -396,7 +396,7 @@ Local detection/handling phase and implementation owner:
 - `TokenSnapshot::local_context` — `src/module/local_maintenance.rs`. Enclosing true branch: `self.domain.advanced_count_invalid.load(Ordering::Acquire)`.
 - `SessionLedger::prove_stranded` — `src/session_budget/close.rs`.
 - `SessionLedger::prove_stranded` — `src/session_budget/close.rs`.
-- `SessionLedger::prove_stranded` — `src/session_budget/close.rs`. Enclosing true branch: `!retained || ticket == 0 || observed.as_ptr() != Arc::as_ptr(entry) || entry.advanced_operation.load(Ordering::Acquire) != ticket || !matches(entry)`.
+- `SessionLedger::prove_stranded` — `src/session_budget/close.rs`. Enclosing true branch: `!retained || ticket == 0 || observed.as_ptr() != Arc::as_ptr(entry) || entry.advanced_operation.load(Ordering::Acquire) == 0 || !matches(entry)`.
 - `SessionLedger::start_recovery` — `src/session_budget/recovery.rs`. Enclosing true branch: `!Arc::ptr_eq(&record.identity().proof, &item.proof)`.
 - `Ledger::recovery_owners` — `src/advanced/ledger.rs`. Enclosing true branch: `owner.identity.uid() != uid`.
 - `TokenSnapshot::maintenance_activity_with_policy` — `src/module/token_snapshot.rs`. Enclosing true branch: `self.domain.advanced_count_invalid.load(Ordering::Acquire)`.

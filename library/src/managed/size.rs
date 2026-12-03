@@ -90,10 +90,10 @@ impl Session {
             access.native.record("C_GetObjectSize")?;
             let sequence =
                 crate::session::Sequence::for_frame_prepared(access, self, returned, diagnostic);
-            // SAFETY: the initialized scalar has a stable owned address. The
-            // same frame retains the session, image and object activity until
-            // this observation is known to have returned. PENDING retains it.
             let rv = returned.observe(
+                // SAFETY: the initialized scalar has a stable owned address. The
+                // same frame retains the session, image and object activity until
+                // this observation is known to have returned. PENDING retains it.
                 unsafe { call(session_handle, object_handle, &mut body.data.value) },
                 &access.native,
             );

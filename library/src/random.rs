@@ -210,9 +210,9 @@ impl Session {
             s.native.record("C_GenerateRandom")?;
             let sequence =
                 crate::session::Sequence::for_frame_prepared(s, self, returned, diagnostic);
-            // SAFETY: the stable output, session guards, referents and image
-            // stay owned on any uncompleted return or classification unwind.
             let rv = returned.observe(
+                // SAFETY: the stable output, session guards, referents and image
+                // stay owned on any uncompleted return or classification unwind.
                 unsafe {
                     call(
                         handle,
@@ -323,9 +323,9 @@ impl Session {
         s.native.record("C_SeedRandom")?;
         let sequence =
             crate::session::Sequence::for_frame_prepared(s, self, returned, diagnostic.cell());
-        // SAFETY: owned seed and credit remain in the stable session frame.
-        // The independently credited integrity witness never reaches native code.
         let rv = returned.observe(
+            // SAFETY: owned seed and credit remain in the stable session frame.
+            // The independently credited integrity witness never reaches native code.
             unsafe { call(handle, body.data.seed.as_mut_slice().as_mut_ptr(), length) },
             &s.native,
         );

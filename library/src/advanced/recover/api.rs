@@ -140,15 +140,22 @@ impl Session {
     /// Initialize C_SignRecover with an admitted key and exact mechanism.
     /// Returns after Init so contextual authentication can precede key use.
     /// No hashing, capability probe, size query or retry is implicit.
+    /// # Resources read
+    /// `input`, `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_sign_recover(
         &self,
         key: &crate::NativeObjectRef,
         mechanism: RecoverMechanism,
         data: &[u8],
-        limits: crate::InputLimits,
         output: RecoverOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retired_owner = None;
         start(
             self,
@@ -166,15 +173,22 @@ impl Session {
     }
     /// Initialize C_VerifyRecover. Recovered bytes are published only on CKR_OK.
     /// Native signature errors are returned unchanged and terminate this owner.
+    /// # Resources read
+    /// `input`, `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_verify_recover(
         &self,
         key: &crate::NativeObjectRef,
         mechanism: RecoverMechanism,
         signature: &[u8],
-        limits: crate::InputLimits,
         output: RecoverOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retired_owner = None;
         start(
             self,
@@ -236,15 +250,22 @@ impl AdvancedSession {
     /// Start signature recovery using the configured pacing and observation policy.
     /// Cooperative pacing stops after Init, permitting contextual authentication.
     /// native asynchronous mode remains outside this interface's current execution scope.
+    /// # Resources read
+    /// `input`, `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn sign_recover(
         &self,
         key: &crate::NativeObjectRef,
         mechanism: RecoverMechanism,
         data: &[u8],
-        limits: crate::InputLimits,
         output: RecoverOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retired_owner = None;
         start(
             &self.session,
@@ -261,15 +282,22 @@ impl AdvancedSession {
         )
     }
     /// Start native verification with recovery; no plaintext on signature error.
+    /// # Resources read
+    /// `input`, `maximum_output`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn verify_recover(
         &self,
         key: &crate::NativeObjectRef,
         mechanism: RecoverMechanism,
         signature: &[u8],
-        limits: crate::InputLimits,
         output: RecoverOutputPlan,
-        maximum_output: usize,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
+        let maximum_output = crate::ResourceOverrides::maximum_output(
+            resources,
+            self.resource_defaults().maximum_output,
+        );
         let mut retired_owner = None;
         start(
             &self.session,

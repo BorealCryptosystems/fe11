@@ -274,9 +274,9 @@ impl Session {
 
             s.native.record("C_EncryptInit")?;
             let mut sequence = Sequence::for_frame_prepared(s, self, returned, diagnostic);
-            // SAFETY: the frame owns the access guards, object permit, stable
-            // mechanism, nested parameters and label before dispatch.
             let rv = returned.observe(
+                // SAFETY: the frame owns the access guards, object permit, stable
+                // mechanism, nested parameters and label before dispatch.
                 unsafe { init(handle, &mut call.mechanism, object) },
                 &s.native,
             );
@@ -301,9 +301,9 @@ impl Session {
             inspected_return.check(false)?;
 
             sequence.record_next("C_Encrypt")?;
-            // SAFETY: inputs, output and length slot are owned by this stable
-            // frame. PENDING is marked before reading any native output.
             let rv = returned.observe(
+                // SAFETY: inputs, output and length slot are owned by this stable
+                // frame. PENDING is marked before reading any native output.
                 unsafe {
                     encrypt(
                         handle,
@@ -512,9 +512,9 @@ impl Session {
             s.native.record("C_DecryptInit")?;
 
             let mut sequence = Sequence::for_frame_prepared(s, self, returned, diagnostic);
-            // SAFETY: all nested descriptors and referenced owners are stable
-            // in the frame; session and object access exclude interleaving.
             let rv = returned.observe(
+                // SAFETY: all nested descriptors and referenced owners are stable
+                // in the frame; session and object access exclude interleaving.
                 unsafe { init(handle, &mut call.mechanism, object) },
                 &s.native,
             );
@@ -557,9 +557,9 @@ impl Session {
             }
 
             sequence.record_next("C_Decrypt")?;
-            // SAFETY: copied public input, full modulus-sized protected output,
-            // and output length slot stay owned even after unexpected PENDING.
             let rv = returned.observe(
+                // SAFETY: copied public input, full modulus-sized protected output,
+                // and output length slot stay owned even after unexpected PENDING.
                 unsafe {
                     decrypt(
                         handle,

@@ -26,15 +26,18 @@ fn search(session: &Session, label: &[u8]) -> Result<NativeObjectMatches> {
     }];
     session.find_native_objects(
         &template,
-        AttributeTemplateLimits {
-            maximum_depth: 0,
-            maximum_attributes: 1,
-            maximum_value_bytes: label.len(),
-        },
-        SearchPlan {
-            maximum_objects: Some(2),
-            batch_size: NonZeroUsize::new(1).unwrap(),
-        },
+        Some(&fe11::ResourceOverrides {
+            templates: Some(AttributeTemplateLimits {
+                maximum_depth: 0,
+                maximum_attributes: 1,
+                maximum_value_bytes: label.len(),
+            }),
+            search: Some(SearchPlan {
+                maximum_objects: Some(2),
+                batch_size: NonZeroUsize::new(1).unwrap(),
+            }),
+            ..fe11::ResourceOverrides::default()
+        }),
     )
 }
 

@@ -67,6 +67,37 @@ impl Configuration {
     /// Common options also support explicit current-process source boundaries.
     pub fn options(&self, budgets: &Budgets) -> ModuleOptions {
         ModuleOptions {
+            // Existing scenarios pass their original per-call bounds explicitly.
+            // These inherited preferences reuse the ordinary fixture allowances.
+            resources: ResourceDefaults {
+                templates: AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: budgets.parts,
+                    maximum_value_bytes: budgets.input_bytes,
+                },
+                search: SearchPlan {
+                    maximum_objects: None,
+                    batch_size: std::num::NonZeroUsize::MIN,
+                },
+                flat_batch_bytes: budgets.buffer_bytes,
+                otp: NativeOtpLimits {
+                    maximum_parameters: budgets.parts,
+                    maximum_value_bytes: budgets.input_bytes,
+                },
+                records: RecordLimits {
+                    bytes: budgets.buffer_bytes,
+                    messages: budgets.parts,
+                    fragments: budgets.parts,
+                },
+                interface_inventory: InterfaceInventoryLimits {
+                    interfaces: budgets.interfaces,
+                    attempts: budgets.discovery_attempts,
+                    name_bytes: budgets.buffer_bytes,
+                    total_name_bytes: budgets.buffer_bytes,
+                },
+                state_capture_bytes: budgets.buffer_bytes,
+                maximum_output: budgets.buffer_bytes,
+            },
             discovery: DiscoverySelection::AllPresentSlots,
             initialization: InitializationOptions {
                 cannot_create_os_threads: false,

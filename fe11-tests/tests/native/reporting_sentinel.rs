@@ -68,11 +68,14 @@ pub(super) fn execute<W: Write>(
         ];
         key = Some(s.create_native_object(
             &fields,
-            AttributeTemplateLimits {
-                maximum_depth: 0,
-                maximum_attributes: fields.len(),
-                maximum_value_bytes: 64,
-            },
+            Some(&fe11::ResourceOverrides {
+                templates: Some(AttributeTemplateLimits {
+                    maximum_depth: 0,
+                    maximum_attributes: fields.len(),
+                    maximum_value_bytes: 64,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?);
         Ok(())
     })();
@@ -94,9 +97,12 @@ pub(super) fn execute<W: Write>(
             parameters(),
             MessageRoute::Single,
             &[b"abc"],
-            limits,
             16,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         if mac.as_bytes().len() != 16 {
             return Err(Failure::Oracle("reporting_mac_width"));
@@ -107,8 +113,11 @@ pub(super) fn execute<W: Write>(
             MessageRoute::Single,
             &[b"abc"],
             mac.as_bytes(),
-            limits,
             None,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         )?;
         Ok(())
     })();

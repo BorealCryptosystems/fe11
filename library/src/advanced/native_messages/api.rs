@@ -13,8 +13,8 @@ use super::{
 };
 use crate::advanced::{OperationPacing, OperationProgress, OperationTicket, ValidationCaptureMode};
 use crate::{
-    AdvancedSession, ExtensionRequest, InputLimits, MessageRoute, NativeMessageAction,
-    NativeMessageParameters, NativeMessagePart, NativeObjectRef, Result, Session,
+    AdvancedSession, ExtensionRequest, MessageRoute, NativeMessageAction, NativeMessageParameters,
+    NativeMessagePart, NativeObjectRef, Result, Session,
 };
 
 fn begin(
@@ -108,13 +108,17 @@ impl AdvancedSession {
     /// Submit one Single-route message with its exact per-call ABI graph.
     /// Action must match the initialized direction. A capacity refusal retains
     /// the same input; supply capacity explicitly and poll, never resubmit data.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn submit_native_message(
         &self,
         ticket: &mut OperationTicket,
         part: NativeMessagePart<'_>,
         action: NativeMessageAction<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -134,12 +138,16 @@ impl AdvancedSession {
 
     /// Begin one multipart message; an omitted parameter graph remains NULL/0.
     /// This does not finish a prior message or choose a different native route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_native_message(
         &self,
         ticket: &mut OperationTicket,
         parameters: Option<ExtensionRequest<'_>>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -155,12 +163,16 @@ impl AdvancedSession {
 
     /// Submit one intermediate Next. Empty data is an explicit native call,
     /// never a message terminator. Input is released after established return.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn update_native_message(
         &self,
         ticket: &mut OperationTicket,
         part: NativeMessagePart<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -181,13 +193,17 @@ impl AdvancedSession {
     /// Submit the terminal Next with its output capacity or expected signature.
     /// Native invalid verification is retained in the eventual message results.
     /// Another message can follow; this does not perform the parent's Final.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn finish_native_message(
         &self,
         ticket: &mut OperationTicket,
         part: NativeMessagePart<'_>,
         action: NativeMessageAction<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -284,13 +300,17 @@ impl Session {
     /// Submit one Single-route message with its exact per-call ABI graph.
     /// Action must match the initialized direction. A capacity refusal retains
     /// the same input; supply capacity explicitly and poll, never resubmit data.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn submit_native_message(
         &self,
         ticket: &mut OperationTicket,
         part: NativeMessagePart<'_>,
         action: NativeMessageAction<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -310,12 +330,16 @@ impl Session {
 
     /// Begin one multipart message; an omitted parameter graph remains NULL/0.
     /// This does not finish a prior message or choose a different native route.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn begin_native_message(
         &self,
         ticket: &mut OperationTicket,
         parameters: Option<ExtensionRequest<'_>>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -331,12 +355,16 @@ impl Session {
 
     /// Submit one intermediate Next. Empty data is an explicit native call,
     /// never a message terminator. Input is released after established return.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn update_native_message(
         &self,
         ticket: &mut OperationTicket,
         part: NativeMessagePart<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(
@@ -357,13 +385,17 @@ impl Session {
     /// Submit the terminal Next with its output capacity or expected signature.
     /// Native invalid verification is retained in the eventual message results.
     /// Another message can follow; this does not perform the parent's Final.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn finish_native_message(
         &self,
         ticket: &mut OperationTicket,
         part: NativeMessagePart<'_>,
         action: NativeMessageAction<'_>,
-        limits: InputLimits,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
         input::submit(

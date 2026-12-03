@@ -81,10 +81,13 @@ impl SingleKeyCase for Case {
             },
             MessageRoute::Single,
             &[&[]],
-            InputLimits {
-                maximum_parts: 1,
-                maximum_total_bytes: 0,
-            },
+            Some(&fe11::ResourceOverrides {
+                input: Some(InputLimits {
+                    maximum_parts: 1,
+                    maximum_total_bytes: 0,
+                }),
+                ..fe11::ResourceOverrides::default()
+            }),
         );
         if self.bits == 129 || self.empty_iv {
             let expected = if self.empty_iv {

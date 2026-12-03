@@ -148,4 +148,4 @@ class Job:
 
     def cargo(self, label, *arguments, inherit=False):
         suffix = ".exe" if os.name == "nt" else ""
-        return self.run(label, [self.toolchain / "bin" / ("cargo" + suffix), *arguments], inherit=inherit)
+        return self.run(label, [self.toolchain / "bin" / ("cargo" + suffix), *getattr(self, "candidate_cargo", []), *arguments], inherit=inherit)

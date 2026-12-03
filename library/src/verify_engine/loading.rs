@@ -15,25 +15,6 @@ use std::{
 /// of a losing library reference all occur after its short guard is released.
 static IMAGES: OnceLock<Mutex<BTreeMap<usize, Arc<Image>>>> = OnceLock::new();
 
-// Linux's NODELETE also retains an image whose ABI is subsequently refused.
-// Keep its /proc/self/fd name from being reused for a different source, including
-// on this error path. Deduplicate by the opened file identity, without a quota.
-#[cfg(target_os = "linux")]
-static SOURCES: OnceLock<Mutex<BTreeMap<files::FileIdentity, Arc<files::SourceFiles>>>> =
-    OnceLock::new();
-
-#[cfg(target_os = "linux")]
-fn retain_source(identity: files::FileIdentity, source: &Arc<files::SourceFiles>) -> Result<()> {
-    let mut sources = SOURCES
-        .get_or_init(Default::default)
-        .lock()
-        .map_err(|_| Error::Poisoned)?;
-    sources
-        .entry(identity)
-        .or_insert_with(|| Arc::clone(source));
-    Ok(())
-}
-
 pub(super) struct Image {
     pub(super) table: api::Interface,
     identity: usize,
@@ -49,6 +30,7 @@ pub(super) struct Image {
 pub(super) struct Lease {
     pub(super) image: Arc<Image>,
     pub(super) info: VerifyEngineInfo,
+    pub(super) input_defaults: crate::InputLimits,
     // A later open may request stricter file pins than the first open did.
     // Keep that open's actual pins, rather than claiming the cached image supplied
     // those observations. The process image keeps its own original source.
@@ -169,8 +151,6 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
             builder.windows_loader_observations,
         )
     }?;
-    #[cfg(target_os = "linux")]
-    retain_source(source_identity, &source)?;
     let (library, export_check) = files::check_loaded_image(library, export_check)?;
     // SAFETY: the selected Fe11 component supplies the published C getter ABI.
     // It writes only the exact provided table and does not initialize OpenSSL.
@@ -181,10 +161,19 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
     })?;
     export_check.check(getter as usize)?;
     let (library, identity) = platform::identify(library, getter as usize)?;
-    // SAFETY: all-zero scalar fields and nullable function pointers are valid;
-    // initialize the entire exact table so partial native output is never read
-    // from uninitialized Rust storage.
-    let mut table: api::Interface = unsafe { std::mem::zeroed() };
+    // Initialize every field so even partial native output can be validated.
+    let mut table = api::Interface {
+        structure_size: 0,
+        abi_version: 0,
+        information: None,
+        probe: None,
+        verification_algorithms: None,
+        verify: None,
+        digest: None,
+        release: None,
+    };
+    // SAFETY: the getter belongs to the retained image and receives an initialized,
+    // exclusive output of the exact published size for this synchronous call.
     check_status(unsafe { getter(api::ABI_VERSION, &mut table, size_of::<api::Interface>()) })?;
     validate(&table, identity)?;
     let image = retain(Arc::new(Image {
@@ -200,7 +189,12 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
             crate::VerificationEngineRejection::VerificationEngineInformationUnavailable,
         ),
     ))?;
-    let mut version: api::Information = unsafe { std::mem::zeroed() };
+    let mut version = api::Information {
+        abi_version: 0,
+        structure_size: 0,
+        implementation_version: [0; 3],
+        openssl_version: 0,
+    };
     // SAFETY: the validated image is pinned and retained before its first engine
     // initialization. The version output is disjoint, initialized and exact-size.
     check_status(unsafe { information(&mut version, size_of::<api::Information>()) })?;
@@ -229,6 +223,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
         lease: Arc::new(Lease {
             image,
             info,
+            input_defaults: builder.input_defaults,
             _source: source,
         }),
     })

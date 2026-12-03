@@ -3,7 +3,7 @@
 use crate::mechanism_extension::message::{self, *};
 use crate::mechanism_extension::parameter_keys::ParameterKeys;
 use crate::{
-    ContextAuthentication, ExtensionRequest, InputLimits, NativeCmsParameters, NativeKipParameters,
+    ContextAuthentication, ExtensionRequest, NativeCmsParameters, NativeKipParameters,
     NativeMacParameters, NativeObjectRef, NativeSignatureParameters, Result, Session,
 };
 
@@ -32,15 +32,19 @@ impl Session {
     /// transfers its continuation once. A capacity refusal performs no automatic
     /// retry or Final: supply capacity explicitly, poll, then finish the parent,
     /// or choose explicit cancellation/closure.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn execute_native_message(
         &self,
         key: &NativeObjectRef,
         parameters: NativeMessageParameters<'_>,
         route: NativeMessageRoute<'_>,
         action: NativeMessageAction<'_>,
-        limits: InputLimits,
         authentication: Option<ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeMessageResult> {
+        let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = crate::advanced::NativeMessageInvocation::default();
         let function = message::operation_kind(
             matches!(&action, NativeMessageAction::Sign { .. }),
@@ -63,17 +67,26 @@ impl Session {
 }
 impl crate::AdvancedSession {
     /// Synchronous message process using the same owner as Session.
+    /// # Resources read
+    /// `input`. Other override fields have no effect.
+    /// Absent fields inherit the owning module preferences.
     pub fn execute_native_message(
         &self,
         key: &NativeObjectRef,
         parameters: NativeMessageParameters<'_>,
         route: NativeMessageRoute<'_>,
         action: NativeMessageAction<'_>,
-        limits: InputLimits,
         authentication: Option<ContextAuthentication>,
+        resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeMessageResult> {
-        self.session
-            .execute_native_message(key, parameters, route, action, limits, authentication)
+        self.session.execute_native_message(
+            key,
+            parameters,
+            route,
+            action,
+            authentication,
+            resources,
+        )
     }
 }
 

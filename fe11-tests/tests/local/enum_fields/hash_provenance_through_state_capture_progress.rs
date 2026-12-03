@@ -80,7 +80,13 @@ fn message_aead_init() {
 
 #[test]
 fn module_integrity() {
-    assert!(matches!(ModuleIntegrity::NotRequested, ModuleIntegrity::NotRequested));
+    let selection = ModuleIntegrity::Sha256 {
+        expected: [3; 32],
+        on_mismatch: ModuleDigestMismatch::Refuse,
+    };
+    let ModuleIntegrity::Sha256 { expected, on_mismatch } = selection;
+    assert_eq!(expected, [3; 32]);
+    assert_eq!(on_mismatch, ModuleDigestMismatch::Refuse);
 }
 
 #[test]

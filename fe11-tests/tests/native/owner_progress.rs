@@ -54,8 +54,14 @@ fn completed(
     let before = module.call_counts()?;
     let value = match owner {
         Owner::Session(s) => {
-            let value =
-                s.digest_native(NativeDigestAlgorithm::Sha256, &[b"a", b"b", b"c"], limits())?;
+            let value = s.digest_native(
+                NativeDigestAlgorithm::Sha256,
+                &[b"a", b"b", b"c"],
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits()),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             exact_calls(
                 module,
                 before,
@@ -70,8 +76,14 @@ fn completed(
             value
         }
         Owner::Advanced(s) => {
-            let mut ticket =
-                s.digest_native(NativeDigestAlgorithm::Sha256, &[b"a", b"b", b"c"], limits())?;
+            let mut ticket = s.digest_native(
+                NativeDigestAlgorithm::Sha256,
+                &[b"a", b"b", b"c"],
+                Some(&fe11::ResourceOverrides {
+                    input: Some(limits()),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
             if eager {
                 exact_calls(
                     module,
@@ -165,8 +177,22 @@ pub(super) fn execute<W: Write>(
             let t = ticket.as_mut().ok_or(Failure::Input("owner_ticket"))?;
             for part in [b"a".as_slice(), b"b".as_slice(), b"c".as_slice()] {
                 match o {
-                    Owner::Session(s) => s.digest_update(t, part, limits())?,
-                    Owner::Advanced(s) => s.digest_update(t, part, limits())?,
+                    Owner::Session(s) => s.digest_update(
+                        t,
+                        part,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits()),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )?,
+                    Owner::Advanced(s) => s.digest_update(
+                        t,
+                        part,
+                        Some(&fe11::ResourceOverrides {
+                            input: Some(limits()),
+                            ..fe11::ResourceOverrides::default()
+                        }),
+                    )?,
                 }
             }
         } else if *state == "completed" {

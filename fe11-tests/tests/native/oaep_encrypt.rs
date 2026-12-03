@@ -29,14 +29,20 @@ fn check(
             vector.parameters(),
             &vector.plaintext,
             vector.key[0].len(),
-            limits,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
         Owner::Advanced(session) => session.encrypt_native_rsa(
             key,
             vector.parameters(),
             &vector.plaintext,
             vector.key[0].len(),
-            limits,
+            Some(&fe11::ResourceOverrides {
+                input: Some(limits),
+                ..fe11::ResourceOverrides::default()
+            }),
         ),
     }?;
     if result.as_bytes().len() != vector.key[0].len() || result.as_bytes().len() > 2048 {

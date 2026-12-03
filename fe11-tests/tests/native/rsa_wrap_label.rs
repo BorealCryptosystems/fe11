@@ -39,20 +39,12 @@ fn unwrap(
         },
     };
     match owner {
-        Owner::Session(s) => s.unwrap_native_key(
-            key,
-            envelope,
-            parameters,
-            ManagedClass::SecretKey,
-            template,
-        ),
-        Owner::Advanced(s) => s.unwrap_native_key(
-            key,
-            envelope,
-            parameters,
-            ManagedClass::SecretKey,
-            template,
-        ),
+        Owner::Session(s) => {
+            s.unwrap_native_key(key, envelope, parameters, ManagedClass::SecretKey, template)
+        }
+        Owner::Advanced(s) => {
+            s.unwrap_native_key(key, envelope, parameters, ManagedClass::SecretKey, template)
+        }
     }
 }
 
@@ -90,14 +82,16 @@ pub(super) fn execute<W: Write>(
         let [public, private, target] = keys.as_slice() else {
             return Err(Failure::Input("wrap_label_keys"));
         };
-        let mechanism = || if case.secret_class { case.parameters() } else { parameters(LABEL) };
+        let mechanism = || {
+            if case.secret_class {
+                case.parameters()
+            } else {
+                parameters(LABEL)
+            }
+        };
         let envelope = match o {
-            Owner::Session(s) => {
-                s.wrap_native_key(public, target, mechanism(), case.key[0].len())
-            }
-            Owner::Advanced(s) => {
-                s.wrap_native_key(public, target, mechanism(), case.key[0].len())
-            }
+            Owner::Session(s) => s.wrap_native_key(public, target, mechanism(), case.key[0].len()),
+            Owner::Advanced(s) => s.wrap_native_key(public, target, mechanism(), case.key[0].len()),
         }?;
         if envelope.as_bytes().len() != case.key[0].len() {
             return Err(Failure::Oracle("wrap_label_envelope_length"));
@@ -120,7 +114,11 @@ pub(super) fn execute<W: Write>(
         output
             .flush()
             .map_err(|_| Failure::Input("wrap_reference_flush"))?;
-        let input = if case.secret_class { case.envelope.as_slice() } else { envelope.as_bytes() };
+        let input = if case.secret_class {
+            case.envelope.as_slice()
+        } else {
+            envelope.as_bytes()
+        };
         let value = unwrap(o, private, input, mechanism())?;
         created.push(value.objects);
         value.observation?;
@@ -149,15 +147,34 @@ pub(super) fn execute<W: Write>(
             _ => return Err(Failure::Oracle("wrap_label_recovered_value")),
         }
         if case.secret_class {
-            let Owner::Session(session) = o else { return Err(Failure::Input("secret_class_owner")); };
+            let Owner::Session(session) = o else {
+                return Err(Failure::Input("secret_class_owner"));
+            };
             // HMAC-MD5 over "abc" with the public 001122...eeff test key.
-            const EXPECTED: [u8; 16] = [0xc9, 0x1e, 0xbd, 0x2e, 0xb8, 0xba, 0xbb, 0x2e,
-                0x05, 0x07, 0x72, 0xdb, 0xe3, 0xcf, 0x29, 0x91];
-            let mac = session.compute_native_mac(recovered,
-                NativeMacParameters::Full(NativeMacAlgorithm::MD5_HMAC), MessageRoute::Single,
-                &[b"abc".as_slice()], InputLimits { maximum_parts: 1, maximum_total_bytes: 3 }, 16, None)?;
-            return if mac.as_bytes() == EXPECTED { Ok(()) }
-                else { Err(Failure::Oracle("recovered_generic_secret_mac")) };
+            const EXPECTED: [u8; 16] = [
+                0xc9, 0x1e, 0xbd, 0x2e, 0xb8, 0xba, 0xbb, 0x2e, 0x05, 0x07, 0x72, 0xdb, 0xe3, 0xcf,
+                0x29, 0x91,
+            ];
+            let mac = session.compute_native_mac(
+                recovered,
+                NativeMacParameters::Full(NativeMacAlgorithm::MD5_HMAC),
+                MessageRoute::Single,
+                &[b"abc".as_slice()],
+                16,
+                None,
+                Some(&fe11::ResourceOverrides {
+                    input: Some(InputLimits {
+                        maximum_parts: 1,
+                        maximum_total_bytes: 3,
+                    }),
+                    ..fe11::ResourceOverrides::default()
+                }),
+            )?;
+            return if mac.as_bytes() == EXPECTED {
+                Ok(())
+            } else {
+                Err(Failure::Oracle("recovered_generic_secret_mac"))
+            };
         }
         // Only the last label byte changes; an embedded NUL is never a terminator.
         match unwrap(o, private, envelope.as_bytes(), parameters(b"wrap\0labeh")) {
