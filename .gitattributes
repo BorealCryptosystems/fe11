@@ -4,3 +4,7 @@
 /ci/** -text
 /verify-engine-api/** -text
 /verify-engine/** -text
+
+# Preserve sealed distribution and documentation identities on every platform.
+/distribution/** -text
+/docs/site-manifest.json -text

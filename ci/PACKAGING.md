@@ -86,3 +86,34 @@ relaxing the checks or changing dependency versions.
 
 Compilation, public-contract execution and native acceptance are separate
 results. Sealing the source composition alone establishes none of them.
+
+
+## Publishing the component set
+
+Prepare the dated changelogs, release README links and complete documentation
+before sealing the packages. Check the sealed composition with the workflow's
+`build_only` input on the final commit. Documentation-only changes require these
+package checks; the native validation record retains its own exact source identity.
+
+Merge the reviewed sources into `main` before publishing to crates.io: relative
+README links there resolve against the repository default branch. Create matching
+`v0.2.0` tags in the Fe11 and Fe11-sys repositories and attach source archives and
+the documentation ZIP as release assets. ZIP assets are not stored in Git.
+`distribution/0.2.0/MANIFEST.json` distinguishes repository files from downloadable
+assets; its checksum files use those respective locations.
+
+Deploy and verify the 0.2.0 site following [the hosting guide](../docs/HOSTING.md)
+before exposing its links through crates.io. Check the versioned validation link
+and migration guide after the tags exist. Publish in dependency order, waiting
+for each version to become available from the registry:
+
+1. `fe11-sys` (from its own repository).
+2. `fe11-verify-engine-api`.
+3. `fe11`.
+4. `fe11-verify-engine`.
+5. `fe11-tests`.
+
+After all five versions are available, perform the `mode: published` transition
+described above and verify registry checksums and dependency origins. A successful
+branch check does not itself create a tag, release, registry publication or Pages
+deployment. Each publication operation is a separate maintainer action.

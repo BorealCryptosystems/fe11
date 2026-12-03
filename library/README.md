@@ -21,8 +21,8 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](docs/resources.md).
 
-This is the 0.2.0 development candidate. Use the matching source documentation
-and generated API reference when integrating it.
+See the [0.2.0 documentation](https://borealcryptosystems.github.io/fe11/0.2.0/)
+and [API reference](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/index.html).
 
 ## Operations and ownership
 
@@ -45,8 +45,8 @@ AES-GCM, keys and signatures, public verification, ML-DSA, SLH-DSA and ML-KEM.
 Generate the matching API reference with `cargo doc -p fe11 --no-deps`, then
 open `target/doc/fe11/index.html`. It specifies method contracts, the resource
 fields each method reads, and unsafe obligations. The
-[documentation website](https://borealcryptosystems.github.io/fe11/) retains
-references for published versions.
+[0.2.0 documentation website](https://borealcryptosystems.github.io/fe11/0.2.0/)
+provides the same guides and API reference online.
 
 ## Compiler compatibility and tests
 

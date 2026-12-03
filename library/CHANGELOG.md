@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.2.0 — 2026-12-02
+
+### Breaking changes
+
+- Resource arguments on 246 methods are replaced by one common optional
+  `ResourceOverrides` argument. Configure `ResourceDefaults` once at module
+  creation, then pass `None` to inherit them or `Some(&overrides)` per call.
+- File-based module and verification-engine loading requires an expected SHA-256
+  digest. `ModuleIntegrity::NotRequested` and `ModuleDigestMismatch::Report` are
+  removed; a digest mismatch refuses loading. Already-loaded process exports
+  remain application-managed.
+- Follow the [migration guide](https://github.com/BorealCryptosystems/fe11/blob/v0.2.0/library/docs/resources.md#migrating-from-011)
+  when updating a 0.1.1 application.
 
 ### Resource configuration and API migration
 

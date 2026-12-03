@@ -1,6 +1,6 @@
 # fe11-verify-engine 0.2.0
 
-Source composition: **0.2.0** (under development), minimum Rust **1.81**.
+Version **0.2.0**, minimum Rust **1.81**.
 
 Fe11's optional software component performs **public-key signature verification and hashing** using a private, statically linked OpenSSL installation. It is distributed as a separately built dynamic library (`cdylib`) and selected explicitly by the application. It is licensed under Apache-2.0, maintained by Boreal Cryptosystems and requires Rust 1.81.
 

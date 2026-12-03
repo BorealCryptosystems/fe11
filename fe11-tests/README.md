@@ -1,6 +1,6 @@
 # Fe11 public test suite 0.2.0
 
-Source composition: **0.2.0** (under development), minimum Rust **1.81**.
+Version **0.2.0**, minimum Rust **1.81**.
 
 This source package exercises the public Rust API of Fe11 0.2.0 and its
 interoperability with SoftHSM. It includes local contracts, native scenarios,
@@ -16,8 +16,8 @@ cargo test --locked -p fe11-tests --test local
 ```
 
 From an extracted crate, use the included lockfile and the same command. It pins
-the exact `fe11 = 0.2.0` dependency. Before publication, use the repository's
-candidate composition recipe to select the matching extracted packages. To intentionally resolve a new dependency
+the exact `fe11 = 0.2.0` dependency. The [packaging guide](https://github.com/BorealCryptosystems/fe11/blob/v0.2.0/ci/PACKAGING.md)
+also describes validating a set of extracted packages. To intentionally resolve a new dependency
 graph, run `cargo generate-lockfile` first and record the resulting lockfile.
 
 ## Native scenarios
@@ -43,5 +43,5 @@ Browse the [case catalogue](tests/vectors/CASES.md), each family's manifest and
 its Rust assertions together. Results distinguish prerequisites, setup, body,
 cleanup, native codes and process completion. The repository CI keeps raw
 verdicts when it recognizes a documented module divergence or marks an affected
-operation domain as unqualified. Read the [validation policy](https://github.com/BorealCryptosystems/fe11/blob/qualification/fe11-0.2.0-softhsm/VALIDATION.md)
+operation domain as unqualified. Read the [validation policy](https://github.com/BorealCryptosystems/fe11/blob/v0.2.0/VALIDATION.md)
 alongside the original result.

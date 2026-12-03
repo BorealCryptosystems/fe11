@@ -1,6 +1,6 @@
 # fe11-verify-engine-api 0.2.0
 
-Source composition: **0.2.0** (under development), minimum Rust **1.81**.
+Version **0.2.0**, minimum Rust **1.81**.
 
 This `no_std` crate defines the versioned C interface shared by Fe11 and its software verification and hashing component. It contains request structures, service function types, status constants and the interface discovery contract. Apache-2.0; maintained by Boreal Cryptosystems; Rust 1.81 minimum.
 

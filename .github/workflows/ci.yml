@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_only:
+        description: 'Compile packages, examples and documentation without native scenarios'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -109,6 +115,7 @@ jobs:
           exit $LASTEXITCODE
 
   runtime:
+    if: ${{ !inputs.build_only }}
     needs: preflight
     name: Prepare the pinned SoftHSM runtime
     runs-on: ubuntu-24.04
@@ -179,7 +186,7 @@ jobs:
 
   acceptance:
     name: Reconcile native coverage
-    if: always()
+    if: ${{ always() && !inputs.build_only }}
     needs: softhsm
     runs-on: ubuntu-24.04
     timeout-minutes: 60

@@ -34,7 +34,7 @@ Rust 1.81 minimum. [CONTRACTS.md](CONTRACTS.md) describes effects and lifetimes;
 [BUILDING.txt](BUILDING.txt) gives build requirements and
 [error recovery](library/docs/error-recovery.md) describes retained owners.
 
-## Candidate 0.2.0
+## Version 0.2.0
 
 [GitHub Actions run 46923894049](https://github.com/BorealCryptosystems/fe11/actions/runs/46923894049)
 completed successfully for source revision
@@ -49,6 +49,15 @@ is recorded here; this is not a statement that two identical acceptance campaign
 have completed. A successful CI classification retains documented native
 divergences and unqualified cases under the rules below; it does not turn their
 raw observations into successful cryptographic operations.
+
+## Package and documentation checks
+
+The manual `build_only` option in the [public validation workflow](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
+verifies the sealed composition and runs the four Windows/Linux compiler jobs.
+These jobs compile the packages and public examples, check Rustdoc and Markdown
+examples, run the local API contracts and retain Clippy reports. They do not run
+SoftHSM scenarios. Each report records the exact checkout and package digests;
+their result supplements, rather than replaces, the native campaign above.
 
 ## Public validation matrix
 

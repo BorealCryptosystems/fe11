@@ -1,6 +1,6 @@
 # Fe11 0.2.0
 
-[![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=qualification%2Ffe11-0.2.0-softhsm)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
+[![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
 
 Fe11 is a Rust interface to PKCS#11 modules, maintained by **Boreal Cryptosystems**
 and licensed under Apache-2.0. It loads the native module selected by the application
@@ -18,9 +18,8 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](library/docs/resources.md).
 
-This is the 0.2.0 development candidate. The [validation record](VALIDATION.md#candidate-020)
-identifies the exact source revision and completed checks; changes after that
-revision require their own validation.
+The [validation record](VALIDATION.md#version-020) identifies the exact source
+revisions, completed checks and scope of interoperability validation.
 
 ## Packages and installation
 
@@ -51,25 +50,25 @@ selected native module. See [engine services, supported algorithms and deploymen
 
 ## Previous release: 0.1.1
 
-This release corrects session coordination for searches, authentication and
-simultaneous classic cryptographic operations. Each accepted operation retains
-its own ticket and progress; grouped native state capture and restoration preserve
-the participating operations. It also corrects token administration, empty date
+Version 0.1.1 corrected session coordination for searches, authentication and
+simultaneous classic cryptographic operations. Each accepted operation retained
+its own ticket and progress; grouped native state capture and restoration preserved
+the participating operations. It also corrected token administration, empty date
 attributes, GOST derivation templates and bookkeeping after uncertain object
 creation or key generation. The [changelog](CHANGELOG.md) describes each change
 and the added public methods.
 
-The release adds a separately packaged public test suite and GitHub validation
+The release added a separately packaged public test suite and GitHub validation
 with Rust 1.81 and 1.100. That release used verification packages and raw bindings at
-0.1.0; the 0.2.0 source composition aligns all components at 0.2.0. [Documentation for 0.1.0](https://borealcryptosystems.github.io/fe11/0.1.0/index.html)
-remains available.
+0.1.0; version 0.2.0 aligns all components at 0.2.0. Documentation for
+[0.1.1](https://borealcryptosystems.github.io/fe11/0.1.1/) and
+[0.1.0](https://borealcryptosystems.github.io/fe11/0.1.0/) remains available.
 
 ## Documentation
 
-Browse the [documentation website](https://borealcryptosystems.github.io/fe11/) and
-the [API reference guide](API-REFERENCE.md) for the current source version. The
-website retains references for published versions; build 0.2.0 locally as described
-in the guide.
+Browse the [0.2.0 documentation](https://borealcryptosystems.github.io/fe11/0.2.0/)
+and its [API reference](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/index.html).
+The [API reference guide](API-REFERENCE.md) also explains local generation.
 The source documentation is also directly accessible here:
 
 - [How To: detailed usage recipes](library/docs/how-to/index.md), including
