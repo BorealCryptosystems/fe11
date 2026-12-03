@@ -122,6 +122,8 @@ dependencies = [
 [[package]]
 name = "fe11-sys"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e6b8cbeb6816b513eabe1968c17178d53c9f9ff6e333f6c3ec859a88026defb"
 
 [[package]]
 name = "fe11-tests"

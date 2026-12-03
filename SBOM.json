@@ -16,7 +16,7 @@
     "properties": [
       {
         "name": "scope",
-        "value": "Unreleased source composition and locked third-party dependency inventory. Candidate package hashes are established during packaging; no prior release archive identity is reused for changed components."
+        "value": "Fe11 0.2.0 source composition and locked dependency inventory. Registry dependencies are identified by their published source-archive checksums."
       },
       {
         "name": "dependency-identity",
@@ -683,6 +683,12 @@
       "licenses": [
         {
           "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5e6b8cbeb6816b513eabe1968c17178d53c9f9ff6e333f6c3ec859a88026defb"
         }
       ],
       "bom-ref": "pkg:cargo/fe11-sys@0.2.0"
