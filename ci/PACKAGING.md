@@ -97,8 +97,10 @@ package checks; the native validation record retains its own exact source identi
 
 Merge the reviewed sources into `main` before publishing to crates.io: relative
 README links there resolve against the repository default branch. Create matching
-`v0.2.0` tags in the Fe11 and Fe11-sys repositories and attach source archives and
-the documentation ZIP as release assets. ZIP assets are not stored in Git.
+`v0.2.0` tags in the Fe11 and Fe11-sys repositories. Attach all three ZIPs
+(the Fe11 sources, Fe11-sys sources and documentation site) to the **Fe11**
+repository's `v0.2.0` release, at the URLs recorded in the manifest. The Fe11-sys
+release can link to its source ZIP there. ZIP assets are not stored in Git.
 `distribution/0.2.0/MANIFEST.json` distinguishes repository files from downloadable
 assets; its checksum files use those respective locations.
 

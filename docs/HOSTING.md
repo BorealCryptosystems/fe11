@@ -40,7 +40,8 @@ can be type-checked with `cargo check -p fe11 --example how_to`.
 ## Package the HTML
 
 Archive the site's regular files at ZIP root as `fe11-0.2.0-docs-site.zip`.
-Include no directory entries, symbolic links or hidden paths. Record the ZIP's
+Include no directory entries, symbolic links or hidden paths; exclude Rustdoc's
+transient `.lock` file. Record the ZIP's
 SHA-256, number of files and total uncompressed bytes in `docs/site-manifest.json`.
 That manifest remains outside the archive so its digest is not self-referential.
 Update the identity whenever the site's content changes.
