@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 from urllib.parse import unquote, urlsplit
+from portable_api import normalize_tree
 
 VERSION = "0.2.1"
 SITE = "https://borealcryptosystems.github.io/fe11/"
@@ -68,6 +69,7 @@ def main():
     for old_version in ("0.1.0", "0.1.1", "0.2.0"):
         shutil.copytree(previous / old_version, output / old_version)
     shutil.copytree(api, version / "api")
+    normalize_tree(version / "api")
     shutil.copytree(repo / "library/examples/how_to", version / "library/examples/how_to")
     shutil.copyfile(repo / "library/examples/how_to.rs", version / "library/examples/how_to.rs")
     docs = sorted(set(repo.glob("*.md")) | set((repo / "library/docs").rglob("*.md")) |
