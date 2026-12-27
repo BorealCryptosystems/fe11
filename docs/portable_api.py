@@ -11,7 +11,8 @@ def portable_html(content, member):
 
     Rustdoc on Windows can emit backslashes in source URLs and absolute paths
     in source-page descriptions. Only markup metadata is rewritten; text nodes,
-    including the displayed Rust source, remain byte-for-byte unchanged.
+    including the displayed Rust source, remain byte-for-byte unchanged, apart
+    from the generated font-preload URL template handled explicitly below.
     """
     changes = []
     lines = content.splitlines(keepends=True)
@@ -38,6 +39,10 @@ def portable_html(content, member):
     Markup(convert_charrefs=False).feed(content)
     for start, end, replacement in reversed(changes):
         content = content[:start] + replacement + content[end:]
+    # Rustdoc's generated font loader contains one URL template inside script
+    # text rather than an HTML attribute. Normalize only this known path form.
+    content = re.sub(r'href="([.\\/]+static\.files/)\$\{f\}"',
+                     lambda m: 'href="' + m[1].replace('\\', '/') + '${f}"', content)
     return content
 
 

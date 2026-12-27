@@ -6,11 +6,40 @@ The compiler axes are Rust 1.87 and 1.100 on Windows x86_64 MSVC and Linux
 x86_64 GNU. The five component packages use version 0.2.1. The dependency
 update selects OpenSSL 3.5.10; its two open findings are recorded in SECURITY.md.
 
-The complete acceptance campaign for this source composition is pending.
-Earlier campaign results below identify their own sources and are not results
-for 0.2.1. The acceptance policy retains raw verdicts, complete observations and
-actual native image identities. GOST remains unavailable: the pinned upstream
-SoftHSM GOST implementation does not compile with its declared interface.
+[GitHub Actions run 52106662163](https://github.com/BorealCryptosystems/fe11/actions/runs/52106662163) completed successfully
+for revision `11b5142b3ea47fe624e4460db1fc5ec13e3e98c6`: all 263 jobs passed, including
+256 SoftHSM batches and the four Windows/Linux compiler configurations.
+The run used Fe11-sys revision `60643d5beffc7baf12b588cf0ea60a04bb147d53`
+and the five sealed 0.2.1 packages identified by that checkout's composition.
+
+The reconciliation records 99,671 observations and
+99,575 scenario bodies exercised. Qualification remains partial:
+360 observations are explicitly not qualified, and
+120 coordinates lack declared prerequisites. GOST remains
+unavailable because the pinned upstream implementation does not compile with
+its declared interface. Accepted CI classifications retain the raw outcomes:
+
+| Raw outcome | CI classification | Observations |
+|---|---|---:|
+| FAIL | DOCUMENTED_DIVERGENCE | 7,479 |
+| FAIL | DOCUMENTED_PREREQUISITE | 96 |
+| FAIL | NOT_QUALIFIED | 5 |
+| PASS | NOT_QUALIFIED | 308 |
+| PASS | PASS | 91,783 |
+
+The run records actual module/dependency image hashes separately from the
+historical canonical identities used for semantic comparison. Documented
+divergences and unqualified cases are not reported as successful cryptographic
+operations. Qualification flags are independent of the CI classification:
+a raw PASS may still be marked not qualified. The documented prerequisite
+failures in the table are attempted preparations, separate from coordinates
+excluded before execution. One complete campaign is recorded for this composition.
+
+This report and the final HTML/archive metadata were updated after the run.
+The five Cargo archives, product and test sources, examples, compiler inputs
+and acceptance policies are unchanged from the executed revision. Later
+executable changes require their own validation; earlier results below remain
+attributed to their original versions.
 
 
 Fe11 interfaces with PKCS#11 modules selected by the application. An interoperability
@@ -79,8 +108,8 @@ The current source compiler matrix targets Rust 1.87.0 and 1.100.0 on x86_64-unk
 x86_64-pc-windows-msvc. The library, raw bindings, verification ABI and optional
 verification engine are compiled; public examples and documentation are checked.
 The current engine recipe selects static OpenSSL 3.5.10 with native symbol
-inspection. Validation of these dependency changes is pending; the 0.2.0
-results above do not cover them.
+inspection. The 0.2.1 campaign above validates these dependency changes on
+the stated configurations; the historical 0.2.0 results remain separate.
 
 The `fe11-tests` package selects the matching Fe11 version. Its local tests
 exercise Rust API contracts. On Linux, its native worker exercises PKCS#11
