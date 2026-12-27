@@ -52,7 +52,7 @@ hashing through an explicitly loaded component. Its private static OpenSSL build
 provides the software algorithms; PKCS#11 operations continue to use the application's
 selected native module. See [engine services, supported algorithms and deployment](verify-engine/README.md).
 
-## Previous release: 0.1.1
+## Earlier releases
 
 Version 0.1.1 corrected session coordination for searches, authentication and
 simultaneous classic cryptographic operations. Each accepted operation retained
@@ -64,7 +64,8 @@ and the added public methods.
 
 The release added a separately packaged public test suite and GitHub validation
 with Rust 1.81 and 1.100. That release used verification packages and raw bindings at
-0.1.0; version 0.2.0 aligns all components at 0.2.0. Documentation for
+0.1.0; version 0.2.0 aligned all components at 0.2.0. Documentation for
+[0.2.0](https://borealcryptosystems.github.io/fe11/0.2.0/),
 [0.1.1](https://borealcryptosystems.github.io/fe11/0.1.1/) and
 [0.1.0](https://borealcryptosystems.github.io/fe11/0.1.0/) remains available.
 
