@@ -2,7 +2,7 @@
 
 The suite exercises Fe11 through its public Rust API. Local contracts run without
 a PKCS#11 module; native cases use real SoftHSM modules and disposable tokens.
-Rust 1.81 is the minimum compiler and Rust 1.100 is the second validation target.
+Rust 1.87 is the minimum compiler and Rust 1.100 is the second validation target.
 
 Native cases run in separate processes, one parameter tuple per process. Token
 provisioning completes in a separate process before a case starts. The runner

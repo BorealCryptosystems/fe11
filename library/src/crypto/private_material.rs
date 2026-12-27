@@ -74,7 +74,7 @@ const ED448: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.101.113");
 struct PrivateKeyInfo<'a> {
     version: u8,
     algorithm: AlgorithmIdentifierRef<'a>,
-    private_key: OctetStringRef<'a>,
+    private_key: &'a OctetStringRef,
 }
 #[derive(Sequence)]
 struct RsaPrivate<'a> {
@@ -91,7 +91,7 @@ struct RsaPrivate<'a> {
 #[derive(Sequence)]
 struct EcPrivate<'a> {
     version: u8,
-    private_key: OctetStringRef<'a>,
+    private_key: &'a OctetStringRef,
     #[asn1(context_specific = "0", tag_mode = "EXPLICIT", optional = "true")]
     parameters: Option<ObjectIdentifier>,
     #[asn1(context_specific = "1", tag_mode = "EXPLICIT", optional = "true")]
@@ -251,7 +251,7 @@ pub(crate) fn parse_pkcs8<'a>(
                 )));
             }
 
-            let seed = OctetStringRef::from_der(key.private_key.as_bytes()).map_err(|_| {
+            let seed = <&OctetStringRef>::from_der(key.private_key.as_bytes()).map_err(|_| {
                 Error::Rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEdwardsNestedOctetString,
                 ))

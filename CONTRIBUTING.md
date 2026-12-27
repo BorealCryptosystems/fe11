@@ -16,7 +16,7 @@ Contributions are reviewed under Apache-2.0; preserve applicable third-party not
 
 ## Local validation
 
-Use Rust 1.81 and 1.100 for compatibility checks. From a clean checkout, run the
+Use Rust 1.87 and 1.100 for compatibility checks. From a clean checkout, run the
 public build/documentation driver described in [BUILDING.txt](BUILDING.txt).
 Run the local API contracts with `cargo test --locked -p fe11-tests --test local`.
 On Linux, the [SoftHSM suite](fe11-tests/tests/README.md) uses disposable tokens.
@@ -42,7 +42,7 @@ Fe11-sys version, provide its matching checkout with Cargo configuration:
 after `clippy` and before the `--` separator so that it reaches Clippy's Cargo
 subprocess.
 
-Use Rust 1.81 and the newer toolchain pinned in CI. Native build prerequisites
+Use Rust 1.87 and the newer toolchain pinned in CI. Native build prerequisites
 are the same as for a normal build. The checks do not execute PKCS#11 operations.
 CI preserves compiler messages in `clippy.json`, including non-gating warnings.
 A successful gate does not mean that every Clippy warning has been eliminated.

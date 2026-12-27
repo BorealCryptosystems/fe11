@@ -1,5 +1,18 @@
 # Interoperability reporting
 
+## Version 0.2.1
+
+The compiler axes are Rust 1.87 and 1.100 on Windows x86_64 MSVC and Linux
+x86_64 GNU. The five component packages use version 0.2.1. The dependency
+update selects OpenSSL 3.5.10; its two open findings are recorded in SECURITY.md.
+
+The complete acceptance campaign for this source composition is pending.
+Earlier campaign results below identify their own sources and are not results
+for 0.2.1. The acceptance policy retains raw verdicts, complete observations and
+actual native image identities. GOST remains unavailable: the pinned upstream
+SoftHSM GOST implementation does not compile with its declared interface.
+
+
 Fe11 interfaces with PKCS#11 modules selected by the application. An interoperability
 result describes a particular package, module, platform, mechanism, key and set of
 parameters. Include those details when reporting a result or an unexpected behavior.
@@ -30,7 +43,7 @@ PKCS#11 specifies the expected semantics; another wrapper is an independent
 observation of the same native interface.
 
 The supported ABI profiles are Linux x86_64 GNU and Windows x86_64 MSVC, with
-Rust 1.81 minimum. [CONTRACTS.md](CONTRACTS.md) describes effects and lifetimes;
+Rust 1.87 minimum. [CONTRACTS.md](CONTRACTS.md) describes effects and lifetimes;
 [BUILDING.txt](BUILDING.txt) gives build requirements and
 [error recovery](library/docs/error-recovery.md) describes retained owners.
 
@@ -39,7 +52,8 @@ Rust 1.81 minimum. [CONTRACTS.md](CONTRACTS.md) describes effects and lifetimes;
 [GitHub Actions run 46923894049](https://github.com/BorealCryptosystems/fe11/actions/runs/46923894049)
 completed successfully for source revision
 `7a059c1faf12ff0982496a797d28b09891faad93`: all 263 jobs completed, including
-256 native batches and the four Linux/Windows compiler configurations below.
+256 native batches and four Linux/Windows compiler configurations with Rust
+1.81.0 and 1.100.0, using OpenSSL 3.5.9.
 The run used Fe11-sys revision `7fb50592b9f313c175f2ed2d95536f9d21ffc9ba`.
 Its build reports include successful Clippy and documentation checks.
 
@@ -61,10 +75,12 @@ their result supplements, rather than replaces, the native campaign above.
 
 ## Public validation matrix
 
-The compiler matrix is Rust 1.81.0 and 1.100.0 on x86_64-unknown-linux-gnu and
+The current source compiler matrix targets Rust 1.87.0 and 1.100.0 on x86_64-unknown-linux-gnu and
 x86_64-pc-windows-msvc. The library, raw bindings, verification ABI and optional
 verification engine are compiled; public examples and documentation are checked.
-The engine recipe uses static OpenSSL 3.5.9 with native symbol inspection.
+The current engine recipe selects static OpenSSL 3.5.10 with native symbol
+inspection. Validation of these dependency changes is pending; the 0.2.0
+results above do not cover them.
 
 The `fe11-tests` package selects the matching Fe11 version. Its local tests
 exercise Rust API contracts. On Linux, its native worker exercises PKCS#11

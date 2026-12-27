@@ -89,19 +89,19 @@ fn certificate_fields(der: &[u8]) -> Result<CertificateFields> {
             crate::ObjectMutationRejection::NoncanonicalCertificate,
         )));
     }
-    let tbs = certificate.tbs_certificate;
+    let tbs = certificate.tbs_certificate();
     Ok(CertificateFields {
-        subject: tbs.subject.to_der().map_err(|_| {
+        subject: tbs.subject().to_der().map_err(|_| {
             Error::Rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::SubjectEncoding,
             ))
         })?,
-        issuer: tbs.issuer.to_der().map_err(|_| {
+        issuer: tbs.issuer().to_der().map_err(|_| {
             Error::Rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::IssuerEncoding,
             ))
         })?,
-        serial: tbs.serial_number.to_der().map_err(|_| {
+        serial: tbs.serial_number().to_der().map_err(|_| {
             Error::Rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::SerialEncoding,
             ))
@@ -110,7 +110,7 @@ fn certificate_fields(der: &[u8]) -> Result<CertificateFields> {
 }
 fn type_oid(der: &[u8]) -> Result<()> {
     if !der.is_empty() {
-        let oid = ObjectIdentifier::from_der(der).map_err(|_| {
+        let oid: ObjectIdentifier = ObjectIdentifier::from_der(der).map_err(|_| {
             Error::Rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DataTypeOid,
             ))

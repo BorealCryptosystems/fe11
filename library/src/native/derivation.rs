@@ -12,7 +12,7 @@ use crate::{
     symmetric::memory::{Buffer, Credit},
     Error, NativeHkdfSalt, NativeKeyDerivation, Result, Session,
 };
-use crypto_bigint::subtle::ConstantTimeEq;
+use subtle::ConstantTimeEq;
 use fe11_sys::*;
 use std::mem::size_of;
 

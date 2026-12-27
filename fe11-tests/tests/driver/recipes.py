@@ -5,7 +5,7 @@ import argparse
 import json
 from recipe_support import Build, digest, extract
 
-OPENSSL_SHA = "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+OPENSSL_SHA = "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 SQLITE_SHA3 = "b6ced585c750916b1052667239a12c25a7ff34e7f06e1e6e01ecb0427657d9c4"
 SOFTHSM_SHA = "4a13de4512cbfcc29b6cc674f2f5f56972ab82c4081e8d25c486c96792718ee8"
 GOST_SHA = "71c329a31646f4308a7b20ee4cd6192027730a754cd81cca3a724f5bf471363f"

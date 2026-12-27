@@ -167,7 +167,7 @@ fn public_encoding(
     };
     let point = if ec {
         Some(
-            OctetStringRef::from_der(bytes.as_bytes())
+            <&OctetStringRef>::from_der(bytes.as_bytes())
                 .map_err(|_| Failure::Oracle("selection_native_point_der"))?,
         )
     } else {

@@ -1,7 +1,7 @@
 # Select software public-key verification
 
 Build `fe11-verify-engine` for the application's target with the documented
-[OpenSSL prerequisites](https://borealcryptosystems.github.io/fe11/0.2.0/verify-engine/README.html). Deploy the resulting
+[OpenSSL prerequisites](https://borealcryptosystems.github.io/fe11/0.2.1/verify-engine/README.html). Deploy the resulting
 DLL or shared object and establish its expected SHA-256 through your authenticated
 deployment manifest. The engine performs explicit software hashing and public-key
 signature verification; native signing remains at the PKCS#11 module.
@@ -78,7 +78,7 @@ The software route is explicitly selected. A failed native verification does not
 automatically select it. Retain the engine image for its documented lifetime and
 respect the synchronous ABI's no-reentry precondition when using its C interface.
 Independent calls may use different threads. See the engine's
-[detailed services and ownership contract](https://borealcryptosystems.github.io/fe11/0.2.0/verify-engine/README.html) and
-[ABI reference](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11_verify_engine_api/index.html).
+[detailed services and ownership contract](https://borealcryptosystems.github.io/fe11/0.2.1/verify-engine/README.html) and
+[ABI reference](https://borealcryptosystems.github.io/fe11/0.2.1/api/fe11_verify_engine_api/index.html).
 
 [All How To guides](index.md)

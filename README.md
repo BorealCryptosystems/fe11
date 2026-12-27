@@ -1,4 +1,7 @@
-# Fe11 0.2.0
+# Fe11
+
+Version 0.2.1 updates the security dependencies and requires Rust 1.87.
+See the [changelog](CHANGELOG.md) for dependency and compatibility details.
 
 [![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
 
@@ -18,28 +21,29 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](library/docs/resources.md).
 
-The [validation record](VALIDATION.md#version-020) identifies the exact source
+The [validation record](VALIDATION.md#version-021) identifies the exact source
 revisions, completed checks and scope of interoperability validation.
 
 ## Packages and installation
 
 | Package | Version | Purpose |
 | --- | --- | --- |
-| `fe11` | 0.2.0 | Rust PKCS#11 API with owned sessions, objects and operations |
-| `fe11-tests` | 0.2.0 | Public API contracts, native scenarios and attributed reference vectors |
-| `fe11-verify-engine-api` | 0.2.0 | C ABI shared with the optional verification component |
-| `fe11-verify-engine` | 0.2.0 | Software public-key signature verification and hashing |
-| `fe11-sys` | 0.2.0 | Raw bindings, maintained in the [Fe11-sys repository](https://github.com/BorealCryptosystems/fe11-sys) |
+| `fe11` | 0.2.1 | Rust PKCS#11 API with owned sessions, objects and operations |
+| `fe11-tests` | 0.2.1 | Public API contracts, native scenarios and attributed reference vectors |
+| `fe11-verify-engine-api` | 0.2.1 | C ABI shared with the optional verification component |
+| `fe11-verify-engine` | 0.2.1 | Software public-key signature verification and hashing |
+| `fe11-sys` | 0.2.1 | Raw bindings, maintained in the [Fe11-sys repository](https://github.com/BorealCryptosystems/fe11-sys) |
 
-Add the library to your application's `Cargo.toml`:
+Use version 0.2.1 (Rust 1.87 minimum) in your application's
+`Cargo.toml`:
 
 ```toml
 [dependencies]
-fe11 = "0.2.0"
+fe11 = "0.2.1"
 ```
 
-Supported targets are Linux x86_64 GNU and Windows x86_64 MSVC; minimum Rust is
-**1.81**. The module's ABI must match the selected profile. See
+Building these sources requires **Rust 1.87**. Supported
+targets remain Linux x86_64 GNU and Windows x86_64 MSVC. The module's ABI must match the selected profile. See
 [BUILDING.txt](BUILDING.txt) and [getting started](library/docs/getting-started.md).
 The default workspace build selects the library.
 
@@ -66,10 +70,10 @@ with Rust 1.81 and 1.100. That release used verification packages and raw bindin
 
 ## Documentation
 
-Browse the [0.2.0 documentation](https://borealcryptosystems.github.io/fe11/0.2.0/)
-and its [API reference](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/index.html).
+The [0.2.1 documentation](https://borealcryptosystems.github.io/fe11/0.2.1/)
+and its [API reference](https://borealcryptosystems.github.io/fe11/0.2.1/api/fe11/index.html).
 The [API reference guide](API-REFERENCE.md) also explains local generation.
-The source documentation is also directly accessible here:
+The source documentation is directly accessible here:
 
 - [How To: detailed usage recipes](library/docs/how-to/index.md), including
   [ML-DSA and SLH-DSA](library/docs/how-to/pqc-signatures.md),
@@ -85,7 +89,7 @@ The source documentation is also directly accessible here:
 
 ## Public validation
 
-The compiler matrix covers Rust 1.81 and 1.100 on Linux x86_64 GNU and Windows
+The compiler matrix covers Rust 1.87 and 1.100 on Linux x86_64 GNU and Windows
 x86_64 MSVC. The [fe11-tests package](fe11-tests/README.md) provides local API
 contracts and native scenarios. Linux CI runs the native suite on disposable
 SoftHSM tokens with file and database storage and both selected interface profiles.

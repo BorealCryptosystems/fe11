@@ -32,7 +32,7 @@ impl ClientId {
                     crate::ModuleLifecycleRejection::RuntimeClientIdentityExhausted,
                 ),
             ))?;
-            // Keep the checked update compatible with the Rust 1.81 minimum.
+            // Reject counter exhaustion without changing the stored identity.
             // A lost race retries from the observed value, never reuses an ID.
             match next.compare_exchange_weak(
                 previous,

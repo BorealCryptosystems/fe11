@@ -133,7 +133,8 @@ impl<'a> VerificationInput<'a> {
                 // RustCrypto emits the header; no alternate DER encoder is used.
                 let mut header = [0u8; 2 + std::mem::size_of::<usize>()];
                 let point = if curve.octet_string {
-                    let encoded = der::Header::new(der::Tag::OctetString, curve.point.len())
+                    let encoded = der::Length::try_from(curve.point.len())
+                        .map(|length| der::Header::new(der::Tag::OctetString, length))
                         .and_then(|value| value.encode_to_slice(&mut header))
                         .map_err(|_| Error::Rejected(curve.encoding_error))?;
                     crate::attributes::ByteParts::joined(encoded, curve.point)?

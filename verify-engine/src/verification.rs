@@ -102,7 +102,7 @@ impl Parameters {
                         I::ED448_PREHASH => (b"Ed448ph\0", b"ED448\0"),
                         _ => return Err(Failure::InvalidRequest),
                     };
-                // OpenSSL 3.5.9 curve25519.c rejects csflag with an empty
+                // OpenSSL 3.5.10 curve25519.c rejects csflag with an empty
                 // context at verification time. Report that engine limitation
                 // during the probe, not a false cryptographic mismatch later.
                 // Core PKCS#11 Ed25519ctx still accepts the normative empty form.

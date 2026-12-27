@@ -1,15 +1,15 @@
-Fe11 0.2.0 — building from source
+Fe11 0.2.1 — building from source
 ================================
 
-Minimum Rust version: 1.81. Supported targets: Linux x86_64 GNU and Windows
+Minimum Rust version: 1.87. Supported targets: Linux x86_64 GNU and Windows
 x86_64 MSVC with the Windows SDK. The workspace contains library, fe11-tests,
 verify-engine-api and verify-engine. The fe11-sys package has its own repository.
 Direct dependencies are pinned; registry access or a complete cache is required.
 
 From the workspace root:
 
-  cargo +1.81.0 build --release -p fe11
-  cargo +1.81.0 doc -p fe11 --no-deps
+  cargo +1.87.0 build --release -p fe11
+  cargo +1.87.0 doc -p fe11 --no-deps
 
 To develop against an adjacent fe11-sys checkout, add this local override to
 the root Cargo.toml of fe11:
@@ -17,7 +17,7 @@ the root Cargo.toml of fe11:
   [patch.crates-io]
   fe11-sys = { path = "../fe11-sys" }
 
-Keep this development override in the local workspace. All five packages use version 0.2.0. Before registry publication, use the
+Keep this development override in the local workspace. All five packages use version 0.2.1. Before registry publication, use the
 matching fe11-sys checkout or the sealed candidate composition described in
 ci/PACKAGING.md. The engine API uses a
 workspace path together with its declared registry version.
@@ -34,12 +34,12 @@ verify-engine is a separate cdylib providing public-key signature verification
 and hashing. The application explicitly loads and selects it. The commands
 above build the core; a --workspace build also selects the engine.
 
-The engine uses a dedicated static OpenSSL build. Obtain openssl-3.5.9.tar.gz
+The engine uses a dedicated static OpenSSL build. Obtain openssl-3.5.10.tar.gz
 from the OpenSSL project (source URL in SBOM.json) and verify its SHA-256:
-603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a.
-Corresponding notices are in LICENSES/third-party/openssl-native-3.5.9/.
+809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03.
+Corresponding notices are in LICENSES/third-party/openssl-native-3.5.10/.
 This version identifies the supplied build recipe. The component requires
-the OpenSSL 3.5+ API within major version 3.
+the OpenSSL 3.5.10+ API within major version 3.
 
 Extract the archive into a working directory of your choice. Follow its
 INSTALL.md and NOTES-WINDOWS.md/NOTES-UNIX.md for native tool prerequisites.
@@ -57,7 +57,7 @@ Set these environment variables before building the component:
 
 Then, from the Fe11 workspace root:
 
-  cargo +1.81.0 build --release -p fe11-verify-engine
+  cargo +1.87.0 build --release -p fe11-verify-engine
 
 build.rs checks the headers, configuration options and selected archives.
 On Linux, its linker options are scoped to this cdylib. Final binary inspection
@@ -66,7 +66,7 @@ must establish local symbol binding and static linkage of OpenSSL.
 Documentation and validation
 ----------------------------
 
-The public CI builds Fe11 on Windows and Linux with Rust 1.81.0 and 1.100.0.
+The public CI builds Fe11 on Windows and Linux with Rust 1.87.0 and 1.100.0.
 The Linux native jobs run the fe11-tests package against the pinned SoftHSM
 runtime. Each compiler, object store and interface has 32 partitions. The
 reconciliation job checks every declared case against the partition reports.
@@ -81,7 +81,7 @@ without loading a module. Autonomous Rust snippets execute as doctests.
 Run a complete build job locally using Python 3.11 or later, a clean checkout,
 the platform's native build tools and a fresh absolute working directory:
 
-  python ci/scripts/job.py build --rust 1.81.0 --root <new absolute directory>
+  python ci/scripts/job.py build --rust 1.87.0 --root <new absolute directory>
 
 Select 1.100.0 for the current compiler job. Linux jobs target Ubuntu 24.04;
 Windows jobs require x64 MSVC and Perl. The script downloads official Rust

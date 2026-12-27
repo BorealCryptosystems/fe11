@@ -15,7 +15,7 @@ use x509_cert::spki::AlgorithmIdentifierRef;
 #[derive(Sequence)]
 struct DigestInfo<'a> {
     algorithm: AlgorithmIdentifierRef<'a>,
-    digest: OctetStringRef<'a>,
+    digest: &'a OctetStringRef,
 }
 /// Explicit PSS parameters. Message hash, MGF1 hash and salt length are independent.
 /// The PKCS11 mechanism fixes the RFC8017 trailer to 0xbc.

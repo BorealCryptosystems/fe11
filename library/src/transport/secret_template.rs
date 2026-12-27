@@ -52,7 +52,7 @@ impl NativeSecretTemplate {
         self.native.as_mut_ptr()
     }
     pub(crate) fn unchanged(&self) -> bool {
-        use crypto_bigint::subtle::{Choice, ConstantTimeEq};
+        use subtle::{Choice, ConstantTimeEq};
         let mut secret_equal = Choice::from(1);
         for ((_, component), witness) in self.inner.components.iter().zip(&self.secret_witnesses) {
             secret_equal &= component.as_slice().ct_eq(witness.as_slice());

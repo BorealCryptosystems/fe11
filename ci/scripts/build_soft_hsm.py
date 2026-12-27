@@ -17,7 +17,7 @@ from recipes import build_dependencies, build_module
 REVISION = "7380895665c3094a6f57640085bee97dcfeb1496"
 SOURCES = {
     "sqlite.tar.gz": "https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz",
-    "openssl.tar.gz": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
+    "openssl.tar.gz": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
     "softhsm.tar.gz": f"https://codeload.github.com/softhsm/SoftHSMv2/tar.gz/{REVISION}",
 }
 

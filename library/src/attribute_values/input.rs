@@ -4,7 +4,7 @@ use super::storage::erase_descriptors;
 use super::{AttributeBytes, AttributeLayout, AttributeType};
 use crate::symmetric::memory::{Budget, Credit};
 use crate::{bounds, Error, Result};
-use crypto_bigint::subtle::{Choice, ConstantTimeEq};
+use subtle::{Choice, ConstantTimeEq};
 use fe11_sys::*;
 use std::{mem::size_of, sync::Arc};
 

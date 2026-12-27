@@ -1,8 +1,8 @@
 # Candidate package composition
 
 The five packages form one versioned source composition: `fe11`, `fe11-sys`,
-`fe11-verify-engine-api`, `fe11-verify-engine` and `fe11-tests`, all at 0.2.0.
-Rust 1.81 remains the minimum supported compiler. Packaging uses Cargo 1.100's
+`fe11-verify-engine-api`, `fe11-verify-engine` and `fe11-tests`, all at 0.2.1.
+Rust 1.87 remains the minimum supported compiler. Packaging uses Cargo 1.100's
 workspace packaging support; it does not change the minimum compiler version.
 
 ## Assemble the sources
@@ -14,7 +14,7 @@ subdirectory. Add that fifth member to the staging workspace. Preserve all
 workspace package metadata, profiles, features and third-party dependencies.
 
 In the staging manifests of `library` and `fe11-tests`, project the fe11-sys
-dependency to `{ version = "=0.2.0", path = "../fe11-sys" }`. Preserve any other
+dependency to `{ version = "=0.2.1", path = "../fe11-sys" }`. Preserve any other
 dependency fields. These are the only member-manifest projections. Record the
 original and projected manifests and the source identities of both repositories.
 The public repositories retain their separate roots.
@@ -97,14 +97,14 @@ package checks; the native validation record retains its own exact source identi
 
 Merge the reviewed sources into `main` before publishing to crates.io: relative
 README links there resolve against the repository default branch. Create matching
-`v0.2.0` tags in the Fe11 and Fe11-sys repositories. Attach all three ZIPs
+`v0.2.1` tags in the Fe11 and Fe11-sys repositories. Attach all three ZIPs
 (the Fe11 sources, Fe11-sys sources and documentation site) to the **Fe11**
-repository's `v0.2.0` release, at the URLs recorded in the manifest. The Fe11-sys
+repository's `v0.2.1` release, at the URLs recorded in the manifest. The Fe11-sys
 release can link to its source ZIP there. ZIP assets are not stored in Git.
-`distribution/0.2.0/MANIFEST.json` distinguishes repository files from downloadable
+`distribution/0.2.1/MANIFEST.json` distinguishes repository files from downloadable
 assets; its checksum files use those respective locations.
 
-Deploy and verify the 0.2.0 site following [the hosting guide](../docs/HOSTING.md)
+Deploy and verify the 0.2.1 site following [the hosting guide](../docs/HOSTING.md)
 before exposing its links through crates.io. Check the versioned validation link
 and migration guide after the tags exist. Publish in dependency order, waiting
 for each version to become available from the registry:
@@ -119,3 +119,13 @@ After all five versions are available, perform the `mode: published` transition
 described above and verify registry checksums and dependency origins. A successful
 branch check does not itself create a tag, release, registry publication or Pages
 deployment. Each publication operation is a separate maintainer action.
+
+## Preparing a subsequent source update
+
+The checked-in 0.2.1 archives and composition are published historical artifacts.
+Source changes do not update their seal. Select the next common version for all
+five packages before assembling or validating new archives, and update the
+version constants and exact inter-package constraints together. Use the matching
+local fe11-sys checkout in the staging projection above, including its Rust 1.87
+metadata; the published 0.2.1 registry artifact does not prove that source change.
+The input gate deliberately rejects changed sources against the old seal.

@@ -15,7 +15,7 @@ The [API reference](API-REFERENCE.md) provides the public declarations and metho
 | `verify-engine` | Explicitly selected software verification and hashing component |
 | `fe11-sys`, in its own repository | Raw PKCS#11 declarations and ABI layouts |
 
-Rust **1.81** is the minimum. The workspace default selects the library; `--workspace` includes the optional engine. Build the library with:
+Rust **1.87** is the minimum. The workspace default selects the library; `--workspace` includes the optional engine. Build the library with:
 
 ```text
 cargo build -p fe11 --release

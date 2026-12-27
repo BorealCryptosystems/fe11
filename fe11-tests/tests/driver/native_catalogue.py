@@ -15,7 +15,7 @@ def sha(path):
 
 def catalogue():
     contexts = {f"linux.{rust}.openssl-{recipe}.{store}.{interface}"
-                for rust in ("1.81.0", "1.100.0") for recipe in ("full", "gost")
+                for rust in ("1.87.0", "1.100.0") for recipe in ("full", "gost")
                 for store in ("file", "db") for interface in ("Standard32", "Legacy240")}
     cases = {}
     known = {sha(path): path.name for path in HERE.glob("*.py")}

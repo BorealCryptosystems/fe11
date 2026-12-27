@@ -31,3 +31,12 @@ image lifetime and checks the interface. The application owns the preceding load
 and its integrity policy; Fe11 performs no late integrity attestation on that route.
 
 Security fixes and their affected versions will be documented publicly.
+
+## Native dependency findings
+
+The current source recipes select official OpenSSL 3.5.10. Two known findings
+remain open: **CVE-2026-95690** (DTLS reassembly memory exhaustion) and
+**CVE-2026-120664** (RFC 3779 path-validation CPU cost). They remain part of the
+dependency inventory regardless of which APIs an application uses. This update
+does not claim a clean vulnerability scan. Consumers building a different native
+version must inventory and audit their actual linked dependency.

@@ -21,13 +21,13 @@ def main():
     total = sum(counts[axis] for axis in axes)
     if (len(rows) != 256 or len({group(r) for r in rows}) != len(rows)
             or len(axes) != 8 or total != 99791):
-        raise ValueError("Unexpected native test matrix for Fe11 0.2.0")
+        raise ValueError("Unexpected native test matrix for Fe11 0.2.1")
     for axis in axes:
         numbers = sorted(r["shard"] for r in rows if context(r) == axis)
         if numbers != list(range(SHARDS)) or not counts[axis]:
             raise ValueError(f"Incomplete partition plan: {axis}")
     for package in (ROOT / "library", suite):
-        if tomllib.loads((package / "Cargo.toml").read_text())["package"]["version"] != "0.2.0":
+        if tomllib.loads((package / "Cargo.toml").read_text())["package"]["version"] != "0.2.1":
             raise ValueError("Wrong package version")
     qualification = qualification_policy()
     domains = json.loads(Path(__file__).with_name("native-ecdh-domains.json").read_text())["domains"]

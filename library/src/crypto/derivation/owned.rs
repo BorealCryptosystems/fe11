@@ -140,7 +140,7 @@ fn with_weierstrass_spki<T>(
     point: &[u8],
     encode: impl FnOnce(SubjectPublicKeyInfoRef<'_>) -> Result<T>,
 ) -> Result<T> {
-    let oid = ObjectIdentifier::from_der(curve.curve().domain().oid_der).map_err(|_| {
+    let oid: ObjectIdentifier = ObjectIdentifier::from_der(curve.curve().domain().oid_der).map_err(|_| {
         Error::Rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::AgreementOid,
         ))
@@ -159,10 +159,11 @@ fn with_weierstrass_spki<T>(
 }
 
 fn weierstrass_material_size(curve: AgreementCurve) -> Result<usize> {
-    // The closed curve catalogue represents each coordinate in U576. Only
-    // the selected width enters DER length calculation; these initialized
-    // stack bytes are never treated as an observed key or passed to C.
-    let sizing_point = [0u8; 1 + 2 * std::mem::size_of::<crypto_bigint::U576>()];
+    // The sizing buffer reserves 72 bytes per coordinate. Every domain in
+    // the closed catalogue fits; only its width enters DER sizing. These
+    // initialized bytes are never treated as an observed key or passed to C.
+    const COORDINATE_CAPACITY: usize = 72;
+    let sizing_point = [0u8; 1 + 2 * COORDINATE_CAPACITY];
     let width = 1 + 2 * curve.curve().domain().width;
     let point =
         sizing_point
@@ -185,7 +186,7 @@ fn weierstrass_material_size(curve: AgreementCurve) -> Result<usize> {
 }
 
 fn observe_weierstrass(curve: AgreementCurve, raw: &[u8], output: &mut [u8]) -> Result<()> {
-    let point = OctetStringRef::from_der(raw).map_err(|_| {
+    let point = <&OctetStringRef>::from_der(raw).map_err(|_| {
         Error::Rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::AgreementNativePointDer,
         ))

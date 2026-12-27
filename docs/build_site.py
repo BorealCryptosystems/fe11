@@ -14,7 +14,7 @@ import shutil
 import subprocess
 from urllib.parse import unquote, urlsplit
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 SITE = "https://borealcryptosystems.github.io/fe11/"
 STYLE = """<style>
 :root{color-scheme:light dark;--accent:#176e69;--border:#c5d5d3}
@@ -60,12 +60,12 @@ def main():
             parser.error("API tree must contain all four crate indexes")
     if any(p.is_symlink() for p in api.rglob("*")):
         parser.error("API tree must contain regular files and directories")
-    if (any(not (previous / v / "api/fe11/index.html").is_file() for v in ("0.1.0", "0.1.1")) or
+    if (any(not (previous / v / "api/fe11/index.html").is_file() for v in ("0.1.0", "0.1.1", "0.2.0")) or
             any(p.is_symlink() for p in previous.rglob("*"))):
-        parser.error("Previous site must contain the original 0.1.0 and 0.1.1 documentation")
+        parser.error("Previous site must contain the original 0.1.0, 0.1.1 and 0.2.0 documentation")
     version = output / VERSION
     version.mkdir(parents=True)
-    for old_version in ("0.1.0", "0.1.1"):
+    for old_version in ("0.1.0", "0.1.1", "0.2.0"):
         shutil.copytree(previous / old_version, output / old_version)
     shutil.copytree(api, version / "api")
     shutil.copytree(repo / "library/examples/how_to", version / "library/examples/how_to")
@@ -149,11 +149,12 @@ def main():
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<title>Fe11 documentation</title>' + STYLE + '<body><h1>Fe11 documentation</h1>'
         '<p>Rust PKCS#11 interfaces, usage recipes and API reference.</p>'
-        '<p><a href="0.2.0/index.html">Fe11 0.2.0 documentation</a> · '
+        '<p><a href="0.2.1/index.html">Fe11 0.2.1 documentation</a> · '
+        '<a href="0.2.0/index.html">Fe11 0.2.0 documentation</a> · '
         '<a href="0.1.1/index.html">Fe11 0.1.1 documentation</a> · '
         '<a href="0.1.0/index.html">Fe11 0.1.0 documentation</a></p>'
-        '<p><a href="0.2.0/library/docs/how-to/index.html">How To</a> · '
-        '<a href="0.2.0/api/index.html">API reference</a></p></body></html>', encoding="utf8")
+        '<p><a href="0.2.1/library/docs/how-to/index.html">How To</a> · '
+        '<a href="0.2.1/api/index.html">API reference</a></p></body></html>', encoding="utf8")
     # Only the known, newly-created renderer scratch directory is removed.
     if work.resolve().parent != output:
         raise ValueError("Unexpected scratch location")

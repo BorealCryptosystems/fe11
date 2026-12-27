@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.1 — Unreleased
+
+### Breaking build requirements
+
+- Raise the minimum Rust version to 1.87 across the five packages; retain
+  Rust 1.100 as the second validation toolchain.
+- Require OpenSSL 3.5.10 or later within major version 3 when building the
+  optional verification engine. The supplied recipe selects exactly 3.5.10.
+
+### Breaking API type identity
+
+- `PqcAlgorithm::oid()` now returns `ObjectIdentifier<39>` from const-oid
+  0.10 (through der 0.8). Its OID bytes and capacity are unchanged, but this
+  type is distinct from const-oid 0.9's `ObjectIdentifier`. Consumers that name
+  that type must update their dependency and type annotations together.
+
+### Dependency maintenance
+
+- Replace crypto-bigint with direct subtle 2.6.1 for constant-time comparisons;
+  preserve the existing curve-sizing capacity and comparison behavior.
+- Update x509-cert to 0.3.2 and der to 0.8.3 with their matching SPKI/OID
+  dependencies. Preserve certificate attribute extraction and borrowed key
+  encodings. Canonical short OIDs accepted by the updated codec are supported.
+- Update the private native recipes to official OpenSSL 3.5.10. The known
+  findings CVE-2026-95690 and CVE-2026-120664 remain open; see SECURITY.md.
+
 ## 0.2.0 — 2026-12-02
 
 ### Breaking changes

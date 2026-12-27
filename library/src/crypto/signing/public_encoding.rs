@@ -36,7 +36,7 @@ impl<'a> PublicEncoding<'a> {
         let point = if algorithm.curve().is_some()
             || semantics.point_encoding == crate::EdwardsPointEncoding::DerOctetString
         {
-            let point = OctetStringRef::from_der(encoded).map_err(|_| {
+            let point = <&OctetStringRef>::from_der(encoded).map_err(|_| {
                 Error::Rejected(crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NativePointDer,
                 ))

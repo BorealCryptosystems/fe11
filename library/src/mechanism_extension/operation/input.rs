@@ -6,7 +6,7 @@ use crate::{
     symmetric::memory::{Buffer, Credit, UnboundBuffer},
     Error, Result,
 };
-use crypto_bigint::subtle::ConstantTimeEq;
+use subtle::ConstantTimeEq;
 use fe11_sys::{CK_BYTE_PTR, CK_ULONG};
 
 pub(super) fn checked_length(
