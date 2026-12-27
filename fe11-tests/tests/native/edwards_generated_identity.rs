@@ -16,9 +16,9 @@ pub(super) fn check<W: Write>(
 ) -> std::result::Result<(), Failure> {
     let mut identity_matches = true;
     for (key, name) in [
-        (pair.public.native(), "generated_edwards_public_parameters"),
+        (pair.public().native(), "generated_edwards_public_parameters"),
         (
-            pair.private.native(),
+            pair.private().native(),
             "generated_edwards_private_parameters",
         ),
     ] {
@@ -62,7 +62,7 @@ pub(super) fn check<W: Write>(
     // as a length mismatch, rather than hidden behind BUFFER_TOO_SMALL. They do
     // not authorize stripping a prefix: PKCS#11 specifies raw RFC8032 bytes.
     let value = session.read_flat_attribute(
-        pair.public.native(),
+        pair.public().native(),
         StandardAttribute::EC_POINT,
         FlatAttributeReadPlan::Buffer {
             capacity: width + 2,

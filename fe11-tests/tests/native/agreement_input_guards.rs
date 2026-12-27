@@ -87,10 +87,10 @@ pub fn execute<W: Write>(
             return Err(Failure::Input("agreement_guard_owner"));
         };
         if action.starts_with("kdf-") {
-            let key = &pair
+            let key = pair
                 .as_ref()
                 .ok_or(Failure::Input("agreement_kdf_pair"))?
-                .private;
+                .private();
             kdf::refused(session, key, bytes, action, &mut objects, &mut report)?;
         } else {
             let before = module.call_counts()?;
@@ -100,10 +100,10 @@ pub fn execute<W: Write>(
                     KeyDerivationRejection::MontgomeryPublicCoordinateWidth,
                 )
             } else {
-                let key = &pair
+                let key = pair
                     .as_ref()
                     .ok_or(Failure::Input("agreement_guard_pair"))?
-                    .private;
+                    .private();
                 let peer = AgreementPeer::from_spki(AgreementCurve::P384, bytes)?;
                 let target = kdf::target();
                 let result = session

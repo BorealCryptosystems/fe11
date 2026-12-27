@@ -144,7 +144,7 @@ pub fn execute<W: Write>(module: Module, args: &Arguments, report: Report<W>) ->
         }?;
         retained = Some(created.objects);
         let observed = created.observation?;
-        match observed.output {
+        match observed.output() {
             NativeGenerationOutput::Extension(value)
                 if value.provenance() == MechanismLayoutProvenance::CallerAssertedLayout
                     && value.output(0).is_none() =>

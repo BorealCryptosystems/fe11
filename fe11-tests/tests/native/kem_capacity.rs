@@ -46,7 +46,7 @@ pub fn check<W: Write>(
         .as_ref()
         .ok_or(Failure::Input("kem_capacity_pair"))?;
     let result = fixture.session.encapsulate_native(
-        Some(pair.public.native()),
+        Some(pair.public().native()),
         NativeKemParameters::MlKem,
         capacity,
         GenerationTemplate {
