@@ -36,10 +36,17 @@ failures in the table are attempted preparations, separate from coordinates
 excluded before execution. One complete campaign is recorded for this composition.
 
 This report and the final HTML/archive metadata were updated after the run.
-The five Cargo archives, product and test sources, examples, compiler inputs
-and acceptance policies are unchanged from the executed revision. Later
-executable changes require their own validation; earlier results below remain
-attributed to their original versions.
+The five Cargo archives and the Git blobs of product/test sources, examples,
+compiler inputs and acceptance policies are unchanged from the executed revision.
+The Windows checkout converted the root Cargo.lock from LF to CRLF: its recorded
+SHA-256 is e564c870cede0c701bb8fd7ad2112789ac67b553f95292a622514b0fc05f9027,
+while Linux and the sealed LF file use
+8ebd2b3df053ecee3baecbc70eaec1bd77e0cdb3546385cab7d848ecc9cce3bb.
+Applying only that line-ending conversion reproduces the Windows hash exactly;
+both forms parse to the same TOML dependency graph. Workspace lock bytes are
+therefore not identical across platforms. The Cargo archives themselves remain
+byte-identical. Later executable changes require their own validation; earlier
+results below remain attributed to their original versions.
 
 
 Fe11 interfaces with PKCS#11 modules selected by the application. An interoperability
