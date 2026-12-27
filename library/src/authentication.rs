@@ -77,7 +77,7 @@ impl Authentication {
         if only_if_changed && *current == observed {
             return Ok(());
         }
-        let next = self.stamp().checked_add(1).ok_or(Error::Rejected(
+        let next = self.stamp().checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::AuthenticationEpochExhausted,
             ),
@@ -92,7 +92,7 @@ impl Authentication {
     pub fn check_unchanged(&self, stamp: u64) -> Result<()> {
         let _role = self.role.lock().map_err(|_| Error::Poisoned)?;
         if self.stamp() != stamp {
-            return Err(Error::Rejected(crate::RejectionReason::Authentication(
+            return Err(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::AuthenticationEpochChanged,
             )));
         }
@@ -106,7 +106,7 @@ impl Authentication {
             return Err(Error::Poisoned);
         }
         if self.stamp() != stamp {
-            return Err(Error::Rejected(crate::RejectionReason::Authentication(
+            return Err(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::AuthenticationEpochChanged,
             )));
         }

@@ -70,7 +70,7 @@ fn check_owner<'a>(
     id: u64,
 ) -> Result<&'a MacOperation> {
     if operation.id != id {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::StaleMessageSignatureTicket,
         )));
     }
@@ -80,7 +80,7 @@ fn check_owner<'a>(
         capture.snapshot_capacity()?;
     }
     let OperationBody::Messages(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSignatureTicketRequired,
         )));
     };
@@ -93,14 +93,14 @@ fn check_owner<'a>(
         || body.input.retained_submission
         || !matches!(body.step, MessageStep::Ready | MessageStep::Receive(_))
     {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSignatureStreamIsNotAwaitingInput,
         )));
     }
     let outputs = &body
         .signatures
         .as_ref()
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSignaturesAlreadyPublished,
         )))?
         .bytes;
@@ -108,7 +108,7 @@ fn check_owner<'a>(
         || body.inputs.len() != outputs.len()
         || body.inputs.len() != body.lengths.len()
     {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSignatureStreamRowShape,
         )));
     }
@@ -130,7 +130,7 @@ fn need(operation: &Operation, body: &MacOperation, submission: Submission<'_>) 
         _ => false,
     };
     if !matches || submission.terminal() && body.verify != submission.expected().is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSignatureSubmissionRoute,
         )));
     }
@@ -140,7 +140,7 @@ fn need(operation: &Operation, body: &MacOperation, submission: Submission<'_>) 
     let rows = body.inputs.len();
     let next_rows = rows
         .checked_add(usize::from(submission.starts_message()))
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageRowCountOverflow,
         )))?;
     let outputs = &body
@@ -190,7 +190,7 @@ fn need(operation: &Operation, body: &MacOperation, submission: Submission<'_>) 
         bounds::ck_length(size)?;
     }
     let report = if submission.starts_message() {
-        let maximum = next_rows.checked_add(1).ok_or(Error::Rejected(
+        let maximum = next_rows.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageReportCountOverflow,
             ),
@@ -215,7 +215,7 @@ fn need(operation: &Operation, body: &MacOperation, submission: Submission<'_>) 
 
 fn ticket_owner(session: &Session, ticket: &OperationTicket) -> Result<()> {
     if !Arc::ptr_eq(&session.inner, &ticket.owner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::ForeignOrConsumedMessageSignatureTicket,
         )));
     }
@@ -246,7 +246,7 @@ pub(super) fn submit(
             .filter(|total| *total <= limits.maximum_total_bytes)
             .is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageInputCeiling,
             )));
         }
@@ -363,7 +363,7 @@ pub(super) fn submit(
             || {
                 preparation::context(session)?;
                 if waiting.changed() {
-                    return Err(Error::Busy(crate::BusyReason::SignatureMessages(
+                    return Err(Error::busy(crate::BusyReason::SignatureMessages(
                         crate::SignatureMessagesBusy::MessageSignatureControlChanged,
                     )));
                 }
@@ -399,7 +399,7 @@ pub(super) fn finish(
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         let body = check_owner(&operation, session, ticket.id)?;
         if body.step != MessageStep::Ready {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::FinishTheCurrentMessageBeforeTheParentProcess,
             )));
         }

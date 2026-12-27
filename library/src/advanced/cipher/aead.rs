@@ -21,7 +21,7 @@ fn begin_stream(
     retirement: &mut crate::advanced::PollDiagnostics,
 ) -> Result<OperationTicket> {
     if matches!(parameters, ClassicAeadParameters::Ccm { .. }) != ccm_plaintext_length.is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::OnlyCcmRequiresAnExplicitStreamPlaintextLength,
         )));
     }
@@ -57,6 +57,7 @@ impl Session {
         ccm_plaintext_length: Option<u64>,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin_stream(
             self,
@@ -80,6 +81,7 @@ impl Session {
         ccm_plaintext_length: Option<u64>,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin_stream(
             self,
@@ -104,6 +106,7 @@ impl AdvancedSession {
         ccm_plaintext_length: Option<u64>,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin_stream(
             &self.session,
@@ -126,6 +129,7 @@ impl AdvancedSession {
         ccm_plaintext_length: Option<u64>,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin_stream(
             &self.session,
@@ -159,6 +163,7 @@ impl Session {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
@@ -193,6 +198,7 @@ impl Session {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
@@ -229,6 +235,7 @@ impl AdvancedSession {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
@@ -263,6 +270,7 @@ impl AdvancedSession {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         api::start_common(
@@ -297,6 +305,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicAeadCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
@@ -309,12 +318,13 @@ impl Session {
             limits,
             &mut retirement,
         )?;
-        facade.poll(self, |progress| match progress {
+        (facade.poll(self, |progress| match progress {
             OperationProgress::ClassicAeadEncrypted(output) => Ok(output),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::SynchronousClassicAeadDidNotComplete,
             ))),
-        })
+        }))
+        .map(crate::owners::deliver)
     }
     /// Complete classic AEAD decryption with the same registered owner.
     /// An insufficient native output buffer returns Error::CipherBufferRequired;
@@ -332,6 +342,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
@@ -344,12 +355,13 @@ impl Session {
             limits,
             &mut retirement,
         )?;
-        facade.poll(self, |progress| match progress {
+        (facade.poll(self, |progress| match progress {
             OperationProgress::ClassicAeadDecrypted(output) => Ok(output),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::SynchronousClassicAeadDidNotComplete,
             ))),
-        })
+        }))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -387,7 +399,7 @@ impl Session {
                 Ok((value.bytes, value.nonce, value.retention))
             }
             OperationProgress::ClassicAeadDecrypted(value) if decrypt => value.into_classic_parts(),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ClassicAeadResultDirectionMismatch,
             ))),
         })

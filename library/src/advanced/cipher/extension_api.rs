@@ -25,7 +25,7 @@ pub(crate) fn begin_single(
         ExtensionOperation::Encrypt => Direction::Encrypt,
         ExtensionOperation::Decrypt => Direction::Decrypt,
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::SinglePartCipherDeclarationRequired,
             )))
         }
@@ -57,7 +57,7 @@ fn begin(
         ExtensionOperation::EncryptMultipart => Direction::Encrypt,
         ExtensionOperation::DecryptMultipart => Direction::Decrypt,
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::MultipartCipherDeclarationRequired,
             )))
         }
@@ -93,6 +93,7 @@ impl Session {
         request: ExtensionRequest<'_>,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(self, key, request, output, false, &mut retirement)
     }
@@ -114,6 +115,7 @@ impl AdvancedSession {
         output_capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_rsa_cipher::begin(
@@ -145,6 +147,7 @@ impl AdvancedSession {
         output_capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_rsa_cipher::begin(
@@ -167,6 +170,7 @@ impl AdvancedSession {
         request: ExtensionRequest<'_>,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             &self.session,

@@ -1,6 +1,7 @@
 # Fe11
 
-Version 0.2.1 updates the security dependencies and requires Rust 1.87.
+Fe11 0.3.0 adds resource diagnostics and explicit signing-key verification.
+It requires Rust 1.87 or later.
 See the [changelog](CHANGELOG.md) for dependency and compatibility details.
 
 [![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
@@ -14,6 +15,18 @@ cryptographic compatibility and policy. Fe11 checks interface representation,
 buffer capacities and ownership. The application establishes trust in the native
 module and its loader configuration.
 
+## Discover retained resources and check key pairs
+
+When admission or close fails, use `Error::resource_refusal` and
+`Module::resource_owners` to identify contributors and the actions still
+available. The [resource guide](library/docs/resources.md#finding-the-holders-behind-an-admission-failure)
+explains incomplete pages and changes since a refusal.
+
+Key lookup returns a description. Inspect `evidence()` to see which public
+material was observed or supplied. To establish a match, explicitly call
+`Session::verify_key_binding` with a fresh challenge and an independent
+verifier. The [key binding guide](library/docs/how-to/key-binding.md) explains the outcomes.
+
 ## Resource configuration in 0.2.0
 
 Configure resource preferences once when opening a module. Operations use the
@@ -21,25 +34,25 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](library/docs/resources.md).
 
-The [validation record](VALIDATION.md#version-021) identifies the exact source
+The [validation record](VALIDATION.md#version-030) identifies the exact source
 revisions, completed checks and scope of interoperability validation.
 
 ## Packages and installation
 
 | Package | Version | Purpose |
 | --- | --- | --- |
-| `fe11` | 0.2.1 | Rust PKCS#11 API with owned sessions, objects and operations |
-| `fe11-tests` | 0.2.1 | Public API contracts, native scenarios and attributed reference vectors |
-| `fe11-verify-engine-api` | 0.2.1 | C ABI shared with the optional verification component |
-| `fe11-verify-engine` | 0.2.1 | Software public-key signature verification and hashing |
-| `fe11-sys` | 0.2.1 | Raw bindings, maintained in the [Fe11-sys repository](https://github.com/BorealCryptosystems/fe11-sys) |
+| `fe11` | 0.3.0 | Rust PKCS#11 API with owned sessions, objects and operations |
+| `fe11-tests` | 0.3.0 | Public API contracts, native scenarios and attributed reference vectors |
+| `fe11-verify-engine-api` | 0.3.0 | C ABI shared with the optional verification component |
+| `fe11-verify-engine` | 0.3.0 | Software public-key signature verification and hashing |
+| `fe11-sys` | 0.3.0 | Raw bindings, maintained in the [Fe11-sys repository](https://github.com/BorealCryptosystems/fe11-sys) |
 
-Use version 0.2.1 (Rust 1.87 minimum) in your application's
+Use version 0.3.0 (Rust 1.87 minimum) in your application's
 `Cargo.toml`:
 
 ```toml
 [dependencies]
-fe11 = "0.2.1"
+fe11 = "0.3.0"
 ```
 
 Building these sources requires **Rust 1.87**. Supported
@@ -71,8 +84,8 @@ with Rust 1.81 and 1.100. That release used verification packages and raw bindin
 
 ## Documentation
 
-The [0.2.1 documentation](https://borealcryptosystems.github.io/fe11/0.2.1/)
-and its [API reference](https://borealcryptosystems.github.io/fe11/0.2.1/api/fe11/index.html).
+The [0.3.0 documentation](https://borealcryptosystems.github.io/fe11/0.3.0/)
+and its [API reference](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/index.html).
 The [API reference guide](API-REFERENCE.md) also explains local generation.
 The source documentation is directly accessible here:
 
@@ -90,7 +103,7 @@ The source documentation is directly accessible here:
 
 ## Public validation
 
-The compiler matrix covers Rust 1.87 and 1.100 on Linux x86_64 GNU and Windows
+The compiler matrix covers Rust 1.87, 1.100 and 1.101 on Linux x86_64 GNU and Windows
 x86_64 MSVC. The [fe11-tests package](fe11-tests/README.md) provides local API
 contracts and native scenarios. Linux CI runs the native suite on disposable
 SoftHSM tokens with file and database storage and both selected interface profiles.

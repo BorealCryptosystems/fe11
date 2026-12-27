@@ -55,9 +55,12 @@ impl SingleKeyCase for Nested {
                 maximum_bytes: 32768,
             },
         ) {
-            Err(Error::Rejected(RejectionReason::AttributeValues(
-                AttributeValuesRejection::NestedAttributeRequiresARecursiveReader,
-            ))) => Ok(()),
+            Err(Error::Rejected(
+                RejectionReason::AttributeValues(
+                    AttributeValuesRejection::NestedAttributeRequiresARecursiveReader,
+                ),
+                _,
+            )) => Ok(()),
             Err(error) => Err(error.into()),
             Ok(_) => Err(Failure::Oracle("nested_attribute_flat_read_accepted")),
         }

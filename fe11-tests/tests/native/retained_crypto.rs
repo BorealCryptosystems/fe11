@@ -223,12 +223,18 @@ fn check(
     let before = module.call_counts()?;
     *ticket = Some(take(owner, signature)?);
     match take(owner, signature) {
-        Err(Error::Rejected(RejectionReason::SignatureContinuation(
-            SignatureContinuationRejection::SignatureContinuationTicketUnavailable,
-        ))) if signature => (),
-        Err(Error::Rejected(RejectionReason::CipherContinuation(
-            CipherContinuationRejection::CipherTicketAlreadyHeldByCaller,
-        ))) if !signature => (),
+        Err(Error::Rejected(
+            RejectionReason::SignatureContinuation(
+                SignatureContinuationRejection::SignatureContinuationTicketUnavailable,
+            ),
+            _,
+        )) if signature => (),
+        Err(Error::Rejected(
+            RejectionReason::CipherContinuation(
+                CipherContinuationRejection::CipherTicketAlreadyHeldByCaller,
+            ),
+            _,
+        )) if !signature => (),
         Err(error) => return Err(error.into()),
         Ok(_) => return Err(Failure::Oracle("retained_ticket_transferred_twice")),
     }

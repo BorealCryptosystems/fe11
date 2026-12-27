@@ -285,7 +285,7 @@ Local detection/handling phase and implementation owner:
 - `Counts::within` — `src/session_budget/record.rs`. Enclosing true branch: `self.total > limit.total || self.read_write > limit.read_write`.
 - `Counts::acquire` — `src/session_budget/record.rs`. Enclosing true branch: `total > limit.total || read_write > limit.read_write`.
 - `SessionLedger::reserve_waiting` — `src/session_budget/reservation.rs`. Enclosing true branch: `self.module.total == 0 || limit.total == 0 || (rw && (self.module.read_write == 0 || limit.read_write == 0))`.
-- `SessionLedger::reserve_waiting` — `src/session_budget/reservation.rs`. Enclosing match alternative: `Err(Error::Rejected(crate::RejectionReason::SessionAccounting( crate::SessionAccountingRejection::SessionLimit, )))`.
+- `SessionLedger::reserve_waiting` — `src/session_budget/reservation.rs`. Enclosing match alternative: `Err(Error::Rejected(crate::RejectionReason::SessionAccounting( crate::SessionAccountingRejection::SessionLimit, ), _))`.
 
 
 <a id="cause-SessionLossOwnerMismatch"></a>

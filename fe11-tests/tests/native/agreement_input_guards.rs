@@ -124,7 +124,7 @@ pub fn execute<W: Write>(
                 (result, KeyDerivationRejection::AgreementCurveMismatch)
             };
             match result {
-                Err(Error::Rejected(RejectionReason::KeyDerivation(actual)))
+                Err(Error::Rejected(RejectionReason::KeyDerivation(actual), _))
                     if actual == expected =>
                 {
                     ()

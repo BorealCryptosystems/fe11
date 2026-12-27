@@ -96,7 +96,7 @@ impl<'a> Request<'a> {
             usize::try_from(established_input)
                 .ok()
                 .and_then(|n| n.checked_add(input))
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherCompleteInputSizeOverflow,
                 )))?
         };
@@ -138,7 +138,7 @@ impl<'a> Request<'a> {
                 minimum: plan.minimum,
                 maximum: plan.maximum,
                 metadata: plan.metadata,
-                total: plan.peak.checked_add(temporary).ok_or(Error::Rejected(
+                total: plan.peak.checked_add(temporary).ok_or(Error::rejected(
                     crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherSnapshotAccounting,
                     ),
@@ -153,7 +153,7 @@ impl<'a> Request<'a> {
     }
     pub(super) fn allocate(&self, parts: &[&[u8]], prepaid: &mut Credit) -> Result<Storage<'a>> {
         if parts.len() != self.shape.fragments {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
             )));
         }
@@ -197,7 +197,7 @@ impl<'a> Request<'a> {
         prepaid: &mut Credit,
     ) -> Result<Storage<'a>> {
         if fragments.len() != self.shape.fragments {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
             )));
         }
@@ -246,12 +246,12 @@ impl CipherOperation {
     pub(in crate::advanced) fn snapshot_shape(&self, entry: &SessionEntry) -> Result<Shape> {
         self.capturable()?;
         if !self.returned.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherReturnedOperandsAwaitingRelease,
             )));
         }
         if self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherTerminalOwnerRequiresTerminalCapture,
             )));
         }
@@ -259,7 +259,7 @@ impl CipherOperation {
         self.frame
             .layout
             .fragments(&self.frame.inputs, self.frame.route)?;
-        let output = self.frame.output.as_ref().ok_or(Error::Rejected(
+        let output = self.frame.output.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherContinuationUnavailable,
             ),
@@ -283,7 +283,7 @@ impl CipherOperation {
                 )
             })
             .and_then(|n| n.checked_add(native_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherFrameAccountingOverflow,
             )))?;
         let metadata = metadata
@@ -292,7 +292,7 @@ impl CipherOperation {
             } else {
                 0
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherGraphMetadataAccounting,
             )))?;
         let fragments = self.frame.layout.lengths().len();
@@ -301,7 +301,7 @@ impl CipherOperation {
             .inputs
             .len()
             .checked_add(fragments)
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotAccounting,
             )))?;
         let shape_bytes = Layouts::allocation_bytes(1, lengths)?;
@@ -319,11 +319,11 @@ impl CipherOperation {
                     .and_then(|v| n.checked_add(v))
             })
             .and_then(|n| n.checked_add(shape_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotAccounting,
             )))?;
         for input in &self.frame.inputs {
-            total = total.checked_add(input.capacity()).ok_or(Error::Rejected(
+            total = total.checked_add(input.capacity()).ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherSnapshotAccounting,
                 ),
@@ -331,14 +331,14 @@ impl CipherOperation {
         }
         total = total
             .checked_add(graph_packet.unwrap_or(0))
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherGraphPacketAccounting,
             )))?;
         total = total
             .checked_add(crate::advanced::capture_parts::Storage::temporary_bytes(
                 self.frame.inputs.len(),
             )?)
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotAccounting,
             )))?;
         Ok(Shape {
@@ -370,21 +370,21 @@ impl CipherOperation {
                 self.frame
                     .output
                     .as_ref()
-                    .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherOutputAbsent,
                     )))?
                     .capacity(),
             )?;
             layout.complete()?;
             graph
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherGraphPacketAbsent,
                 )))?
                 .copy_from(frame)?;
             Ok(None)
         } else {
             if graph.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::UnexpectedCipherGraphPacket,
                 )));
             }
@@ -405,7 +405,7 @@ impl CipherOperation {
             self.frame
                 .output
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherContinuationUnavailable,
                 )))?
                 .capacity(),
@@ -426,7 +426,7 @@ impl Shape {
             1,
             self.parts
                 .checked_add(self.fragments)
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherSnapshotAccounting,
                 )))?,
         )
@@ -438,7 +438,7 @@ impl Shape {
             1,
             self.parts
                 .checked_add(self.fragments)
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherSnapshotAccounting,
                 )))?,
         )
@@ -450,7 +450,7 @@ impl Shape {
     ) -> Result<Storage<'a>> {
         let (sizes, fragments, output) = layout.row(0)?;
         if layout.len() != 1 || sizes.len() != self.parts || fragments.len() != self.fragments {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
             )));
         }
@@ -470,7 +470,7 @@ impl PreparedSnapshot {
     ) -> Result<()> {
         match &mut self.frame.parameters {
             super::CipherFrame::Extension(frame) => frame.bind_contract(contract),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherExtensionDestinationAbsent,
             ))),
         }
@@ -496,7 +496,7 @@ impl PreparedSnapshot {
         parts: impl Iterator<Item = Result<&'a [u8]>>,
     ) -> Result<PreparedCipher> {
         if count != self.shape.fragments {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
             )));
         }
@@ -506,11 +506,11 @@ impl PreparedSnapshot {
         for part in parts {
             let part = part?;
             if observed == count {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
                 )));
             }
-            let end = offset.checked_add(part.len()).ok_or(Error::Rejected(
+            let end = offset.checked_add(part.len()).ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherInputLengthOverflow,
                 ),
@@ -519,18 +519,18 @@ impl PreparedSnapshot {
                 .expected
                 .as_mut()
                 .get_mut(offset..end)
-                .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
                 )))?
                 .copy_from_slice(part);
             if self.shape.route == MessageRoute::Multipart {
-                let target = self.frame.inputs.get_mut(observed).ok_or(Error::Rejected(
+                let target = self.frame.inputs.get_mut(observed).ok_or(Error::rejected(
                     crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
                     ),
                 ))?;
                 if target.as_slice().len() != part.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
                     )));
                 }
@@ -540,7 +540,7 @@ impl PreparedSnapshot {
             observed += 1;
         }
         if observed != count || offset != self.frame.expected.as_slice().len() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
             )));
         }
@@ -557,7 +557,7 @@ impl PreparedSnapshot {
         entry: &SessionEntry,
     ) -> Result<CipherOperation> {
         if self.shape != source.snapshot_shape(entry)? {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::CipherSnapshotShapeChanged,
             )));
         }
@@ -570,7 +570,7 @@ impl PreparedSnapshot {
             .fill_snapshot(&source.frame.parameters)?;
         continuation::copy(
             self.frame.output.as_mut().expect("prepared output"),
-            source.frame.output.as_ref().ok_or(Error::Rejected(
+            source.frame.output.as_ref().ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherContinuationUnavailable,
                 ),
@@ -603,7 +603,7 @@ impl Storage<'_> {
             .shape
             .parts
             .checked_mul(size_of::<Buffer>())
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotAccounting,
             )))?;
         let actual = self.parts.input_metadata_bytes()?;
@@ -611,7 +611,7 @@ impl Storage<'_> {
             .metadata
             .checked_sub(planned)
             .and_then(|n| n.checked_add(actual))
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotAccounting,
             )))
     }
@@ -625,7 +625,7 @@ impl Storage<'_> {
         ]
         .into_iter()
         .try_fold(0usize, |n, v| n.checked_add(v))
-        .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherSnapshotAccounting,
         )))
     }

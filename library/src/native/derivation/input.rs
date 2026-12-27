@@ -71,7 +71,7 @@ impl<'r, 'a> Input<'r, 'a> {
             Self::Native(input) => Derivation::allocation_bytes(input),
             Self::Recipe { request, .. } => OwnedGraph::recipe_bytes(request.parameters.recipe())?
                 .checked_add(frame_bytes())
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DerivationFrameAccounting,
                 ))),
         }
@@ -93,7 +93,7 @@ impl Storage<'_, '_> {
             Self::Recipe { graph, .. } => graph
                 .allocated_bytes()?
                 .checked_add(frame_bytes())
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DerivationFrameAccounting,
                 ))),
         }

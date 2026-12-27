@@ -44,7 +44,7 @@ fn snapshot(
     plan: &MutationObservationPlan,
 ) -> Result<crate::attributes::owned::resident::AttributeSnapshot> {
     if !plan.attributes.is_empty() {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::MutationObservationRequiresPreparedOwner,
         )));
     }
@@ -56,7 +56,7 @@ impl MutationObservationPlan {
         values: crate::attributes::owned::resident::AttributeSnapshot,
     ) -> Result<crate::attributes::owned::resident::AttributeSnapshot> {
         if values.len() != self.attributes.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::MutationObservationFieldCount,
             )));
         }
@@ -127,5 +127,3 @@ impl ObjectMutationReport {
         Ok(self)
     }
 }
-
-

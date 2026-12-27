@@ -810,7 +810,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `certificate_fields` (module-level helper) — `src/managed/mutations/storage.rs`. Enclosing true branch: `certificate.to_der().map_err(|_| { Error::Rejected(crate::RejectionReason::ObjectMutation( crate::ObjectMutationRejection::CertificateEncoding, )) })? != der`.
+- `certificate_fields` (module-level helper) — `src/managed/mutations/storage.rs`. Enclosing true branch: `certificate.to_der().map_err(|_| { Error::rejected(crate::RejectionReason::ObjectMutation( crate::ObjectMutationRejection::CertificateEncoding, )) })? != der`.
 
 
 <a id="cause-NoncanonicalDataType"></a>
@@ -820,7 +820,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `type_oid` (module-level helper) — `src/managed/mutations/storage.rs`. Enclosing true branch: `oid.to_der().map_err(|_| { Error::Rejected(crate::RejectionReason::ObjectMutation( crate::ObjectMutationRejection::DataTypeOidEncoding, )) })? != der`.
+- `type_oid` (module-level helper) — `src/managed/mutations/storage.rs`. Enclosing true branch: `oid.to_der().map_err(|_| { Error::rejected(crate::RejectionReason::ObjectMutation( crate::ObjectMutationRejection::DataTypeOidEncoding, )) })? != der`.
 
 
 <a id="cause-ObjectDestinationReserved"></a>

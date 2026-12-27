@@ -6,7 +6,7 @@ use crate::VerifyEngine;
 
 pub(super) fn failure(error: crate::Error) -> crate::RejectionReason {
     match error {
-        crate::Error::Rejected(reason) => reason,
+        crate::Error::Rejected(reason, _) => reason,
         _ => crate::RejectionReason::PublicVerification(
             crate::PublicVerificationRejection::VerificationEngineRequestFailed,
         ),

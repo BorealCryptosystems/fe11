@@ -166,14 +166,14 @@ fn body<W: Write>(
             outcome::record(report, Phase::Body, &Failure::Product(error))
                 .map_err(|_| Failure::Input("report_write"))?;
         }
-        ("cancel", Err(Error::AdmissionCancelled)) => (),
+        ("cancel", Err(Error::AdmissionCancelled(_))) => (),
         (
             "token-block",
-            Err(Error::Busy(BusyReason::ModuleLifecycle(ModuleLifecycleBusy::TokenDraining))),
+            Err(Error::Busy(BusyReason::ModuleLifecycle(ModuleLifecycleBusy::TokenDraining), _)),
         ) => (),
         (
             "module-block",
-            Err(Error::Busy(BusyReason::LocalAdmission(LocalAdmissionBusy::ModuleDraining))),
+            Err(Error::Busy(BusyReason::LocalAdmission(LocalAdmissionBusy::ModuleDraining), _)),
         ) => (),
         (_, Err(error)) => return Err(error.into()),
         (_, Ok(())) => return Err(Failure::Oracle("pin_refusal_was_success")),

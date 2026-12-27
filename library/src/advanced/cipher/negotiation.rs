@@ -49,7 +49,7 @@ impl OutputStep {
             Stage::Update { index, offset } => Ok(Self::Update { index, offset }),
             Stage::Final => Ok(Self::Final),
             Stage::Query(step) | Stage::Waiting { step, .. } => Ok(step),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherOutputStepUnavailable,
             ))),
         }
@@ -77,12 +77,12 @@ impl CipherOperation {
 
     pub(super) fn park_observer(&mut self, expected: CipherBufferRequest) -> Result<()> {
         let Stage::Waiting { request, .. } = &self.stage else {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherIsNotWaitingForStorage,
             )));
         };
         if *request != expected || self.observer != OutputObserver::Ticket {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherObservationOwnershipChanged,
             )));
         }
@@ -92,7 +92,7 @@ impl CipherOperation {
 
     pub(super) fn take_observer(&mut self) -> Result<()> {
         if self.observer != OutputObserver::Session {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherTicketAlreadyHeldByCaller,
             )));
         }
@@ -112,27 +112,27 @@ impl CipherOperation {
         capacity: usize,
     ) -> Result<(CipherBufferRequest, usize)> {
         let Stage::Waiting { request, .. } = self.stage else {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherIsNotWaitingForStorage,
             )));
         };
         if self.pending() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherOutputStillReferencedByPendingCall,
             )));
         }
         bounds::ck_length(capacity)?;
-        let total = self.used.checked_add(capacity).ok_or(Error::Rejected(
+        let total = self.used.checked_add(capacity).ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherOutputCapacityOverflow,
             ),
         ))?;
-        let previous = self.frame.output.as_ref().ok_or(Error::Rejected(
+        let previous = self.frame.output.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherOutputAbsent,
             ),
         ))?;
-        previous.as_slice().get(..self.used).ok_or(Error::Rejected(
+        previous.as_slice().get(..self.used).ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRetainedOutputRange,
             ),
@@ -147,7 +147,7 @@ impl CipherOperation {
     ) -> Result<Option<Buffer>> {
         let (_, total) = self.output_preparation(capacity)?;
         if output.as_slice().len() != total {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherOutputCapacityOverflow,
             )));
         }

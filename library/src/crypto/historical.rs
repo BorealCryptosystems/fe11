@@ -39,7 +39,7 @@ impl HistoricalDigest {
     /// Copy exactly the declared digest width into an owned wiping allocation.
     pub fn from_bytes(algorithm: HistoricalHash, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != algorithm.output_length() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::HistoricalDigestWidth,
                 ),
@@ -74,7 +74,7 @@ pub struct HistoricalPssParameters {
 impl HistoricalPssParameters {
     pub(super) fn checked(self) -> Result<CK_RSA_PKCS_PSS_PARAMS> {
         if self.hash != HistoricalHash::Sha1 || self.mgf_hash != HistoricalHash::Sha1 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::HistoricalPssParameters,
                 ),
@@ -121,7 +121,7 @@ impl DsaVerificationHash {
 
     fn software_hash(self) -> Result<HashAlgorithm> {
         match self {
-            Self::Sha1 => Err(Error::Rejected(
+            Self::Sha1 => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RustSha1DigestUnavailable,
                 ),
@@ -157,7 +157,7 @@ impl DsaVerificationDigest {
     /// Copy the declared digest into wiping storage; never infer its hash.
     pub fn from_bytes(algorithm: DsaVerificationHash, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != algorithm.output_length() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::DsaDigestWidth,
                 ),
@@ -223,7 +223,7 @@ impl HistoricalProfile {
             Self::Dsa(hash) => hash.software_hash(),
             // RustSoftware selects the built-in SHA2/SHA3 engine. Neither a
             // configured native software component nor PKCS#11 is a fallback.
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::HistoricalDigestUnavailableInRustEngine,
                 ),
@@ -285,7 +285,7 @@ impl HistoricalProfile {
             )
         } else {
             if target.len() != bytes.len() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::HistoricalPreparedDigestLength,
                     ),
@@ -336,6 +336,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<HistoricalVerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -365,6 +366,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<HistoricalVerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -431,7 +433,7 @@ impl Session {
             )?
         } else {
             if s.native.table.C_VerifyInit.is_none() || s.native.table.C_Verify.is_none() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(crate::ClassicalSignaturesRejection::HistoricalVerificationFunctionsUnavailable),
                 ));
             }
@@ -485,11 +487,12 @@ impl Session {
         digest: &HistoricalDigest,
         signature: &[u8],
     ) -> Result<HistoricalVerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         profile.validate()?;
         if profile.hash() != Some(digest.algorithm) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::HistoricalDigestProfile,
                 ),
@@ -507,6 +510,7 @@ impl Session {
         digest: &DsaVerificationDigest,
         signature: &[u8],
     ) -> Result<HistoricalVerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         self.verify_historical_prepared(
@@ -580,21 +584,21 @@ impl Session {
 
         match profile {
             HistoricalProfile::Dsa(_) => {
-                key.dsa.as_ref().ok_or(Error::Rejected(
+                key.dsa.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::NotADsaReference,
                     ),
                 ))?;
             }
             HistoricalProfile::EcdsaSha1 => {
-                key.curve.ok_or(Error::Rejected(
+                key.curve.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::NotAnEcdsaReference,
                     ),
                 ))?;
             }
             _ => {
-                key.rsa.as_ref().ok_or(Error::Rejected(
+                key.rsa.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::NotAnRsaReference,
                     ),
@@ -655,3 +659,7 @@ impl Session {
         }
     }
 }
+
+crate::owners::identify_by!(HistoricalDigest, bytes);
+
+crate::owners::identify_by!(DsaVerificationDigest, bytes);

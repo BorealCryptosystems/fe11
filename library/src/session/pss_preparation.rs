@@ -27,14 +27,14 @@ impl Storage {
         crate::bounds::ck_length(length)?;
         let fixed = size_of::<PssCall>()
             .checked_add(SessionFrame::<'_, PssCall>::allocation_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PssStorageAccounting,
             )))?;
         let mut required = fixed
             .checked_add(length)
             .and_then(|n| n.checked_add(overhead))
             .and_then(|n| n.checked_add(crate::error::CompletionStorage::allocation_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PssStorageAccounting,
             )))?;
         loop {
@@ -42,20 +42,20 @@ impl Storage {
                 crate::advanced::reserve_preparation_at_epoch(session, required, progress, epoch)?;
             let mut signature = Vec::new();
             signature.try_reserve_exact(length).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::RsaSignatureAllocation,
                 ))
             })?;
             signature.resize(length, 0);
             let actual = fixed
                 .checked_add(signature.capacity())
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::PssStorageAccounting,
                 )))?;
             let total = actual
                 .checked_add(overhead)
                 .and_then(|n| n.checked_add(crate::error::CompletionStorage::allocation_bytes()))
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::PssStorageAccounting,
                 )))?;
             if total > required {

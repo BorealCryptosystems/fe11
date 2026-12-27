@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Binding a historical parameter layout to a module, operation and mechanism.
-use crate::{configuration::{Budgets, Configuration}, outcome::Failure};
+use crate::{
+    configuration::{Budgets, Configuration},
+    outcome::Failure,
+};
 use fe11::*;
 
 #[derive(Clone, Copy)]
@@ -31,18 +34,33 @@ impl Layout {
         const NONCE: &[u8] = &[0x42; 12];
         match self {
             Self::Gcm => NativeTransportParameters::GcmClassic {
-                contract, iv: NONCE, iv_bits: 96, aad: None, tag_bits: 128,
+                contract,
+                iv: NONCE,
+                iv_bits: 96,
+                aad: None,
+                tag_bits: 128,
             },
             Self::GcmWithoutIvBits => NativeTransportParameters::GcmClassicWithoutIvBits {
-                contract, iv: NONCE, aad: None, tag_bits: 128,
+                contract,
+                iv: NONCE,
+                aad: None,
+                tag_bits: 128,
             },
             Self::Ccm => NativeTransportParameters::CcmClassic {
-                contract, data_bytes: 16, nonce: NONCE, aad: None, mac_bytes: 16,
+                contract,
+                data_bytes: 16,
+                nonce: NONCE,
+                aad: None,
+                mac_bytes: 16,
             },
         }
     }
 
-    fn declare(self, module: &Module, operation: ExtensionOperation) -> fe11::Result<MechanismExtension> {
+    fn declare(
+        self,
+        module: &Module,
+        operation: ExtensionOperation,
+    ) -> fe11::Result<MechanismExtension> {
         // SAFETY: the pinned module rejects both GCM and CCM in WrapKey and
         // UnwrapKey before inspecting pParameter. Neither operation reads,
         // writes or retains parameter storage or mutates an input key. Only
@@ -50,9 +68,11 @@ impl Layout {
         unsafe { module.declare_mechanism_extension(self.mechanism(), (2, 40), operation, false) }
     }
 
-    pub(super) fn replace_module(self, module: &mut Module, config: &Configuration)
-        -> std::result::Result<MechanismExtension, Failure>
-    {
+    pub(super) fn replace_module(
+        self,
+        module: &mut Module,
+        config: &Configuration,
+    ) -> std::result::Result<MechanismExtension, Failure> {
         let prior = self.declare(module, ExtensionOperation::WrapKey)?;
         module.close()?;
         *module = config.open(&Budgets::ordinary())?;
@@ -60,10 +80,17 @@ impl Layout {
     }
 
     pub(super) fn check(
-        self, module: &Module, session: &Session, prior: &MechanismExtension,
-        wrapping_key: &NativeObjectRef, target: &NativeObjectRef,
+        self,
+        module: &Module,
+        session: &Session,
+        prior: &MechanismExtension,
+        wrapping_key: &NativeObjectRef,
+        target: &NativeObjectRef,
     ) -> std::result::Result<(), Failure> {
-        let other = match self { Self::Ccm => Self::Gcm, _ => Self::Ccm };
+        let other = match self {
+            Self::Ccm => Self::Gcm,
+            _ => Self::Ccm,
+        };
         let wrong_operation = self.declare(module, ExtensionOperation::UnwrapKey)?;
         let wrong_mechanism = other.declare(module, ExtensionOperation::WrapKey)?;
         let owner_or_operation = RejectionReason::MechanismExtensions(
@@ -79,7 +106,7 @@ impl Layout {
             (&wrong_mechanism, &number),
         ] {
             match session.wrap_native_key(wrapping_key, target, self.parameters(declaration), 64) {
-                Err(Error::Rejected(reason)) if &reason == expected => (),
+                Err(Error::Rejected(reason, _)) if &reason == expected => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("layout_mismatch_accepted")),
             }

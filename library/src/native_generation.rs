@@ -43,11 +43,39 @@ impl GenerationTemplate<'_> {
 /// verified mathematical relationship or silently export either key's material.
 pub struct NativeKeyPair {
     /// Declared parameter output for an extension; None for parameterless generators.
-    pub output: crate::NativeGenerationOutput,
+    pub(crate) output: crate::NativeGenerationOutput,
     /// Native public-key reference; CKA_PRIVATE is observed only when requested.
-    pub public: NativeObjectView,
+    pub(crate) public: NativeObjectView,
     /// Native private-key reference; CKA_PRIVATE is observed only when requested.
-    pub private: NativeObjectView,
+    pub(crate) private: NativeObjectView,
+}
+impl NativeKeyPair {
+    /// Borrow the native generation result.
+    pub fn output(&self) -> &crate::NativeGenerationOutput {
+        &self.output
+    }
+    /// Borrow the public object.
+    pub fn public(&self) -> &NativeObjectView {
+        &self.public
+    }
+    /// Borrow the private object.
+    pub fn private(&self) -> &NativeObjectView {
+        &self.private
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        crate::KeyEvidence::native()
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(
+        self,
+    ) -> (
+        crate::NativeGenerationOutput,
+        NativeObjectView,
+        NativeObjectView,
+    ) {
+        (self.output, self.public, self.private)
+    }
 }
 
 /// Standard C_GenerateKey mechanisms whose parameter is NULL.

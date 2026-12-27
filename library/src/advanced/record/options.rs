@@ -43,7 +43,7 @@ impl OptionsTag {
             6 => Ok(Self::DigestBits),
             7 => Ok(Self::GcmWithoutIvBits),
             8 => Ok(Self::CcmDataLength),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordCipherOptionsTag,
             ))),
         }

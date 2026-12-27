@@ -331,7 +331,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `rsa_der` (module-level helper) — `src/crypto/integer_key.rs`. Enclosing true branch: `!super::canonical::matches(&spki, spki_der).map_err(|_| { Error::Rejected(crate::RejectionReason::KeyEncoding( crate::KeyEncodingRejection::RsaSpkiEncoding, )) })?`.
+- `rsa_der` (module-level helper) — `src/crypto/integer_key.rs`. Enclosing true branch: `!super::canonical::matches(&spki, spki_der).map_err(|_| { Error::rejected(crate::RejectionReason::KeyEncoding( crate::KeyEncodingRejection::RsaSpkiEncoding, )) })?`.
 
 
 <a id="cause-NoncanonicalRsaPublicKey"></a>
@@ -341,7 +341,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `rsa_der` (module-level helper) — `src/crypto/integer_key.rs`. Enclosing true branch: `!super::canonical::matches(&key, raw).map_err(|_| { Error::Rejected(crate::RejectionReason::KeyEncoding( crate::KeyEncodingRejection::RsaPublicEncoding, )) })?`.
+- `rsa_der` (module-level helper) — `src/crypto/integer_key.rs`. Enclosing true branch: `!super::canonical::matches(&key, raw).map_err(|_| { Error::rejected(crate::RejectionReason::KeyEncoding( crate::KeyEncodingRejection::RsaPublicEncoding, )) })?`.
 
 
 <a id="cause-NoncanonicalSpki"></a>
@@ -351,7 +351,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `curve_spki` (module-level helper) — `src/crypto/public_key.rs`. Enclosing true branch: `!super::canonical::matches(&spki, der).map_err(|_| { Error::Rejected(crate::RejectionReason::KeyEncoding( crate::KeyEncodingRejection::SpkiEncoding, )) })?`.
+- `curve_spki` (module-level helper) — `src/crypto/public_key.rs`. Enclosing true branch: `!super::canonical::matches(&spki, der).map_err(|_| { Error::rejected(crate::RejectionReason::KeyEncoding( crate::KeyEncodingRejection::SpkiEncoding, )) })?`.
 
 
 <a id="cause-PrivateEcDer"></a>

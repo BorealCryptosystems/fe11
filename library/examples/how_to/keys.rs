@@ -26,3 +26,28 @@ pub fn generate_rsa(session: &Session, mut spec: KeySpec) -> Result<CreatedObjec
     spec.private_usages.sign = Some(true);
     session.generate_rsa_signing_key_pair(spec)
 }
+
+/// Sign a fresh challenge with the selected private reference and verify
+/// against the application's exact DER, independently of the lookup SPKI.
+pub fn verify_rsa_binding(
+    session: &Session,
+    pair: &DescribedClassicalKeyPair,
+    trusted_spki: &[u8],
+    challenge: [u8; 32],
+    engine: &VerifyEngine,
+) -> std::result::Result<BindingOutcome, BindingFailure> {
+    let profile = SigningRequest::RsaPkcs1 {
+        hash: HashAlgorithm::Sha256,
+        execution: HashExecution::Pkcs11Combined,
+    };
+    session.verify_key_binding(
+        BindingRequest {
+            signer: BindingSigner::Classical(pair.private(), profile),
+            spki_der: trusted_spki,
+            challenge,
+            verifier: engine,
+            authentication: None,
+        },
+        None,
+    )
+}

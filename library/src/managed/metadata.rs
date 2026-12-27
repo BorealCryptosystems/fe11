@@ -54,7 +54,7 @@ pub(super) fn row(
     let has_id = class.key() || class == ManagedClass::Certificate;
     for value in &values {
         if let AttributeValue::Available(bytes) = value {
-            *budget = budget.checked_sub(bytes.len()).ok_or(Error::Rejected(
+            *budget = budget.checked_sub(bytes.len()).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::InventoryByteQuota,
                 ),
@@ -126,7 +126,7 @@ pub(super) fn row(
 /// hidden scratch allocation. The caller has prepaid the ordinal index.
 pub(super) fn sort(rows: &mut [ObjectMetadata], order: &mut Vec<usize>) -> Result<()> {
     if !order.is_empty() || order.capacity() < rows.len() {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::InventorySortCapacity,
         )));
     }

@@ -66,7 +66,7 @@ enum StorageUse {
 fn scalar_storage<T>(values: impl ExactSizeIterator<Item = T>) -> Result<Vec<T>> {
     let mut owned = Vec::new();
     owned.try_reserve_exact(values.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyAdmission(
+        Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::GenerationStableAllocation,
         ))
     })?;
@@ -75,7 +75,7 @@ fn scalar_storage<T>(values: impl ExactSizeIterator<Item = T>) -> Result<Vec<T>>
 }
 fn stable_values<T, const N: usize>(owned: Vec<T>) -> Result<Box<[T; N]>> {
     if owned.len() != N {
-        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::GenerationFixedAllocationLength,
         )));
     }
@@ -215,7 +215,7 @@ impl Generation {
     ) -> Result<CK_RV> {
         if stage == Stage::Generate {
             if self.storage != StorageUse::Prepared {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::DuplicateNativeGeneration,
                 )));
             }
@@ -281,7 +281,7 @@ impl Generation {
         } else if stage == Stage::Destroy {
             self.creation
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::CreationTicketAbsentForCleanup,
                 )))?
                 .check_cleanup_epoch()?;
@@ -294,7 +294,7 @@ impl Generation {
             // SAFETY: only this successful creation's current cleanup handle.
             Ok(unsafe { destroy(entry.handle, self.cleanup_handle()) })
         } else {
-            Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::CreationDispatchStage,
             )))
         }
@@ -334,7 +334,7 @@ impl Generation {
         mutation_result(s, entry, self.call(), rv)?;
         self.creation
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::CreationTicketAbsent,
             )))?
             .handles_prepared(s, self.templates.outputs(), |cause| {
@@ -361,7 +361,7 @@ impl Generation {
             return Ok(());
         }
         self.storage = StorageUse::Uncertain;
-        Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::GenerationInputChanged,
         )))
     }
@@ -449,7 +449,7 @@ impl Generation {
         let result = mutation_result(s, entry, MutationCall::Destroy, rv).and_then(|_| {
             self.creation
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::CreationTicketAbsent,
                 )))?
                 .destroyed(s, self.cleanup_handle())
@@ -489,13 +489,14 @@ impl AdvancedSession {
     }
     /// Generate an AES key and read only the explicitly selected observations.
     pub fn generate_aes_key(&self, spec: SymmetricKeySpec) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         if !matches!(
             spec.algorithm,
             crate::SymmetricAlgorithm::Aes128
                 | crate::SymmetricAlgorithm::Aes192
                 | crate::SymmetricAlgorithm::Aes256
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AesKeyRequired,
             )));
         }

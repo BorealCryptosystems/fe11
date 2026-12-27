@@ -8,9 +8,10 @@ fn secret_byte_capacity_overflow_is_fallible() {
     // capacity before allocating or initializing any such buffer.
     assert!(matches!(
         SecretBytes::new(usize::MAX),
-        Err(Error::Rejected(RejectionReason::RandomGeneration(
-            RandomGenerationRejection::SecretBufferAllocation
-        )))
+        Err(Error::Rejected(
+            RejectionReason::RandomGeneration(RandomGenerationRejection::SecretBufferAllocation),
+            _
+        ))
     ));
     let empty = SecretBytes::new(0).unwrap();
     assert!(empty.is_empty());
@@ -26,7 +27,7 @@ fn plaintext_capacity_overflow_preserves_the_first_checked_boundary() {
         RejectionReason::KeyTransport(KeyTransportRejection::OaepPlaintextAllocation)
     };
     assert!(matches!(SecretPlaintext::new(usize::MAX),
-        Err(Error::Rejected(actual)) if actual == expected));
+        Err(Error::Rejected(actual, _)) if actual == expected));
     let empty = SecretPlaintext::new(0).unwrap();
     assert_eq!(empty.len(), 0);
     assert_eq!(empty.as_slice(), &[]);
@@ -41,9 +42,10 @@ fn native_output_allowance_checks_width_without_allocating_the_allowance() {
         if amount as u128 > fe11_sys::CK_ULONG::MAX as u128 {
             assert!(matches!(
                 result,
-                Err(Error::Rejected(RejectionReason::InputBounds(
-                    InputBoundsRejection::LengthConversion
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::InputBounds(InputBoundsRejection::LengthConversion),
+                    _
+                ))
             ));
         } else {
             assert_eq!(result.unwrap().maximum_output_bytes(), amount);

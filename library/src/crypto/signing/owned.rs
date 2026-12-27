@@ -33,7 +33,7 @@ fn verification_profile(profile: &SignatureProfile) -> VerificationProfile {
 fn profile_bytes(count: usize) -> Result<usize> {
     count
         .checked_mul(std::mem::size_of::<VerificationProfile>())
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::ClassicalProfileCapacityOverflow,
             ),
@@ -43,7 +43,7 @@ fn profile_bytes(count: usize) -> Result<usize> {
 fn profile_storage(count: usize) -> Result<Vec<VerificationProfile>> {
     let mut profiles = Vec::new();
     profiles.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::ClassicalProfileAllocation,
         ))
     })?;
@@ -83,7 +83,7 @@ impl ClassicalPublicMaterial {
             )
         ) && observed != algorithm
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalPublicRepresentationMismatch,
                 ),
@@ -178,7 +178,7 @@ fn classical_owner_bytes(parts: &[usize]) -> Result<usize> {
     parts.iter().try_fold(
         std::mem::size_of::<PreparedClassicalPair>(),
         |sum, bytes| {
-            sum.checked_add(*bytes).ok_or(Error::Rejected(
+            sum.checked_add(*bytes).ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalPairOwnerSizeOverflow,
                 ),
@@ -190,7 +190,7 @@ fn classical_owner_bytes(parts: &[usize]) -> Result<usize> {
 fn signature_profile_bytes(count: usize) -> Result<usize> {
     count
         .checked_mul(std::mem::size_of::<SignatureProfile>())
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::ClassicalProfileCapacityOverflow,
             ),
@@ -268,7 +268,7 @@ impl PreparedClassicalPair {
     pub(crate) fn generation_request(&self) -> Result<&ClassicalKeySpec> {
         match &self.source {
             PairSource::Generation { request, .. } => Ok(request),
-            PairSource::Existing { .. } => Err(Error::Rejected(
+            PairSource::Existing { .. } => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalCreationRequestAbsent,
                 ),
@@ -288,7 +288,7 @@ impl PreparedClassicalPair {
                     | GeneratedPublic::Preparing(_)
                     | GeneratedPublic::Prepared(_),
                 ..
-            } => Err(Error::Rejected(
+            } => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalPublicObservationsAbsent,
                 ),
@@ -379,7 +379,7 @@ impl PreparedClassicalPair {
         candidate: crate::crypto::integer_key::PublicDerCandidate,
     ) -> Result<()> {
         if self.observation_need() != Some(candidate.need()) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionPreparationChanged,
             )));
         }
@@ -399,7 +399,7 @@ impl PreparedClassicalPair {
             let encoding =
                 public_encoding::PublicEncoding::new(values, self.algorithm(), self.semantics)?;
             let PairSource::Generation { public, .. } = &mut self.source else {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::ClassicalPublicObservationsAbsent,
                     ),
@@ -408,7 +408,7 @@ impl PreparedClassicalPair {
             let GeneratedPublic::Prepared(candidate) =
                 std::mem::replace(public, GeneratedPublic::AwaitingObservation)
             else {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AdmissionPreparationChanged,
                 )));
             };
@@ -448,7 +448,7 @@ impl PreparedClassicalPair {
     ) -> Result<SigningKey> {
         let algorithm = self.algorithm();
         let fingerprint = Sha256::digest(&self.public_material()?.spki).into();
-        let profile_credit = self.signing_profile_credit.take().ok_or(Error::Rejected(
+        let profile_credit = self.signing_profile_credit.take().ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::SigningProfilesAlreadyPublished,
             ),
@@ -458,6 +458,11 @@ impl PreparedClassicalPair {
             PairSource::Generation { request, .. } => std::mem::take(&mut request.profiles),
         };
         Ok(SigningKey {
+            evidence: crate::KeyEvidence::classical(
+                matches!(self.source, PairSource::Generation { .. }),
+                !matches!(algorithm, ClassicalKeyAlgorithm::Rsa { .. }),
+                true,
+            ),
             edwards_encoding: self.edwards_encoding_report(true),
             managed: private,
             algorithm,
@@ -474,7 +479,7 @@ impl PreparedClassicalPair {
         private: ManagedObjectRef,
         public_allowed: crate::MechanismObservationReport,
         private_allowed: crate::MechanismObservationReport,
-    ) -> Result<ClassicalKeyPair> {
+    ) -> Result<DescribedClassicalKeyPair> {
         let material = self.public_material()?;
         let fingerprint: [u8; 32] = Sha256::digest(&material.spki).into();
         let rsa = match self.algorithm() {
@@ -492,7 +497,7 @@ impl PreparedClassicalPair {
                 ..
             } => public,
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::ClassicalPublicObservationsAbsent,
                     ),
@@ -502,15 +507,20 @@ impl PreparedClassicalPair {
         let profile_credit = self
             .verification_profile_credit
             .take()
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::VerificationProfilesAlreadyPublished,
                 ),
             ))?;
         let public_der = material.spki.take_bytes();
         let profiles = std::mem::take(&mut self.verification_profiles);
-        Ok(ClassicalKeyPair {
+        Ok(DescribedClassicalKeyPair {
             public: VerificationKey {
+                evidence: crate::KeyEvidence::classical(
+                    matches!(self.source, PairSource::Generation { .. }),
+                    rsa.is_none(),
+                    false,
+                ),
                 _import_credit: Some(profile_credit),
                 edwards_encoding: self.edwards_encoding_report(false),
                 edwards: match self.algorithm() {

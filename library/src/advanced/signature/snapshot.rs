@@ -12,7 +12,7 @@ use fe11_sys::{CK_MECHANISM, CK_ULONG};
 use std::sync::Arc;
 
 fn overflow() -> Error {
-    Error::Rejected(crate::RejectionReason::SignatureContinuation(
+    Error::rejected(crate::RejectionReason::SignatureContinuation(
         crate::SignatureContinuationRejection::SignatureSnapshotAccounting,
     ))
 }
@@ -78,13 +78,13 @@ impl SignatureOperation {
             || !self.returned.is_empty()
             || self.observer != super::Observer::Ticket
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureNotAtACapturableBoundary,
                 ),
             ));
         }
-        let graph = self.parameters.as_ref().ok_or(Error::Rejected(
+        let graph = self.parameters.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureParametersAbsent,
             ),
@@ -99,7 +99,7 @@ impl SignatureOperation {
                 .as_ref()
                 .is_some_and(|input| !input.unchanged())
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::ChangedSignatureSnapshotInput,
                 ),
@@ -168,7 +168,7 @@ impl Packet {
         entry: &crate::module::SessionEntry,
     ) -> Result<()> {
         if source.snapshot_shape(entry)? != self.shape {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureSnapshotShapeChanged,
                 ),
@@ -287,7 +287,7 @@ impl Packet {
                 Ok(buffer)
             })
             .transpose()?;
-        let metadata = self.metadata.take().ok_or(Error::Rejected(
+        let metadata = self.metadata.take().ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::UncopiedSignatureSnapshot,
             ),

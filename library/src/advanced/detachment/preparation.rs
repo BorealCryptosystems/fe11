@@ -41,13 +41,13 @@ pub(super) fn prepare(
                 0
             })
         })
-        .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+        .ok_or(Error::rejected(crate::RejectionReason::Detachment(
             crate::DetachmentRejection::DetachmentStorageAccounting,
         )))?;
     let mut required =
         fixed
             .checked_add(shape.preview_length.unwrap_or(0))
-            .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+            .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::DetachmentStorageAccounting,
             )))?;
     loop {
@@ -73,7 +73,7 @@ pub(super) fn prepare(
             .transpose()?;
         let actual = fixed
             .checked_add(preview.as_ref().map_or(0, UnboundBuffer::allocated))
-            .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+            .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::DetachmentStorageAccounting,
             )))?;
         if actual > required {

@@ -79,7 +79,7 @@ fn owner_bytes(source: usize, public_policy: usize, private_policy: usize) -> Re
     .try_fold(0usize, |total, n| {
         total
             .checked_add(n)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemPairOwnerSize,
             )))
     })
@@ -109,14 +109,14 @@ impl<'a> KemOwnerPlan<'a> {
 
     pub(crate) fn selected(
         id: &'a [u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<Self> {
         crate::bounds::ck_length(id.len())?;
-        let (parameter_set, _) = KemPublicKey::borrow_spki(expected_spki)?;
+        let (parameter_set, _) = KemPublicKey::borrow_spki(parameter_spki)?;
         super::validate_observation_budgets(parameter_set, &public_admission, &private_admission)?;
         // Selection has observation choices, never a creation-template request.
         let policy = |admission| crate::MechanismAttributes {
@@ -143,7 +143,7 @@ impl KemOwnerPlan<'_> {
                 .id
                 .capacity()
                 .checked_add(request.label.capacity())
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemPairSourceStorage,
                 ))),
             KemOwnerInput::Existing { id, .. } => Ok(id.len()),
@@ -164,7 +164,7 @@ impl KemOwnerPlan<'_> {
             KemOwnerInput::Existing { id, .. } => {
                 let mut owned_id = Vec::new();
                 owned_id.try_reserve_exact(id.len()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                    Error::rejected(crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::MlKemSelectionIdAllocation,
                     ))
                 })?;
@@ -186,7 +186,7 @@ impl KemOwnerPlan<'_> {
             }
             (KemOwnerInput::Existing { .. }, KemInputStorage::Existing(id)) => id.capacity(),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemInputPreparationChanged,
                 )))
             }
@@ -221,13 +221,13 @@ impl KemOwnerPlan<'_> {
     ) -> Result<PreparedKemPair> {
         let input = plan
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyInputPlanAbsent,
             )))?;
         let candidate =
             prepared
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::FamilyOwnerStorageAbsent,
                 )))?;
         if !matches!(
@@ -237,7 +237,7 @@ impl KemOwnerPlan<'_> {
                 KemInputStorage::Generation
             ) | (KemOwnerInput::Existing { .. }, KemInputStorage::Existing(_))
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemInputPreparationChanged,
             )));
         }
@@ -289,7 +289,7 @@ impl KemOwnerPlan<'_> {
 impl crate::crypto::KeyGenerationDescription for KemOwnerPlan<'_> {
     fn generation_identity(&self) -> Result<crate::crypto::GenerationIdentity<'_>> {
         let KemOwnerInput::Generation { request, .. } = &self.input else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::ExistingMlKemPairHasNoGenerationRequest,
             )));
         };
@@ -300,7 +300,7 @@ impl crate::crypto::KeyGenerationDescription for KemOwnerPlan<'_> {
     }
     fn generation_mechanism(&self) -> Result<CK_MECHANISM_TYPE> {
         let KemOwnerInput::Generation { .. } = &self.input else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::ExistingMlKemPairHasNoGenerationRequest,
             )));
         };
@@ -315,7 +315,7 @@ impl crate::crypto::KeyGenerationDescription for KemOwnerPlan<'_> {
             visibility,
         } = &self.input
         else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::ExistingMlKemPairHasNoCreationTemplates,
             )));
         };
@@ -419,7 +419,7 @@ impl PreparedKemPair {
         values.integer(CKA_PARAMETER_SET, self.source.parameter_set().raw())?;
         if !private {
             if !matches!(self.public, PublicState::AwaitingIdentity(_)) {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemPublicIdentityAlreadyObserved,
                 )));
             }
@@ -436,7 +436,7 @@ impl PreparedKemPair {
     }
     pub(crate) fn observe_public(&mut self, values: &RequiredAttributes) -> Result<()> {
         let PublicState::ReadPermitted(public) = &mut self.public else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemValueRequiresPublicIdentity,
             )));
         };
@@ -451,7 +451,7 @@ impl PreparedKemPair {
     }
     pub(crate) fn complete(&self) -> Result<()> {
         if !matches!(self.public, PublicState::Observed(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemPublicObservationIncomplete,
             )));
         }
@@ -472,11 +472,21 @@ impl PreparedKemPair {
         };
         Ok(KemKeyPair {
             public: KemEncapsulationKey {
+                evidence: crate::KeyEvidence::asymmetric(
+                    matches!(self.source, Source::Generate { .. }),
+                    false,
+                    false,
+                ),
                 managed: public,
                 public: key,
                 allowed: public_allowed,
             },
             private: KemDecapsulationKey {
+                evidence: crate::KeyEvidence::asymmetric(
+                    matches!(self.source, Source::Generate { .. }),
+                    true,
+                    false,
+                ),
                 managed: private,
                 parameter_set: self.source.parameter_set(),
                 allowed: private_allowed,

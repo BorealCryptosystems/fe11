@@ -50,7 +50,7 @@ impl Layouts {
                     .checked_mul(std::mem::size_of::<usize>())
                     .and_then(|lengths| bytes.checked_add(lengths))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotShapeAccounting,
             )))
     }
@@ -59,12 +59,12 @@ impl Layouts {
         let mut rows = Vec::new();
         let mut lengths = Vec::new();
         rows.try_reserve_exact(row_count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotShapeAllocation,
             ))
         })?;
         lengths.try_reserve_exact(length_count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotShapeAllocation,
             ))
         })?;
@@ -95,17 +95,17 @@ impl Layouts {
     ) -> Result<()> {
         let input_count = inputs.len();
         let fragment_count = fragments.len();
-        let row = self.rows.get_mut(self.next_row).ok_or(Error::Rejected(
+        let row = self.rows.get_mut(self.next_row).ok_or(Error::rejected(
             crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotRowCountChanged,
             ),
         ))?;
         let count = input_count
             .checked_add(fragment_count)
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotShapeAccounting,
             )))?;
-        let end = self.next_length.checked_add(count).ok_or(Error::Rejected(
+        let end = self.next_length.checked_add(count).ok_or(Error::rejected(
             crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotShapeAccounting,
             ),
@@ -113,7 +113,7 @@ impl Layouts {
         let target = self
             .lengths
             .get_mut(self.next_length..end)
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotFragmentCountChanged,
             )))?;
         for (target, source) in target[..input_count].iter_mut().zip(inputs) {
@@ -134,7 +134,7 @@ impl Layouts {
     }
     pub(super) fn complete(&self) -> Result<()> {
         if self.next_row != self.rows.len() || self.next_length != self.lengths.len() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotShapeIncomplete,
             )));
         }
@@ -145,7 +145,7 @@ impl Layouts {
     }
     pub(super) fn row(&self, index: usize) -> Result<(&[usize], &[usize], usize)> {
         self.complete()?;
-        let row = self.rows.get(index).ok_or(Error::Rejected(
+        let row = self.rows.get(index).ok_or(Error::rejected(
             crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotRowAbsent,
             ),
@@ -160,5 +160,3 @@ impl Layouts {
         ))
     }
 }
-
-

@@ -29,7 +29,7 @@ impl<'a> ResolvedInput<'a> {
         input: &'a mut OwnedInput,
     ) -> Result<Self> {
         let missing = || {
-            Error::Rejected(crate::RejectionReason::DigestContinuation(
+            Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestInputFunctionUnavailable,
             ))
         };
@@ -77,13 +77,13 @@ pub(super) fn validate_injection(
         || operation.continuation_status.is_frozen()
         || operation.validation_pending()
     {
-        return Err(Error::Busy(crate::BusyReason::DigestContinuation(
+        return Err(Error::busy(crate::BusyReason::DigestContinuation(
             crate::DigestContinuationBusy::DigestControlInProgress,
         )));
     }
     operation.check_control_access(&session.entry)?;
     let OperationBody::Digest(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::DigestTicketRequired,
         )));
     };
@@ -91,7 +91,7 @@ pub(super) fn validate_injection(
         || body.activity.inactive()
         || !matches!(body.step, Step::Update(_) | Step::Final)
     {
-        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::DigestInputPhase,
         )));
     }
@@ -99,7 +99,7 @@ pub(super) fn validate_injection(
         Input::Bytes(..) if access.native.table.C_DigestUpdate.is_some() => "C_DigestUpdate",
         Input::Key(..) if access.native.table.C_DigestKey.is_some() => "C_DigestKey",
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestInputFunctionUnavailable,
             )))
         }
@@ -116,7 +116,7 @@ pub(super) fn inject(
 ) -> Result<()> {
     synchronous(session)?;
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
         )));
     }
@@ -138,7 +138,7 @@ pub(super) fn inject(
         let access = session.advanced_access()?;
         if session.entry.advanced_progress.retired(ticket.id)? {
             ticket.id = 0;
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
             )));
         }
@@ -156,7 +156,7 @@ pub(super) fn inject(
         }
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleDigestTicket,
             )));
         }
@@ -198,7 +198,7 @@ pub(super) fn inject(
                 PreparedInput::prepare(session, diagnostics.budget(), &request, &admission, || {
                     crate::advanced::preparation::context(session)?;
                     if waiting.changed() {
-                        return Err(Error::Busy(crate::BusyReason::DigestContinuation(
+                        return Err(Error::busy(crate::BusyReason::DigestContinuation(
                             crate::DigestContinuationBusy::DigestControlInProgress,
                         )));
                     }
@@ -219,7 +219,7 @@ pub(super) fn inject(
             .read_permit(&mut permit)
         {
             Ok(()) => (),
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(operation);
                 drop(held);
                 drop(access);
@@ -230,7 +230,7 @@ pub(super) fn inject(
                     .wait_available(&admission, || {
                         crate::advanced::preparation::context(session)?;
                         if waiting.changed() {
-                            return Err(Error::Busy(crate::BusyReason::DigestContinuation(
+                            return Err(Error::busy(crate::BusyReason::DigestContinuation(
                                 crate::DigestContinuationBusy::DigestControlInProgress,
                             )));
                         }
@@ -312,7 +312,7 @@ pub(super) fn inject(
         })
         .inspect(|| {
             if !native.data.unchanged() {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::NativeDigestInputChanged,
                 )));
             }
@@ -362,7 +362,7 @@ pub(super) fn inject(
             returned.uncompleted();
             match check(rv, function, true) {
                 Err(error) => Err(error),
-                Ok(()) => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                Ok(()) => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestInputCompletionUnproven,
                 ))),
             }

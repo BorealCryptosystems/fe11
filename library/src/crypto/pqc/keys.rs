@@ -45,7 +45,7 @@ pub(super) fn validate_observation_budgets(
     if public_admission.metadata.maximum_bytes < identity_bytes.max(algorithm.public_key_length())
         || private_admission.metadata.maximum_bytes < identity_bytes
     {
-        return Err(crate::Error::Rejected(
+        return Err(crate::Error::rejected(
             crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPairObservationBudget,
             ),
@@ -57,6 +57,7 @@ pub(super) fn validate_observation_budgets(
 /// Private reference with selected native object and mechanism observations.
 /// The retained observations neither attest possession nor authorize later operations.
 pub struct PqcSigningKey {
+    pub(super) evidence: crate::KeyEvidence,
     pub(super) managed: ManagedObjectRef,
     pub(super) algorithm: PqcAlgorithm,
     pub(super) fingerprint: [u8; 32],
@@ -64,6 +65,10 @@ pub struct PqcSigningKey {
 }
 
 impl PqcSigningKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Exact selected mechanism admission and its native evidence.
     pub fn mechanism_report(&self) -> &crate::MechanismObservationReport {
         &self.policy
@@ -73,9 +78,9 @@ impl PqcSigningKey {
         self.algorithm
     }
 
-    /// SHA256 of the canonical SPKI associated during admission; consult the witness report.
-    pub fn fingerprint(&self) -> [u8; 32] {
-        self.fingerprint
+    /// SHA-256 of the associated SPKI, with its observed or declared provenance.
+    pub fn spki_fingerprint(&self) -> crate::SpkiFingerprint {
+        crate::SpkiFingerprint::new(self.fingerprint, self.evidence.public_material())
     }
 
     /// Administrative operations share revocation with this signing reference.
@@ -86,6 +91,7 @@ impl PqcSigningKey {
 
 /// Session-bound public-only reference, sharing object revocation and ownership.
 pub struct PqcVerificationKey {
+    pub(super) evidence: crate::KeyEvidence,
     pub(super) managed: ManagedObjectRef,
     pub(super) algorithm: PqcAlgorithm,
     pub(super) fingerprint: [u8; 32],
@@ -93,6 +99,10 @@ pub struct PqcVerificationKey {
 }
 
 impl PqcVerificationKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Exact selected mechanism admission and its native evidence.
     pub fn mechanism_report(&self) -> &crate::MechanismObservationReport {
         &self.policy
@@ -114,8 +124,8 @@ impl PqcVerificationKey {
     }
 
     /// SHA256 of the canonical public SPKI, not a certificate trust verdict.
-    pub fn fingerprint(&self) -> [u8; 32] {
-        self.fingerprint
+    pub fn spki_fingerprint(&self) -> crate::SpkiFingerprint {
+        crate::SpkiFingerprint::new(self.fingerprint, self.evidence.public_material())
     }
 
     /// Administrative operations share revocation with this public reference.
@@ -124,12 +134,38 @@ impl PqcVerificationKey {
     }
 }
 
-/// Generated or readmitted pair with the caller-selected possession observation.
+/// Generated or readmitted references with observed public material.
 pub struct PqcKeyPair {
     /// Public native verification capability.
-    pub public: PqcVerificationKey,
+    pub(crate) public: PqcVerificationKey,
     /// Opaque private signature capability.
-    pub private: PqcSigningKey,
+    pub(crate) private: PqcSigningKey,
     /// Canonical public representation for other consumers and verifiers.
-    pub public_key: PqcPublicKey,
+    pub(crate) public_key: PqcPublicKey,
 }
+impl PqcKeyPair {
+    /// Borrow the public object.
+    pub fn public(&self) -> &PqcVerificationKey {
+        &self.public
+    }
+    /// Borrow the private object.
+    pub fn private(&self) -> &PqcSigningKey {
+        &self.private
+    }
+    /// Borrow the public representation.
+    pub fn public_key(&self) -> &PqcPublicKey {
+        &self.public_key
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().pair(self.public.evidence())
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (PqcVerificationKey, PqcSigningKey, PqcPublicKey) {
+        (self.public, self.private, self.public_key)
+    }
+}
+
+crate::owners::identify_by!(PqcSigningKey, managed);
+
+crate::owners::identify_by!(PqcVerificationKey, managed);

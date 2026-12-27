@@ -39,10 +39,10 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Module::initialize_observed` — `src/administration.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ExternalExecution( crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing, )))`.
-- `TokenDrain::recover_sessions` — `src/module/drain.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ExternalExecution( crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing, )))`.
+- `Module::initialize_observed` — `src/administration.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ExternalExecution( crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing, ), _))`.
+- `TokenDrain::recover_sessions` — `src/module/drain.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ExternalExecution( crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing, ), _))`.
 - `close_owner` (module-level helper) — `src/module/finalization.rs`.
-- `ForeignWork::begin_admitted` — `src/module/foreign/call.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ExternalExecution( crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing, )))`.
+- `ForeignWork::begin_admitted` — `src/module/foreign/call.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ExternalExecution( crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing, ), _))`.
 - `Registry::seal_callbacks` — `src/module/foreign/registry.rs`. Enclosing true branch: `*gate || self.callbacks_active(slot.as_ref().map(|(id, _)| *id))?`.
 
 

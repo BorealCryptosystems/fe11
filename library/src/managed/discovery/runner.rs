@@ -22,7 +22,7 @@ pub(crate) fn find(
             bytes.checked_add(crate::error::PreparedCleanupDiagnostic::allocation_bytes())
         })
         .and_then(|bytes| bytes.checked_add(ObservationProtection::selection_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::ManagedDiscoveryStorageSize,
         )))?;
     let selection_bytes = mutations::ManagedSelectionStorage::requested_bytes(&selector)?;
@@ -32,7 +32,7 @@ pub(crate) fn find(
     )?
     .checked_add(fixed)
     .and_then(|bytes| bytes.checked_add(selection_bytes))
-    .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+    .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
         crate::ObjectSearchRejection::ManagedDiscoveryStorageSize,
     )))?;
     let (mut search_cleanup, coordination, first_access) = loop {
@@ -52,7 +52,7 @@ pub(crate) fn find(
             .allocated_bytes()?
             .checked_add(fixed)
             .and_then(|bytes| bytes.checked_add(selection.allocated_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryStorageSize,
             )))?;
         if actual > required {
@@ -70,7 +70,7 @@ pub(crate) fn find(
         let selection = selection.bind(session, &mut credit)?;
         let access = match session.try_operation_access_progress(false, progress) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(search_cleanup);
                 drop(selection);
                 drop(storage);
@@ -147,7 +147,7 @@ fn run<'a>(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoveryPossessionAbsent,
                 )))?;
         let slot = session
@@ -158,7 +158,7 @@ fn run<'a>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryOwnerAbsent,
             )))?
             .discovery_mut()?;
@@ -175,7 +175,7 @@ fn run<'a>(
         }
         let need = owner
             .need()?
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryNeedAbsent,
             )))?;
         drop(payload);
@@ -204,7 +204,7 @@ fn run<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoveryOwnerAbsent,
                 )))?
                 .discovery_mut()?
@@ -259,7 +259,7 @@ fn validate_selector(selector: &ManagedSelector) -> Result<ManagedClass> {
     Ok(match selector {
         ManagedSelector::Class { class, .. } => {
             if matches!(class, ManagedClass::Other(_)) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::UnknownObjectClassRequiresAnExtensionContract,
                 )));
             }
@@ -267,7 +267,7 @@ fn validate_selector(selector: &ManagedSelector) -> Result<ManagedClass> {
         }
         ManagedSelector::Key { class, id, .. } => {
             if !class.key() {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedKeySelector,
                 )));
             }
@@ -329,7 +329,7 @@ pub(in crate::managed) fn observe_native(
     content: ContentObservation,
 ) -> Result<ManagedObjectRef> {
     if !Arc::ptr_eq(&session.inner, &object.inner) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::ForeignNativeObject,
         )));
     }
@@ -340,7 +340,7 @@ pub(in crate::managed) fn observe_native(
                 .native
                 .table
                 .C_GetAttributeValue
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
                 )))
                 .map(|_| ())
@@ -354,7 +354,7 @@ pub(in crate::managed) fn observe_native(
     let fixed = Prepared::allocation_bytes();
     let mut required = preparation::SelectedInitial::requested(class, &admission)?
         .checked_add(fixed)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::NativeObservationStorageSize,
         )))?;
     let (coordination, first) = loop {
@@ -372,7 +372,7 @@ pub(in crate::managed) fn observe_native(
         let actual = initial
             .allocated_bytes()?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeObservationStorageSize,
             )))?;
         if actual > required {
@@ -385,7 +385,7 @@ pub(in crate::managed) fn observe_native(
         let mut reader_permit = None;
         let access = match session.try_operation_access_progress(false, progress) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop((registry, initial, credit, reader));
                 drop(session.access_progress(progress)?);
                 continue;
@@ -398,7 +398,7 @@ pub(in crate::managed) fn observe_native(
             Ok(()) => ObservationProtection::object(
                 reader_permit.take().expect("observation reader acquired"),
             ),
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(access);
                 drop((registry, initial, credit));
                 reader.wait_available_checked(&policy, || {

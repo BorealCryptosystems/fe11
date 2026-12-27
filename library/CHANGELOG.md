@@ -1,11 +1,30 @@
 # Changelog
 
-## 0.2.1 — Unreleased
+## 0.3.0 — Unreleased
+
+### Resource ownership and key binding
+
+- Inspect a refusal through bounded owner pages. A runtime owner can inspect
+  retained predecessors. Clients see their own identities and aggregate
+  information about other clients. Diagnostic IDs grant no authority.
+- Use a fresh 32-byte challenge and an explicit verifier to check whether a
+  private signing key corresponds to a supplied public key. Lookup alone
+  performs no signing. A successful receipt describes that verification.
+
+### Migrating from 0.2.0
+
+- Update pair types and accessors, including `DescribedClassicalKeyPair`.
+  Read [key evidence and verification](docs/how-to/key-binding.md) before
+  relying on a public description. Handle mismatch separately from an error.
+- Review [resource sizing](docs/resources.md#sizing-the-shared-byte-budget).
+  Owner metadata shares the existing memory budget and can reduce the work
+  admitted under a fixed ceiling. Review error matches and use the refusal
+  accessor to retrieve the associated observation.
 
 ### Breaking build requirements
 
-- Raise the minimum Rust version to 1.87 across the five packages; retain
-  Rust 1.100 as the second validation toolchain.
+- Raise the minimum Rust version to 1.87 across the five packages.
+  Validate with Rust 1.87, 1.100 and 1.101.
 - Require OpenSSL 3.5.10 or later within major version 3 when building the
   optional verification engine. The supplied recipe selects exactly 3.5.10.
 

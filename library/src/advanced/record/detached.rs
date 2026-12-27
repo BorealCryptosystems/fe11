@@ -31,7 +31,7 @@ impl<'a> DetachedRecord<'a> {
             kind,
             Kind::Detached | Kind::DetachedCapture | Kind::DetachedValidation
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::Persistence(
+            return Err(Error::rejected(crate::RejectionReason::Persistence(
                 crate::PersistenceRejection::DetachedRecordKind,
             )));
         }
@@ -51,24 +51,24 @@ impl<'a> DetachedRecord<'a> {
         let function = Function::read(&mut r)?;
         let id = r.bytes(8)?;
         let id = u64::from_be_bytes(id.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DetachedIdentifierWidth,
             ))
         })?);
         let id = CK_ULONG::try_from(id).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DetachedNativeIdentifierWidth,
             ))
         })?;
         let wire_capacity = usize::try_from(r.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DetachedCapacityWidth,
             ))
         })?;
         r.finish()?;
         let capacity = if let Some(valid) = terminal {
             if function.name() != "C_GetSessionValidationFlags" {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::TerminalObservationFunction,
                 )));
             }
@@ -76,13 +76,13 @@ impl<'a> DetachedRecord<'a> {
             Some(std::mem::size_of::<CK_FLAGS>())
         } else if capture {
             if function.name() != "C_GetOperationState" {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::DetachedCaptureFunction,
                 )));
             }
             descriptor.validate(&keys, &messages, validation.as_ref(), limits)?;
             if wire_capacity > limits.bytes {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::DetachedCaptureOutputCeiling,
                 )));
             }
@@ -90,14 +90,14 @@ impl<'a> DetachedRecord<'a> {
             Some(wire_capacity)
         } else {
             if function.name() != descriptor.phase.name() {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::DetachedNativeFunctionMismatch,
                 )));
             }
             descriptor.validate_detached(&keys, &messages, validation.as_ref(), limits)?
         };
         if wire_capacity != capacity.unwrap_or(0) {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DetachedOutputCapacityMismatch,
             )));
         }

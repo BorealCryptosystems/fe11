@@ -53,7 +53,7 @@ impl Reservation {
                     let overhead =
                         destination_bytes
                             .checked_add(reader_bytes)
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                                 crate::ObjectMutationRejection::DynamicReaderAggregateAccounting,
                             )))?;
                     let Some((candidate, mut credit)) = prepare(overhead, current)? else {
@@ -72,7 +72,7 @@ impl Reservation {
                     if let Err(error) = policy
                         .try_once(|| session_policy.try_once(|| plan.pin(session, &mut readers)))
                     {
-                        source_contention = matches!(&error, Error::Busy(_));
+                        source_contention = matches!(&error, Error::Busy(_, _));
                         return Err(error);
                     }
                     // Source pins are resident metadata, not read permissions.
@@ -92,14 +92,14 @@ impl Reservation {
                     Ok(access) => Ok(((candidate, reservation), access)),
                     Err(error) => {
                         drop((candidate, reservation));
-                        source_contention = matches!(&error, Error::Busy(_));
+                        source_contention = matches!(&error, Error::Busy(_, _));
                         Err(error)
                     }
                 }
             });
             match attempt {
                 Ok(result) => return Ok(result),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     if !source_contention
                         || crate::notify::in_callback()
                         || (matches!(policy, ResourceAdmission::Immediate)

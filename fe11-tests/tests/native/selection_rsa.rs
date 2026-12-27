@@ -190,11 +190,11 @@ pub fn prepare(
             )?;
             public_encoding(
                 session,
-                pair.public.management_reference(),
-                &pair.public_der,
+                pair.public().management_reference(),
+                pair.public_der(),
                 exponent,
             )?;
-            pair.public_der
+            pair.into_parts().2
         }
         "rsa-introduced" => {
             let pair = retain(
@@ -204,8 +204,8 @@ pub fn prepare(
                 )?,
                 sets,
             )?;
-            public_encoding(session, &pair.public, &pair.public_der, exponent)?;
-            pair.public_der
+            public_encoding(session, pair.public(), pair.public_der(), exponent)?;
+            pair.into_parts().4
         }
         "rsa-wrap" | "rsa-unwrap" => {
             let pair = retain(
@@ -233,7 +233,7 @@ pub fn prepare(
 }
 pub enum Selected {
     Verification(VerificationKey),
-    Pair(ClassicalKeyPair),
+    Pair(DescribedClassicalKeyPair),
     Introduced(IntroducedSigningKey),
     Wrapping(RsaKeyEncryptionPublic),
     Unwrapping(RsaKeyEncryptionPrivate),
@@ -284,7 +284,7 @@ pub fn find(owner: &Owner, route: &str, spki: &[u8]) -> std::result::Result<Sele
                 admission(),
             )?;
             match s.poll(&mut ticket)? {
-                OperationProgress::ClassicalKeyPair(pair) => Selected::Pair(pair),
+                OperationProgress::DescribedClassicalKeyPair(pair) => Selected::Pair(pair),
                 _ => return Err(Failure::Oracle("rsa_selection_result_variant")),
             }
         }
@@ -332,23 +332,41 @@ fn identity(key: &ManagedObjectRef, private: bool) -> std::result::Result<(), Fa
 }
 impl Selected {
     pub fn check(&self, spki: &[u8]) -> std::result::Result<(), Failure> {
+        let (facts, source, signing) = match self {
+            Self::Verification(key) => (key.evidence(), PublicMaterialOrigin::Declared, false),
+            Self::Pair(pair) => (pair.evidence(), PublicMaterialOrigin::Declared, true),
+            Self::Introduced(key) => (key.evidence(), PublicMaterialOrigin::Declared, true),
+            Self::Wrapping(key) => (key.evidence(), PublicMaterialOrigin::Declared, false),
+            Self::Unwrapping(key) => (
+                key.evidence(),
+                PublicMaterialOrigin::ObservedPrivateComponents,
+                false,
+            ),
+        };
+        if facts.origin() != KeyOrigin::Selected
+            || facts.public_material() != source
+            || facts.comparison() != KeyComparison::NotCompared
+            || (facts.binding() == BindingStatus::NotPerformed) != signing
+        {
+            return Err(Failure::Oracle("rsa_selection_provenance"));
+        }
         match self {
             Self::Verification(key) => {
                 identity(key.management_reference(), false)?;
                 let fingerprint: [u8; 32] = Sha256::digest(spki).into();
-                if key.fingerprint() != fingerprint
+                if key.spki_fingerprint().sha256() != fingerprint
                     || key.profiles() != [VerificationProfile::RsaPkcs1(HashAlgorithm::Sha256)]
                 {
                     return Err(Failure::Oracle("rsa_selection_public_identity_or_profile"));
                 }
             }
             Self::Pair(pair) => {
-                identity(pair.public.management_reference(), false)?;
-                identity(pair.private.management_reference(), true)?;
+                identity(pair.public().management_reference(), false)?;
+                identity(pair.private().management_reference(), true)?;
                 let fingerprint: [u8; 32] = Sha256::digest(spki).into();
-                if pair.public_der != spki
-                    || pair.public.fingerprint() != fingerprint
-                    || pair.private.fingerprint() != fingerprint
+                if pair.public_der() != spki
+                    || pair.public().spki_fingerprint().sha256() != fingerprint
+                    || pair.private().spki_fingerprint().sha256() != fingerprint
                 {
                     return Err(Failure::Oracle("rsa_selection_pair_spki"));
                 }

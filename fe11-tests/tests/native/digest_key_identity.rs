@@ -105,9 +105,12 @@ pub fn execute<W: Write>(
             Owner::Advanced(s) => s.digest_key(ticket, key),
         };
         match result {
-            Err(Error::Rejected(RejectionReason::OperationOwnership(
-                OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::OperationOwnership(
+                    OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(()) => return Err(Failure::Oracle("digest_key_ticket_accepted")),
         }

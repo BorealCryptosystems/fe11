@@ -56,6 +56,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -84,6 +85,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -106,6 +108,7 @@ impl Session {
         digest: &PreparedDigest,
         signature: &[u8],
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         let (_, prepared_signature, _, s) = self.prepare_verification_read_access(
@@ -208,7 +211,7 @@ impl Session {
             HashExecution::Pkcs11DigestThenPrimitive => {
                 // Validate the final primitive's functions before starting Digest.
                 if s.native.table.C_VerifyInit.is_none() || s.native.table.C_Verify.is_none() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::EcdsaVerifyFunctionsUnavailable,
                         ),
@@ -248,7 +251,7 @@ impl Session {
     }
     fn ecdsa_gate(&self, s: &State, key: &VerificationKey) -> Result<CK_OBJECT_HANDLE> {
         let object = self.managed_handle(s, &key.managed)?;
-        key.curve.ok_or(Error::Rejected(
+        key.curve.ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::NotAnEcdsaReference,
             ),
@@ -292,12 +295,12 @@ impl Session {
         diagnostics: &mut crate::crypto::ClassicalDiagnostics,
     ) -> Result<Verification> {
         if !multipart && parts.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::NativeSignature(
+            return Err(Error::rejected(crate::RejectionReason::NativeSignature(
                 crate::NativeSignatureRejection::SinglePartVerificationRequiresOneInput,
             )));
         }
         let handle = self.entry(s)?.handle;
-        let init = s.native.table.C_VerifyInit.ok_or(Error::Rejected(
+        let init = s.native.table.C_VerifyInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CVerifyInitUnavailable,
             ),
@@ -306,12 +309,12 @@ impl Session {
         // the selected tuple or turn a later Update/Final into an absent entry.
         let route = if multipart {
             crate::crypto::native_route::Route::Multipart {
-                update: s.native.table.C_VerifyUpdate.ok_or(Error::Rejected(
+                update: s.native.table.C_VerifyUpdate.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CVerifyUpdateUnavailable,
                     ),
                 ))?,
-                finish: s.native.table.C_VerifyFinal.ok_or(Error::Rejected(
+                finish: s.native.table.C_VerifyFinal.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CVerifyFinalUnavailable,
                     ),
@@ -319,7 +322,7 @@ impl Session {
             }
         } else {
             crate::crypto::native_route::Route::Single(s.native.table.C_Verify.ok_or(
-                Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CVerifyUnavailable,
                 )),
             )?)
@@ -357,7 +360,7 @@ impl Session {
                 crate::native_return::protocol::SequencePhase::Initialize,
                 || {
                     if !call.mechanism.unchanged(kind, parameters) {
-                        Err(Error::Rejected(
+                        Err(Error::rejected(
                             crate::RejectionReason::ClassicalSignatures(
                                 crate::ClassicalSignaturesRejection::VerificationParametersChanged,
                             ),
@@ -391,7 +394,7 @@ impl Session {
                             if !call.mechanism.unchanged(kind, parameters)
                                 || !call.input_unchanged(expected)
                             {
-                                Err(Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                                Err(Error::rejected(crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::VerificationInputChanged,
                         )))
                             } else {
@@ -444,7 +447,7 @@ impl Session {
                         || !call.input_unchanged(last)
                         || call.signature.as_slice() != signature
                     {
-                        Err(Error::Rejected(
+                        Err(Error::rejected(
                             crate::RejectionReason::ClassicalSignatures(
                                 crate::ClassicalSignaturesRejection::VerificationInputChanged,
                             ),
@@ -457,7 +460,7 @@ impl Session {
             .check(false);
         if !sequence.termination_known() {
             result?;
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::VerificationCompletionUnproven,
                 ),

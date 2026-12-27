@@ -41,9 +41,10 @@ fn plaintext_owners_preserve_initialized_length_and_mutation() {
     if std::mem::size_of::<usize>() > std::mem::size_of::<fe11_sys::CK_ULONG>() {
         assert!(matches!(
             SecretPlaintext::new(usize::try_from(u32::MAX as u64 + 1).unwrap()),
-            Err(Error::Rejected(RejectionReason::InputBounds(
-                InputBoundsRejection::LengthConversion
-            )))
+            Err(Error::Rejected(
+                RejectionReason::InputBounds(InputBoundsRejection::LengthConversion),
+                _
+            ))
         ));
     }
 }
@@ -53,9 +54,10 @@ fn digest32_rejects_every_adjacent_width_without_padding() {
     for length in [0, 1, 31, 33, 64] {
         assert!(matches!(
             Digest32::from_bytes(&vec![0xa5; length]),
-            Err(Error::Rejected(RejectionReason::SessionLifecycle(
-                SessionLifecycleRejection::Sha256DigestLength
-            )))
+            Err(Error::Rejected(
+                RejectionReason::SessionLifecycle(SessionLifecycleRejection::Sha256DigestLength),
+                _
+            ))
         ));
     }
     assert!(Digest32::from_bytes(&[0xa5; 32]).is_ok());

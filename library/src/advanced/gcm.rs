@@ -339,3 +339,14 @@ use storage::storage_sum;
 use storage::validate_binding_storage;
 pub(super) use validation::check_message_key;
 use validation::message_key;
+
+crate::owners::delivers!(GcmCiphertexts, 0);
+crate::owners::identify_by!(GcmCiphertexts, 0);
+
+crate::owners::delivers!(GcmPlaintexts, 0);
+crate::owners::identify_by!(GcmPlaintexts, 0);
+
+crate::owners::delivers!(Outputs, entries, _credit);
+crate::owners::identify_by!(Outputs, _credit);
+
+crate::owners::delivers!(Output, bytes, nonce, tag);

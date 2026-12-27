@@ -27,10 +27,11 @@ impl DualRecoveryRecord {
     /// Completed observations of the old execution; never newly measured flags.
     pub fn historical_validation(&self) -> Result<Option<ValidationReport>> {
         let r = record::DualRecovery::read(self.as_bytes(), self.limits)?;
-        r.validation
+        (r.validation
             .as_ref()
             .map(|v| validation::Capture::from_checkpoint(&self.budget, v)?.take())
-            .transpose()
+            .transpose())
+        .map(crate::owners::deliver)
     }
 }
 impl DualOperation {
@@ -47,7 +48,7 @@ impl DualOperation {
             || matches!(self.step, DualStep::Done | DualStep::Failed)
             || self.output.is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualRecoveryRequiresUnfinishedGcmDecryption,
             )));
         }
@@ -148,12 +149,13 @@ impl AdvancedSession {
         ticket: &OperationTicket,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<DualRecoveryRecord> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
         if ticket.id == 0
             || ticket.uid != self.session.uid
             || !Arc::ptr_eq(&ticket.owner, &self.session.inner)
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedRecoveryTicket,
             )));
         }
@@ -176,12 +178,12 @@ impl AdvancedSession {
                     || op.rejoin().is_some()
                     || op.joined.is_some()
                 {
-                    return Err(Error::Busy(crate::BusyReason::OperationRecovery(
+                    return Err(Error::busy(crate::BusyReason::OperationRecovery(
                         crate::OperationRecoveryBusy::RecoveryControlInProgress,
                     )));
                 }
                 let OperationBody::Dual(body) = &op.body else {
-                    return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::RecoveryRequiresDualGcmDecryption,
                     )));
                 };
@@ -194,12 +196,13 @@ impl AdvancedSession {
             },
         )?;
         record::DualRecovery::read(bytes.as_slice(), limits)?;
-        Ok(DualRecoveryRecord {
+        (Ok(DualRecoveryRecord {
             bytes,
             limits,
             budget: budget.clone(),
             _credit: credit,
-        })
+        }))
+        .map(crate::owners::deliver)
     }
     /// Consume a service-authorized record and prepare a new dual decryption in
     /// an idle destination. It repeats the unfinished message from identical
@@ -213,10 +216,11 @@ impl AdvancedSession {
         key: &SymmetricKey,
         mac: Option<&SymmetricKey>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
         let r = record::DualRecovery::read(record.bytes.as_slice(), record.limits)?;
         r.origin.check_token(&self.session.snapshot)?;
-        let message = r.messages.iter().next().ok_or(Error::Rejected(
+        let message = r.messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualRecoveryEmptyMessage,
             ),
@@ -227,7 +231,7 @@ impl AdvancedSession {
             Mode::DecryptDigest
         };
         if mode.mac() != mac.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualRecoveryKeyRoles,
             )));
         }
@@ -236,14 +240,14 @@ impl AdvancedSession {
             key.algorithm,
             SymmetricAlgorithm::Aes128 | SymmetricAlgorithm::Aes192 | SymmetricAlgorithm::Aes256
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAesKeyRequired,
             )));
         }
         if let Some(mac) = mac {
             if Some(authentication::HmacAlgorithm::from_key(mac.algorithm)?) != authentication.mac()
             {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualMacKeyAlgorithm,
                 )));
             }
@@ -292,3 +296,7 @@ impl AdvancedSession {
         )
     }
 }
+
+crate::owners::identify_by!(DualRecoveryRecord, bytes);
+
+crate::owners::delivers!(DualRecoveryRecord, bytes, _credit);

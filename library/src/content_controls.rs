@@ -100,12 +100,13 @@ impl ProtectedContent {
     /// Consume an available observation; missing bytes produce a local diagnostic.
     /// This does not invent a native CK_RV or substitute a value.
     pub fn into_bytes(self) -> Result<SecretBytes> {
-        match self {
+        (match self {
             Self::Available(bytes) => Ok(bytes),
             missing => Err(Error::ContentUnavailable {
                 status: missing.status(),
             }),
-        }
+        })
+        .map(crate::owners::deliver)
     }
 }
 
@@ -150,7 +151,7 @@ impl ContentObservation {
     /// Only an unrequested observation can complete without its resident reader.
     pub(crate) fn observe_local(self) -> Result<ContentReport> {
         self.observe_with(|_| {
-            Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::ContentObservationRequiresPreparedOwner,
             )))
         })
@@ -198,7 +199,7 @@ impl ProtectedFingerprintHash {
     fn new() -> Result<Self> {
         let mut state = Vec::new();
         state.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectContent(
+            Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintStateAllocation,
             ))
         })?;
@@ -219,7 +220,7 @@ impl ProtectedFingerprintHash {
             .and_then(|n| {
                 n.checked_add(self.output.as_ref().map_or(0, SecretBytes::allocated_bytes))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintHashAccounting,
             )))
     }
@@ -245,7 +246,7 @@ impl ProtectedFingerprintHash {
         let mut output =
             self.output
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintAlreadyFinished,
                 )))?;
         // SAFETY: same initialized-state invariant as update. finalize_reset

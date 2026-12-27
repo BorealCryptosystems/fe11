@@ -49,13 +49,13 @@ impl Frame {
             }
             (Frame::Aead(frame), Selection::Aead(selection, _)) => {
                 if frame.kind as u64 != selection.mechanism_number() {
-                    return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::AeadSnapshotParameterShapeChanged,
                     )));
                 }
                 if padded_ietf(selection) {
                     let nonce = selection.nonce().try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::CipherContinuation(
+                        Error::rejected(crate::RejectionReason::CipherContinuation(
                             crate::CipherContinuationRejection::IetfNonceWidth,
                         ))
                     })?;
@@ -71,7 +71,7 @@ impl Frame {
                 copy_request(&mut frame.expected_aad, selection.aad())?;
                 frame.validate()
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotParameterFamilyChanged,
             ))),
         }
@@ -87,7 +87,7 @@ impl Frame {
                 .and_then(|n| n.checked_add(frame.aad.capacity()))
                 .and_then(|n| n.checked_add(frame.expected_aad.capacity()))
                 .and_then(|n| n.checked_add(frame.retained))
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSnapshotAccounting,
                 ))),
         }
@@ -110,7 +110,7 @@ impl Frame {
     ) -> Result<Snapshot<'static>> {
         Ok(match self {
             Self::Extension(_) => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::ExtensionCipherRequiresGraphSnapshotPreparation),
                 ))
             }
@@ -147,7 +147,7 @@ impl Frame {
             (Self::Plain(target), Self::Plain(source)) => target.fill_snapshot(source),
             (Self::Aead(target), Self::Aead(source)) => {
                 if target.kind != source.kind {
-                    return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::AeadSnapshotParameterShapeChanged,
                     )));
                 }
@@ -160,7 +160,7 @@ impl Frame {
                 )?;
                 target.validate()
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotParameterFamilyChanged,
             ))),
         }
@@ -192,14 +192,14 @@ impl<'a> Snapshot<'a> {
             }
             super::ParameterInput::Incremental { ccm_data_length } => {
                 if matches!(parameters, Aead::Ccm { .. }) != ccm_data_length.is_some() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CcmStreamFramingRequiresItsExactDataLength),
                     ));
                 }
                 let length = ccm_data_length
                     .map(|n| {
                         usize::try_from(n).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::CipherContinuation(
+                            Error::rejected(crate::RejectionReason::CipherContinuation(
                                 crate::CipherContinuationRejection::CcmDataLengthWidth,
                             ))
                         })
@@ -225,7 +225,7 @@ impl<'a> Snapshot<'a> {
         Ok(Self::Aead(AeadSnapshot {
             layout,
             kind: CK_MECHANISM_TYPE::try_from(parameters.mechanism_number()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::CipherContinuation(
+                Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherMechanismWidth,
                 ))
             })?,
@@ -248,7 +248,7 @@ impl<'a> Snapshot<'a> {
 
 fn copy_request(destination: &mut Buffer, source: &[u8]) -> Result<()> {
     if destination.as_slice().len() != source.len() {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::AeadSnapshotParameterShapeChanged,
         )));
     }
@@ -361,7 +361,7 @@ impl Storage<'_> {
             Self::Aead { shape, buffers } => buffers
                 .iter()
                 .try_fold(shape.retained, |n, b| n.checked_add(b.allocated()))
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSnapshotAccounting,
                 ))),
         }
@@ -382,5 +382,3 @@ impl Storage<'_> {
         }
     }
 }
-
-

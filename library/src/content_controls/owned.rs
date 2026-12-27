@@ -59,7 +59,7 @@ fn dispatch(
         .native
         .table
         .C_GetAttributeValue
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
         )))?;
     let data = &mut *body.data;

@@ -44,12 +44,12 @@ impl Session {
         diagnostics: &mut crate::crypto::ClassicalDiagnostics,
     ) -> Result<SecretBytes> {
         if !multipart && parts.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::NativeSignature(
+            return Err(Error::rejected(crate::RejectionReason::NativeSignature(
                 crate::NativeSignatureRejection::SinglePartSignatureRequiresOneInput,
             )));
         }
         let handle = self.entry(s)?.handle;
-        let init = s.native.table.C_SignInit.ok_or(Error::Rejected(
+        let init = s.native.table.C_SignInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CSignInitUnavailable,
             ),
@@ -58,12 +58,12 @@ impl Session {
         // the selected tuple or turn a later Update/Final into an absent entry.
         let route = if multipart {
             crate::crypto::native_route::Route::Multipart {
-                update: s.native.table.C_SignUpdate.ok_or(Error::Rejected(
+                update: s.native.table.C_SignUpdate.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CSignUpdateUnavailable,
                     ),
                 ))?,
-                finish: s.native.table.C_SignFinal.ok_or(Error::Rejected(
+                finish: s.native.table.C_SignFinal.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CSignFinalUnavailable,
                     ),
@@ -71,7 +71,7 @@ impl Session {
             }
         } else {
             crate::crypto::native_route::Route::Single(s.native.table.C_Sign.ok_or(
-                Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CSignUnavailable,
                 )),
             )?)
@@ -108,7 +108,7 @@ impl Session {
                     crate::native_return::protocol::SequencePhase::Initialize,
                     || {
                         if !call.mechanism.unchanged(kind, parameters) {
-                            Err(Error::Rejected(
+                            Err(Error::rejected(
                                 crate::RejectionReason::ClassicalSignatures(
                                     crate::ClassicalSignaturesRejection::SignatureParametersChanged,
                                 ),
@@ -154,7 +154,7 @@ impl Session {
                                 if !call.mechanism.unchanged(kind, parameters)
                                     || !call.input_unchanged(expected)
                                 {
-                                    Err(Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                                    Err(Error::rejected(crate::RejectionReason::ClassicalSignatures(
                                 crate::ClassicalSignaturesRejection::SignatureInputChanged,
                             )))
                                 } else {
@@ -207,7 +207,7 @@ impl Session {
                         if !call.mechanism.unchanged(kind, parameters)
                             || !call.input_unchanged(last)
                         {
-                            Err(Error::Rejected(
+                            Err(Error::rejected(
                                 crate::RejectionReason::ClassicalSignatures(
                                     crate::ClassicalSignaturesRejection::SignatureInputChanged,
                                 ),
@@ -215,7 +215,7 @@ impl Session {
                         } else {
                             if rv == CKR_OK {
                                 bounds::final_length(call.length, call.signature.len()).map_err(|_| {
-                                    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                                    Error::rejected(crate::RejectionReason::ClassicalSignatures(
                                         crate::ClassicalSignaturesRejection::NativeSignatureOutputLength,
                                     ))
                                 })?;
@@ -227,7 +227,7 @@ impl Session {
                 .check(false);
             if !sequence.termination_known() {
                 result?;
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::SignatureCompletionUnproven,
                     ),

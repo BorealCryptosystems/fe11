@@ -65,9 +65,10 @@ pub fn execute<W: Write>(
                 })
             };
             match result {
-                Err(Error::Rejected(RejectionReason::KeyAdmission(
-                    KeyAdmissionRejection::AesKeyRequired,
-                ))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::KeyAdmission(KeyAdmissionRejection::AesKeyRequired),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(()) => return Err(Failure::Oracle("non_aes_spec_accepted")),
             }

@@ -49,7 +49,7 @@ fn context_login_call(
         Ok(crate::native_return::SessionCall::ContextLoginUser)
     } else {
         if state.native.table.C_Login.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::CLoginUnavailable,
             )));
         }
@@ -138,13 +138,13 @@ impl<'a> PreparedContextLogin<'a> {
             (None, None) => return Ok(None),
             (Some(request), Some(storage)) => (request, storage),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ContextAuthenticationPreparationMismatch,
                 )))
             }
         };
         if !access.context_writer_held() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ContextAuthenticationRequiresTokenWriter,
             )));
         }
@@ -184,7 +184,7 @@ impl<'a> PreparedContextLogin<'a> {
         let mut frame =
             self.frame
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ContextLoginAlreadyPerformed,
                 )))?;
         let diagnostic = self
@@ -195,7 +195,7 @@ impl<'a> PreparedContextLogin<'a> {
             .bind(call.function());
         let (returned, body) = frame.session_parts();
         if !body.access.owns_session(session) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignContextualAuthenticationSession,
             )));
         }
@@ -241,7 +241,7 @@ impl<'a> PreparedContextLogin<'a> {
                 &s.native,
             )
         } else {
-            let native = s.native.table.C_Login.ok_or(Error::Rejected(
+            let native = s.native.table.C_Login.ok_or(Error::rejected(
                 crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::CLoginUnavailable,
                 ),
@@ -282,7 +282,7 @@ impl<'a> PreparedContextLogin<'a> {
             returned.quarantine(&s.native);
             let operation = diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeAuthenticationInputChanged,
                 )),
             );

@@ -4,9 +4,9 @@ use super::storage::erase_descriptors;
 use super::{AttributeBytes, AttributeLayout, AttributeType};
 use crate::symmetric::memory::{Budget, Credit};
 use crate::{bounds, Error, Result};
-use subtle::{Choice, ConstantTimeEq};
 use fe11_sys::*;
 use std::{mem::size_of, sync::Arc};
+use subtle::{Choice, ConstantTimeEq};
 
 mod preparation;
 pub(crate) use preparation::InputTemplateStorage;
@@ -73,12 +73,12 @@ impl Measurement {
             peak = count
                 .checked_mul(width)
                 .and_then(|bytes| peak.checked_add(bytes))
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeTemplateMetadataAccounting,
                 )))?;
         }
         peak.checked_add(self.allocated_values)
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeTemplateTotalAccounting,
             )))
     }
@@ -102,13 +102,13 @@ impl<'a> Walk<'a> {
             // graph. Never wait while retaining earlier traversal frames.
             self.credit.cover_allocated(width)?;
             self.frames.try_reserve_exact(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::AttributeValues(
+                Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeTraversalAllocation,
                 ))
             })?;
             let additional = (self.frames.capacity() - before - 1)
                 .checked_mul(width)
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeTraversalAllocationSize,
                 )))?;
             self.credit.cover_allocated(additional)?;
@@ -120,7 +120,7 @@ impl<'a> Walk<'a> {
 
 fn native_unsigned(value: u64) -> Result<CK_ULONG> {
     CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributeValues(
+        Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeNativeIntegerWidth,
         ))
     })
@@ -147,14 +147,14 @@ fn value_size(input: &AttributeInput<'_>) -> Result<Option<usize>> {
                 values
                     .len()
                     .checked_mul(size_of::<CK_ULONG>())
-                    .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributeIntegerArraySize,
                     )))?,
             )
         }
         AttributeInputValue::Template(attributes) => {
             if input.attribute.layout() != AttributeLayout::Template {
-                return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeInputRepresentation,
                 )));
             }
@@ -162,7 +162,7 @@ fn value_size(input: &AttributeInput<'_>) -> Result<Option<usize>> {
                 attributes
                     .len()
                     .checked_mul(size_of::<CK_ATTRIBUTE>())
-                    .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::NestedAttributeDescriptorBytes,
                     )))?,
             )?;
@@ -170,7 +170,7 @@ fn value_size(input: &AttributeInput<'_>) -> Result<Option<usize>> {
         }
     };
     if input.attribute.layout() != layout {
-        return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+        return Err(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeInputRepresentation,
         )));
     }
@@ -209,11 +209,11 @@ fn measure<'a>(
             .attributes
             .checked_add(1)
             .filter(|count| *count <= limits.maximum_attributes)
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeTemplateCountCeiling,
             )))?;
         if let Some(bytes) = value_size(attribute)? {
-            measured.values = measured.values.checked_add(1).ok_or(Error::Rejected(
+            measured.values = measured.values.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeValueCount,
                 ),
@@ -222,23 +222,23 @@ fn measure<'a>(
                 .bytes
                 .checked_add(bytes)
                 .filter(|count| *count <= limits.maximum_value_bytes)
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeTemplateValueCeiling,
                 )))?;
             let allocated = AttributeBytes::allocation_bytes(bytes)?
                 .checked_mul(2)
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeValueWitnessAccounting,
                 )))?;
             measured.allocated_values =
                 measured
                     .allocated_values
                     .checked_add(allocated)
-                    .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributeValueAllocationAccounting,
                     )))?;
         } else if let AttributeInputValue::Template(children) = &attribute.value {
-            measured.groups = measured.groups.checked_add(1).ok_or(Error::Rejected(
+            measured.groups = measured.groups.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeTemplateGroupCount,
                 ),
@@ -247,7 +247,7 @@ fn measure<'a>(
                 depth
                     .checked_add(1)
                     .filter(|depth| *depth <= limits.maximum_depth)
-                    .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributeTemplateDepthCeiling,
                     )))?;
                 walk.push(children)?;
@@ -404,7 +404,7 @@ fn encode(value: &AttributeInputValue<'_>, output: &mut AttributeBytes) -> Resul
             Ok(())
         }
         AttributeInputValue::Template(_) => {
-            Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::NestedInputRequiresDescriptors,
             )))
         }

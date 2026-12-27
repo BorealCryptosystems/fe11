@@ -8,7 +8,7 @@ impl Digest32 {
     /// Accept exactly 32 digest bytes. Never truncate or pad.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         Ok(Self(bytes.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::Sha256DigestLength,
             ))
         })?))
@@ -43,16 +43,16 @@ impl PssCall {
 }
 
 impl PssParams {
-    pub(super) fn checked(self) -> Result<CK_RSA_PKCS_PSS_PARAMS> {
+    pub(crate) fn checked(self) -> Result<CK_RSA_PKCS_PSS_PARAMS> {
         if self.hash != CKM_SHA256 as u64 {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::Digest32RequiresSha256,
             )));
         }
         Ok(CK_RSA_PKCS_PSS_PARAMS {
             hashAlg: CKM_SHA256 as _,
             mgf: self.mgf.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyTransport(
+                Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::MgfIdentifierConversion,
                 ))
             })?,
@@ -72,6 +72,7 @@ impl Session {
         digest: Digest32,
         params: PssParams,
     ) -> Result<Vec<u8>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = pss_preparation::SigningDiagnostics::default();
         self.sign_pss_selected(key, digest, params, None, &mut diagnostics)
     }
@@ -89,6 +90,7 @@ impl Session {
         params: PssParams,
         authentication: ContextAuthentication,
     ) -> Result<Vec<u8>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = pss_preparation::SigningDiagnostics::default();
         self.sign_pss_selected(key, digest, params, Some(authentication), &mut diagnostics)
     }
@@ -123,12 +125,12 @@ impl Session {
                 PossessionAttempt::Admitted => self.access_progress(&progress),
             }?;
             self.object(&access, key, Some(ObjectClass::PrivateKey))?;
-            access.native.table.C_SignInit.ok_or(Error::Rejected(
+            access.native.table.C_SignInit.ok_or(Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CSignInitUnavailable,
                 ),
             ))?;
-            access.native.table.C_Sign.ok_or(Error::Rejected(
+            access.native.table.C_Sign.ok_or(Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CSignUnavailable,
                 ),
@@ -165,12 +167,12 @@ impl Session {
         )?;
         // Resolve the complete route before Init; never leave an operation active
         // solely because its final function is absent from the native interface.
-        let init = s.native.table.C_SignInit.ok_or(Error::Rejected(
+        let init = s.native.table.C_SignInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CSignInitUnavailable,
             ),
         ))?;
-        let sign = s.native.table.C_Sign.ok_or(Error::Rejected(
+        let sign = s.native.table.C_Sign.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CSignUnavailable,
             ),
@@ -210,7 +212,7 @@ impl Session {
                 crate::native_return::protocol::SequencePhase::Initialize,
                 || {
                     if !call.parameters_unchanged(params) {
-                        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                             crate::SessionLifecycleRejection::PssInputDescriptorChanged,
                         )));
                     }
@@ -262,13 +264,13 @@ impl Session {
                 || call.length,
                 || {
                     if !call.parameters_unchanged(params) || call.digest.0 != *expected_digest {
-                        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                             crate::SessionLifecycleRejection::PssInputChanged,
                         )));
                     }
                     if rv == fe11_sys::CKR_OK {
                         bounds::final_length(call.length, capacity).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                            Error::rejected(crate::RejectionReason::SessionLifecycle(
                                 crate::SessionLifecycleRejection::RsaSignatureCapacity,
                             ))
                         })?;
@@ -308,6 +310,7 @@ impl Session {
         params: PssParams,
         signature: &[u8],
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         // A preparation failure must release session access before diagnostic
         // credit wakes other admissions, just as on the completed frame path.
         let mut diagnostic_root = None;
@@ -326,12 +329,12 @@ impl Session {
                 PossessionAttempt::Admitted => self.access_progress(&progress),
             }?;
             self.object(&access, key, Some(ObjectClass::PublicKey))?;
-            access.native.table.C_VerifyInit.ok_or(Error::Rejected(
+            access.native.table.C_VerifyInit.ok_or(Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CVerifyInitUnavailable,
                 ),
             ))?;
-            access.native.table.C_Verify.ok_or(Error::Rejected(
+            access.native.table.C_Verify.ok_or(Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CVerifyUnavailable,
                 ),
@@ -361,12 +364,12 @@ impl Session {
             },
             acquire,
         )?;
-        let init = s.native.table.C_VerifyInit.ok_or(Error::Rejected(
+        let init = s.native.table.C_VerifyInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CVerifyInitUnavailable,
             ),
         ))?;
-        let verify = s.native.table.C_Verify.ok_or(Error::Rejected(
+        let verify = s.native.table.C_Verify.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CVerifyUnavailable,
             ),
@@ -409,7 +412,7 @@ impl Session {
                 crate::native_return::protocol::SequencePhase::Initialize,
                 || {
                     if !call.parameters_unchanged(params) {
-                        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                             crate::SessionLifecycleRejection::PssInputDescriptorChanged,
                         )));
                     }
@@ -445,7 +448,7 @@ impl Session {
                         || call.digest.0 != *expected_digest
                         || call.signature.as_slice() != signature
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                             crate::SessionLifecycleRejection::PssVerificationInputChanged,
                         )));
                     }

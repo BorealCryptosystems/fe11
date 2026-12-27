@@ -43,7 +43,7 @@ pub(super) fn completed_objects(
             && (result.hAdditionalObject == CK_INVALID_HANDLE
                 || result.hObject == result.hAdditionalObject)
     {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::AsynchronousObjectHandles,
             ),
@@ -62,7 +62,7 @@ pub(super) fn completed_objects(
 pub(super) fn pending_function(operation: &Operation) -> Result<&'static str> {
     let function = if let Some(control) = operation.state_io() {
         if !control.pending() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::StateControlNotPending,
                 ),
@@ -73,7 +73,7 @@ pub(super) fn pending_function(operation: &Operation) -> Result<&'static str> {
         "C_GetSessionValidationFlags"
     } else {
         if !operation.body.pending() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::OperationNotPending,
                 ),
@@ -86,33 +86,33 @@ pub(super) fn pending_function(operation: &Operation) -> Result<&'static str> {
                 OperationBody::Dual(body) => body.function()?,
                 OperationBody::Admission(body) => body.function()?,
                 OperationBody::NativeMessages(_) => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::GenericMessageAsynchronousModeUnavailable,
                         ),
                     ))
                 }
                 OperationBody::Cipher(_) => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::NativeAesAsynchronousModeUnavailable,
                         ),
                     ))
                 }
-                OperationBody::Recover(_) => return Err(Error::Rejected(
+                OperationBody::Recover(_) => return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
                     ),
                 )),
                 OperationBody::Signature(_) => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::SignatureAsynchronousModeUnavailable,
                         ),
                     ))
                 }
                 OperationBody::Control => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::ControlNotDetachable,
                         ),
@@ -150,7 +150,7 @@ impl GetId {
             && !operation.validation_pending()
             && matches!(&operation.body,OperationBody::AeadMessages(body) if body.encrypting())
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::GcmMessageEncryptionDetachmentDeferred,
                 ),
@@ -164,7 +164,7 @@ impl GetId {
                 .as_ref()
                 .is_some_and(|c| c.phase != JoinPhase::Attached)
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::OperationNotDetachable,
                 ),
@@ -198,7 +198,7 @@ impl GetId {
     /// PENDING/GENERAL_ERROR. A refusal never releases the original operation.
     pub(super) fn dispatch(&mut self, s: &State, entry: &SessionEntry) -> Result<CK_ULONG> {
         if self.phase != GetIdPhase::Prepared {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::AsynchronousIdentifierAlreadyRequested,
                 ),
@@ -208,21 +208,27 @@ impl GetId {
             .native
             .asynchronous
             .and_then(|f| f.get_id)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::CAsyncGetIDUnavailable,
                 ),
             ))?;
         entry.snapshot.check()?;
         if s.native.is_uncertain() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
         s.native.record("C_AsyncGetID")?;
         self.phase = GetIdPhase::Issued;
         // SAFETY: stable owned name and identifier, under session possession.
-        let rv = unsafe { call(entry.handle, self.name.as_ptr().cast::<u8>(), self.id.as_ptr()) };
+        let rv = unsafe {
+            call(
+                entry.handle,
+                self.name.as_ptr().cast::<u8>(),
+                self.id.as_ptr(),
+            )
+        };
         self.phase = GetIdPhase::Returned(rv);
         s.native.observe_async_return(rv);
         let result =
@@ -327,7 +333,7 @@ impl JoinedResult {
             || self.output.is_some()
             || self.fixed.is_some()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedObjectResultShape,
                 ),
@@ -360,7 +366,7 @@ impl JoinedResult {
         target: Option<&mut [u8]>,
     ) -> Result<(CK_RV, Option<usize>)> {
         if self.function != function || self.return_value == CKR_PENDING || self.fixed.is_some() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedResultFunctionOrPhase,
                 ),
@@ -368,7 +374,7 @@ impl JoinedResult {
         }
         if self.return_value != CKR_OK {
             if self.output.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::FailedJoinedOutput,
                     ),
@@ -381,7 +387,7 @@ impl JoinedResult {
             (Some(output), Some(target)) => {
                 let length = bounds::final_length(self.value, target.len())?;
                 if output.capacity() != target.len() || output.as_slice().len() != length {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::JoinedResultOutputShape,
                         ),
@@ -390,7 +396,7 @@ impl JoinedResult {
                 target[..length].copy_from_slice(output.as_slice());
                 Ok((self.return_value, Some(length)))
             }
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedResultOutputKind,
                 ),
@@ -408,7 +414,7 @@ impl JoinedCall {
             || self.function != function
             || self.capacity() != capacity
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedPreparedOwnerLayout,
                 ),
@@ -434,7 +440,7 @@ impl JoinedCall {
     /// Install in the ledger before calling; OK means attached, never completed.
     pub(super) fn attach(&mut self, s: &State, entry: &SessionEntry) -> Result<()> {
         if self.phase != JoinPhase::Prepared {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::AsynchronousJoinAlreadyAttempted,
                 ),
@@ -444,7 +450,7 @@ impl JoinedCall {
             .native
             .asynchronous
             .and_then(|f| f.join)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::CAsyncJoinUnavailable,
                 ),
@@ -452,7 +458,7 @@ impl JoinedCall {
         let length = bounds::ck_length(self.capacity().unwrap_or(0))?;
         entry.snapshot.check()?;
         if s.native.is_uncertain() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
@@ -493,7 +499,7 @@ impl JoinedCall {
     /// One completion observation; never repeats Join or the original call.
     pub(super) fn poll(&mut self, s: &State, entry: &SessionEntry) -> Result<bool> {
         if self.phase != JoinPhase::Attached {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::AsynchronousJoinNotAttached,
                 ),
@@ -503,12 +509,12 @@ impl JoinedCall {
             .native
             .asynchronous
             .and_then(|f| f.complete)
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
             )))?;
         entry.snapshot.check()?;
         if s.native.is_uncertain() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
@@ -524,7 +530,13 @@ impl JoinedCall {
         // SAFETY: the selected ABI function belongs to the retained native image.
         // The active operation owns the session and stable name/result storage;
         // issued state retains them if the module has not returned their memory.
-        let rv = unsafe { call(entry.handle, self.name.as_ptr().cast::<u8>(), self.result.as_ptr()) };
+        let rv = unsafe {
+            call(
+                entry.handle,
+                self.name.as_ptr().cast::<u8>(),
+                self.result.as_ptr(),
+            )
+        };
         // Preserve the observed target code even when boundary validation
         // prevents take/project from ever being reached.
         self.return_value = rv;
@@ -547,7 +559,7 @@ impl JoinedCall {
             if result.ulVersion != 0
                 || self.capacity().is_some() && result.pValue != self.output_pointer()
             {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::JoinedAsynchronousOutputIdentity,
                     ),
@@ -555,7 +567,7 @@ impl JoinedCall {
             }
             if rv == CKR_OK {
                 if fixed_length.is_some_and(|length| result.ulValue != length) {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::JoinedFixedOutputLength,
                         ),
@@ -604,7 +616,7 @@ impl JoinedCall {
         {
             self.phase = JoinPhase::ReturnedUncertain;
             s.native.mark_uncertain();
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedAsynchronousOutputIdentity,
                 ),
@@ -615,7 +627,7 @@ impl JoinedCall {
                 if result.ulValue != fixed_length {
                     self.phase = JoinPhase::ReturnedUncertain;
                     s.native.mark_uncertain();
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AsynchronousExecution(
                             crate::AsynchronousExecutionRejection::JoinedFixedOutputLength,
                         ),
@@ -649,13 +661,13 @@ impl JoinedCall {
         if self.phase != JoinPhase::Complete
             || !crate::native_return::async_memory_returned(self.return_value as u64)
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedResultUnavailable,
                 ),
             ));
         }
-        let observed = self.observed.ok_or(Error::Rejected(
+        let observed = self.observed.ok_or(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::JoinedResultUnavailable,
             ),
@@ -747,7 +759,7 @@ impl JoinPlan {
             .checked_add(40 + std::mem::size_of::<CK_ASYNC_DATA>())
             .and_then(|n| n.checked_add(crate::error::CompletionStorage::allocation_bytes()))
             .and_then(|n| n.checked_add(fixed_bytes.unwrap_or(0)))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedStorageAccounting,
                 ),
@@ -763,7 +775,7 @@ impl JoinPlan {
     pub(super) fn allocation_bytes(&self) -> Result<usize> {
         self.metadata
             .checked_add(self.output_length.unwrap_or(0))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedStorageAccounting,
                 ),
@@ -784,7 +796,7 @@ impl JoinStorage {
         self.plan
             .metadata
             .checked_add(self.output.as_ref().map_or(0, |buffer| buffer.allocated()))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedStorageAccounting,
                 ),

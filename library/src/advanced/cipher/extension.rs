@@ -50,7 +50,7 @@ impl<'a> Source<'a> {
             Family::CipherEncrypt => ExtensionOperation::Encrypt,
             Family::CipherDecrypt => ExtensionOperation::Decrypt,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherGraphRecordFamily,
                 )))
             }
@@ -58,7 +58,7 @@ impl<'a> Source<'a> {
         Ok(Self::Archived {
             metadata: Metadata {
                 mechanism: CK_MECHANISM_TYPE::try_from(descriptor.mechanism).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherExtensionMechanismWidth,
                     ))
                 })?,
@@ -80,7 +80,7 @@ impl<'a> Source<'a> {
             parameters,
         } = self
         else {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::RecordRouteRequiresArchivedCipherGraph,
             )));
         };
@@ -93,7 +93,7 @@ impl<'a> Source<'a> {
             }
             (operation, crate::MessageRoute::Single) => operation,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherGraphRecordRoute,
                 )))
             }
@@ -130,7 +130,7 @@ impl<'a> Source<'a> {
             ),
         };
         if !matches {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ExtensionCipherRouteDeclaration,
             )));
         }
@@ -143,7 +143,7 @@ impl<'a> Source<'a> {
         route: crate::MessageRoute,
     ) -> Result<()> {
         let Self::Declared(request) = self else {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ArchivedCipherParametersCannotAuthorizeInit,
             )));
         };
@@ -227,7 +227,7 @@ impl Frame {
     pub(super) fn graph(&self) -> Result<&OwnedGraph> {
         self.graph
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherExtensionGraphAlreadyPublished,
             )))
     }
@@ -250,7 +250,7 @@ impl Frame {
             || self.mechanism.ulParameterLen != self.length
             || !self.graph()?.unchanged()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherExtensionParameterIdentity,
             )));
         }
@@ -262,7 +262,7 @@ impl Frame {
     }
     pub(super) fn fill_request(&mut self, source: Source<'_>) -> Result<()> {
         if source.metadata() != self.metadata {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherExtensionPreparationChanged,
             )));
         }
@@ -273,7 +273,7 @@ impl Frame {
         match &self.declaration {
             Declaration::Bound(contract) => Ok(contract),
             Declaration::Unbound => {
-                Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherDestinationAbiDeclarationAbsent,
                 )))
             }
@@ -286,7 +286,7 @@ impl Frame {
     }
     pub(super) fn check_contract(&self, contract: &MechanismExtension) -> Result<()> {
         if Metadata::from_contract(contract) != self.metadata {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherDestinationAbiDeclarationMismatch,
             )));
         }
@@ -300,7 +300,7 @@ impl Frame {
         self.validate()?;
         self.graph
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherGraphAbsent,
             )))?
             .finish()
@@ -308,7 +308,7 @@ impl Frame {
     pub(super) fn publish(&mut self, mut bytes: Buffer) -> Result<ExtensionResult> {
         let provenance = self.contract()?.provenance();
         let native_output_origin = bytes.as_mut().as_mut_ptr() as usize;
-        let parameters = self.graph.take().ok_or(Error::Rejected(
+        let parameters = self.graph.take().ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherGraphAlreadyPublished,
             ),

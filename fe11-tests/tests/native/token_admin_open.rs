@@ -272,9 +272,10 @@ pub(super) fn check_preservation<W: Write>(
     assertion(
         matches!(
             result,
-            Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-                ModuleLifecycleRejection::TokenContextStale
-            )))
+            Err(Error::Rejected(
+                RejectionReason::ModuleLifecycle(ModuleLifecycleRejection::TokenContextStale),
+                _
+            ))
         ) && module.call_counts()? == counts,
         "initialization_success_retires_old_target",
     )?;

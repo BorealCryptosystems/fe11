@@ -23,7 +23,7 @@ fn recipe(maximum: usize, private: bool) -> Recipe<'static> {
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::RsaPairObservationStorage,
         )))
 }
@@ -150,7 +150,7 @@ impl Owner {
     }
     pub(super) fn attach(&mut self, need: Need, candidate: Candidate) -> Result<()> {
         if self.need() != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaPairContinuationChanged,
             )));
         }
@@ -173,7 +173,7 @@ impl Owner {
                 };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaPairCandidateKind,
             ))),
         }
@@ -200,7 +200,7 @@ impl Owner {
                 Phase::Encoding { .. } | Phase::Complete(_) => return Ok(()),
                 Phase::Prepared { .. } => {}
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaPairObservationStopped,
                     )))
                 }
@@ -211,7 +211,7 @@ impl Owner {
                     let private =
                         self.private
                             .take()
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                             crate::ObjectObservationRejection::RsaPrivateSnapshotPreparationAbsent,
                         )))?;
                     let read = private.bind_with_protection(
@@ -242,12 +242,12 @@ impl Owner {
                     let bits = [encoding.modulus_bits()?, private_bits];
                     let length =
                         usize::try_from(der::Encode::encoded_len(&encoding).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyEncoding(
+                            Error::rejected(crate::RejectionReason::KeyEncoding(
                                 crate::KeyEncodingRejection::PublicDerLength,
                             ))
                         })?)
                         .map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyEncoding(
+                            Error::rejected(crate::RejectionReason::KeyEncoding(
                                 crate::KeyEncodingRejection::PublicDerWidth,
                             ))
                         })?;
@@ -275,7 +275,7 @@ impl Owner {
                     })
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaPairCompletionPhase,
                     )))
                 }
@@ -285,7 +285,7 @@ impl Owner {
     pub(super) fn result(self) -> Result<Evidence> {
         match self.phase {
             Phase::Complete(evidence) => Ok(evidence),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaPairObservationIncomplete,
             ))),
         }

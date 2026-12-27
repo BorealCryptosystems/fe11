@@ -101,6 +101,7 @@ enum Binding {
 }
 
 pub(crate) struct NotifyContext {
+    registration: Option<crate::owners::Lease>,
     dispatch: Option<Arc<crate::native::dispatch::Dispatch>>,
     handler: NotifyHandler,
     binding: Mutex<Binding>,
@@ -131,7 +132,7 @@ impl NotifyContext {
         };
         if !valid {
             self.diagnostics.mismatch.store(true, Ordering::Release);
-            return Err(Error::Rejected(crate::RejectionReason::Callbacks(
+            return Err(Error::rejected(crate::RejectionReason::Callbacks(
                 crate::CallbacksRejection::NotificationSessionBinding,
             )));
         }
@@ -163,7 +164,7 @@ impl NotifyContext {
 
     pub(crate) fn check(&self) -> Result<()> {
         if self.diagnostics.mismatch.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::Callbacks(
+            return Err(Error::rejected(crate::RejectionReason::Callbacks(
                 crate::CallbacksRejection::NotificationSessionBinding,
             )));
         }
@@ -207,6 +208,7 @@ impl NotifyContext {
 
 /// Keeps pApplication valid even when opening/closing has uncertain effects.
 pub(crate) struct NotifyRegistry {
+    pub(crate) index: Arc<crate::owners::Index>,
     contexts: Mutex<Contexts>,
     active: Arc<AtomicUsize>,
     progress: Arc<capacity::Progress>,
@@ -260,6 +262,7 @@ impl NotifyRegistry {
     pub(crate) fn prepare(budget: &Arc<crate::symmetric::memory::Budget>) -> Result<Self> {
         let progress = capacity::Progress::prepare(budget)?;
         Ok(Self {
+            index: budget.index.clone(),
             contexts: Mutex::new(Contexts {
                 entries: Vec::new(),
                 _credit: None,
@@ -309,7 +312,7 @@ impl Drop for NotifyRegistry {
 }
 
 mod callback_scope;
-pub(crate) use callback_scope::{in_callback, in_callback_for, CallbackScope};
+pub(crate) use callback_scope::{callback_depth, in_callback, in_callback_for, CallbackScope};
 
 struct Activity<'a> {
     counter: &'a AtomicUsize,
@@ -388,6 +391,10 @@ unsafe extern "C" fn trampoline(
     // code after this trampoline's last local Arc has been released.
     let result = catch_unwind(AssertUnwindSafe(|| {
         let context = context;
+        let _registration = context
+            .registration
+            .as_ref()
+            .and_then(crate::owners::Lease::callback);
         let Some(_total) = Activity::enter(&context.total_active) else {
             diagnostics.exhausted.store(true, Ordering::Release);
             return refusal;

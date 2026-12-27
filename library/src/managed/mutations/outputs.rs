@@ -135,7 +135,7 @@ impl OutputsOwner {
         let Publication::Registered(mut objects) =
             std::mem::replace(&mut self.publication, Publication::Taken)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeObjectsNotRegistered,
             )));
         };
@@ -143,13 +143,13 @@ impl OutputsOwner {
         // Inner-owning reference: recovery must never keep Inner alive itself.
         for (index, slot) in self.slots.iter().enumerate() {
             if slot.handle != CK_INVALID_HANDLE {
-                let identity = slot.native.as_ref().ok_or(Error::Rejected(
+                let identity = slot.native.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::NativeObjectLifetimeAbsent,
                     ),
                 ))?;
                 if objects.len() == objects.capacity() {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::NativePublicationCapacity,
                     )));
                 }
@@ -196,7 +196,7 @@ impl OutputsOwner {
             Phase::DestinationReady(index) => Ok(Some(Need::Destination(index))),
             Phase::Destination(index) => match &mut self.slots[index].state {
                 SlotState::Destination { read, .. } => Ok(read.need()?.map(Need::Search)),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputDestinationState,
                 ))),
             },
@@ -205,7 +205,7 @@ impl OutputsOwner {
                 SlotState::Admission { read, .. } => {
                     Ok(read.need()?.map(|need| Need::Admission(index, need)))
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputAdmissionState,
                 ))),
             },
@@ -219,13 +219,13 @@ impl OutputsOwner {
         index: usize,
     ) -> Result<()> {
         if !matches!(self.phase, Phase::DestinationReady(i) if i == index) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputDestinationPhase,
             )));
         }
         let slot = &mut self.slots[index];
         let SlotState::Prepared { destination, .. } = &mut slot.state else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputDestinationPreparation,
             )));
         };
@@ -259,7 +259,7 @@ impl OutputsOwner {
                 Phase::Destination(index) => {
                     let slot = &mut self.slots[index];
                     let SlotState::Destination { read, .. } = &mut slot.state else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeDestinationOwner,
                         )));
                     };
@@ -303,11 +303,11 @@ impl OutputsOwner {
                     let SlotState::Ready { report, selected } =
                         std::mem::replace(&mut slot.state, SlotState::Taken)
                     else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputReferencePreparation,
                         )));
                     };
-                    let permit = self.permit.take().ok_or(Error::Rejected(
+                    let permit = self.permit.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputQuotaAbsent,
                         ),
@@ -319,13 +319,13 @@ impl OutputsOwner {
                         Order::AllReferencesThenContent => ContentObservation::NotRequested,
                     };
                     let read = selected
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(crate::ObjectPublicationRejection::RequestedObservationPreparationAbsent)))?
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(crate::ObjectPublicationRejection::RequestedObservationPreparationAbsent)))?
                         .bind(
                             slot.class,
                             slot.handle,
                             slot.admission
                                 .clone()
-                                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(crate::ObjectPublicationRejection::RequestedObservationSelectionAbsent)))?,
+                                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(crate::ObjectPublicationRejection::RequestedObservationSelectionAbsent)))?,
                             content,
                             slot.stage,
                             permit,
@@ -336,7 +336,7 @@ impl OutputsOwner {
                     let read = read.retain_native(
                         slot.native
                             .as_ref()
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                                 crate::ObjectPublicationRejection::NativeOutputLifetimeAbsent,
                             )))?
                             .clone(),
@@ -351,7 +351,7 @@ impl OutputsOwner {
                     let content_pass = matches!(self.phase, Phase::Content(_));
                     let slot = &mut self.slots[index];
                     let SlotState::Admission { read, .. } = &mut slot.state else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputReferenceOwner,
                         )));
                     };
@@ -387,7 +387,7 @@ impl OutputsOwner {
                     let SlotState::Observed { report, mut read } =
                         std::mem::replace(&mut slot.state, SlotState::Taken)
                     else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputContentOwner,
                         )));
                     };
@@ -400,7 +400,7 @@ impl OutputsOwner {
                 }
                 Phase::DestinationReady(_) | Phase::NativeReady | Phase::Complete => return Ok(()),
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::NativeOutputOperationStopped,
                     )))
                 }
@@ -412,13 +412,13 @@ impl OutputsOwner {
         access: &SessionAccess<'_>,
     ) -> Result<(PreparedCall, crate::managed::PreparedCreation)> {
         if !matches!(self.phase, Phase::NativeReady) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputDispatchPhase,
             )));
         }
         for slot in &self.slots {
             if !matches!(slot.state, SlotState::Ready { .. }) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputDestinationIncomplete,
                 )));
             }
@@ -427,7 +427,7 @@ impl OutputsOwner {
         let Native::Prepared { call, creation } =
             std::mem::replace(&mut self.native, Native::InFlight)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeCreationAlreadyDispatched,
             )));
         };
@@ -443,7 +443,7 @@ impl OutputsOwner {
         cleanup: &mut crate::error::CleanupStorage,
     ) -> Result<()> {
         if !matches!(self.phase, Phase::InFlight) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputReturnPhase,
             )));
         }
@@ -457,7 +457,7 @@ impl OutputsOwner {
         }
         output.check_output_integrity()?;
         // Publish every returned object before starting optional attribute reads.
-        let permit = self.permit.as_mut().ok_or(Error::Rejected(
+        let permit = self.permit.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputQuotaAbsent,
             ),
@@ -465,7 +465,7 @@ impl OutputsOwner {
         for slot in &mut self.slots {
             if slot.handle != CK_INVALID_HANDLE {
                 crate::managed::NativeIdentity::publish_created(
-                    slot.native.as_mut().ok_or(Error::Rejected(
+                    slot.native.as_mut().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputPreparationAbsent,
                         ),
@@ -480,7 +480,7 @@ impl OutputsOwner {
         let Publication::Prepared(storage) =
             std::mem::replace(&mut self.publication, Publication::Taken)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputPublicationState,
             )));
         };
@@ -535,11 +535,11 @@ impl OutputsOwner {
         index: usize,
     ) -> Result<Option<crate::NativeObjectView>> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputsIncomplete,
             )));
         }
-        let slot = self.slots.get_mut(index).ok_or(Error::Rejected(
+        let slot = self.slots.get_mut(index).ok_or(Error::rejected(
             crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputReferenceIndex,
             ),
@@ -552,7 +552,7 @@ impl OutputsOwner {
                     identity: slot
                         .native
                         .as_ref()
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::UnobservedNativeIdentityAbsent,
                         )))?
                         .clone(),
@@ -569,7 +569,7 @@ impl OutputsOwner {
                     Ok(Some(crate::NativeObjectView::described(reference))),
                 )
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputReferenceUnavailable,
             ))),
         }
@@ -590,13 +590,13 @@ impl OutputsOwner {
                 };
                 match &mut output {
                     Output::Tls { data, publication } => {
-                        let role = *data.roles().get(index).ok_or(Error::Rejected(
+                        let role = *data.roles().get(index).ok_or(Error::rejected(
                             crate::RejectionReason::ObjectPublication(
                                 crate::ObjectPublicationRejection::TlsPublicationRole,
                             ),
                         ))?;
                         if publication.keys.len() == publication.keys.capacity() {
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::ObjectPublication(
                                     crate::ObjectPublicationRejection::TlsPublicationCapacity,
                                 ),
@@ -606,7 +606,7 @@ impl OutputsOwner {
                     }
                     Output::Sp800 { publication, .. } => {
                         if publication.keys.len() == publication.keys.capacity() {
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::ObjectPublication(
                                     crate::ObjectPublicationRejection::Sp800PublicationCapacity,
                                 ),
@@ -615,7 +615,7 @@ impl OutputsOwner {
                         publication.keys.push(reference);
                     }
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputVectorKind,
                         )))
                     }
@@ -635,7 +635,7 @@ impl OutputsOwner {
                 _creation: creation,
             } = std::mem::replace(&mut self.native, Native::Stopped)
             else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputRestorationState,
                 )));
             };
@@ -648,7 +648,7 @@ impl OutputsOwner {
         let Native::Created { output, creation } =
             std::mem::replace(&mut self.native, Native::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeAuxiliaryOutputAbsent,
             )));
         };

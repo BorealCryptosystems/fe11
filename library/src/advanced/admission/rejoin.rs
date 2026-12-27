@@ -8,7 +8,7 @@ impl Admission {
     pub(in crate::advanced) fn joined_capacity(&self) -> Result<Option<usize>> {
         self.check_detachment()?;
         if !self.pending {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionNotPending,
             )));
         }
@@ -18,7 +18,7 @@ impl Admission {
             // This private integration does not define a new encoding for
             // descriptor arrays or handles/counts after detachment.
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::JoinedAdmissionOutputContractUnresolved,
                 )))
             }
@@ -36,7 +36,7 @@ impl Admission {
                 if self.stage == Stage::Generate {
                     self.generation
                         .as_mut()
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::GenerationOwnerAbsent,
                         )))?
                         .inspect_returned_inputs()?;
@@ -65,13 +65,13 @@ impl Admission {
                 Stage::Generate => self
                     .generation
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::GenerationOwnerAbsent,
                     )))?
                     .accept_joined(result),
 
                 Stage::Init | Stage::Final | Stage::Destroy => Ok(result.project(name, None)?.0),
-                _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::JoinedAdmissionOutputContractUnresolved,
                 ))),
             }

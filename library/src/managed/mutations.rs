@@ -63,7 +63,7 @@ impl DestinationRecipe<'_> {
                 (IdentityAttribute::Label, Some(label.as_bytes())),
             ];
             visit(DestinationIdentity::Metadata {
-                class: ManagedClass::from_raw(self.class.ok_or(Error::Rejected(
+                class: ManagedClass::from_raw(self.class.ok_or(Error::rejected(
                     crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::UnobservedDestinationClass,
                     ),
@@ -76,7 +76,7 @@ impl DestinationRecipe<'_> {
         self.parts
             .get(index)
             .and_then(Option::as_deref)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::RequestedDestinationOperandUnavailable,
             )))
     }
@@ -85,7 +85,7 @@ impl DestinationRecipe<'_> {
         t.integer(
             CKA_CLASS,
             self.class
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::UnobservedDestinationClass,
                 )))?,
         );
@@ -97,7 +97,7 @@ impl DestinationRecipe<'_> {
                 t.bytes(
                     k,
                     v.as_deref()
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                             crate::ObjectMutationRejection::RequestedDestinationOperandUnavailable,
                         )))?,
                 );
@@ -202,10 +202,12 @@ struct CreationEpoch {
     authentication: u64,
 }
 pub(crate) struct Catalog {
+    index: Arc<crate::owners::Index>,
     scan_wake: Arc<crate::admission_wait::Wake>,
     // Mutations supply prepaid resource credits.
     maximum_destinations: Option<usize>,
-    occupied: std::collections::HashSet<Destination>,
+    account: Option<crate::OwnerId>,
+    occupied: std::collections::HashMap<Destination, Option<crate::owners::Lease>>,
     owned: std::collections::HashMap<Destination, (u64, usize)>,
     scans: std::collections::HashMap<(CK_SLOT_ID, u64), usize>,
     owned_scans: Vec<InventoryRecord>,
@@ -226,6 +228,7 @@ pub(crate) struct Catalog {
 }
 
 struct InventoryOwner {
+    _holder: Option<crate::owners::Lease>,
     // A retained child must keep the exclusion, without cycling through Inner.
     inner: std::sync::Weak<Inner>,
     key: (CK_SLOT_ID, u64),
@@ -258,6 +261,7 @@ pub(crate) struct SelectionGuard {
     session: u64,
 }
 struct SelectionOwner {
+    _holder: Option<crate::owners::Lease>,
     session: u64,
     keys: Vec<Destination>,
 }
@@ -299,7 +303,7 @@ impl SelectionGuard {
         entry: &crate::module::SessionEntry,
     ) -> Result<OwnedSelectionGuard> {
         if !Arc::ptr_eq(&self.inner, inner) || self.session != entry.credit.uid() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignOperationSelection,
             )));
         }
@@ -312,11 +316,18 @@ impl SelectionGuard {
             return Err(Error::Poisoned);
         }
         catalog.owned_selections.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationSelectionAllocation,
             ))
         })?;
         let owner = Arc::new(SelectionOwner {
+            _holder: crate::owners::scope::watch(
+                &self.inner.symmetric_budget.index,
+                crate::OwnerCategory::Reference,
+                crate::OwnerState::Occupied,
+                None,
+                false,
+            ),
             session: self.session,
             keys: std::mem::take(&mut self.keys),
         });
@@ -373,7 +384,7 @@ impl<'a> ManagedSelectionStorage<'a> {
             class,
             ManagedClass::PublicKey | ManagedClass::PrivateKey | ManagedClass::SecretKey
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::KeySelectionClass,
             )));
         }
@@ -387,7 +398,7 @@ impl<'a> ManagedSelectionStorage<'a> {
         Ok(match selector {
             ManagedSelector::Class { class, .. } => {
                 if matches!(class, ManagedClass::Other(_)) {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::UnknownClassSelectionContract,
                     )));
                 }
@@ -434,7 +445,7 @@ impl<'a> ManagedSelectionStorage<'a> {
     ) -> Result<PreparedManagedSelection> {
         let mut keys = Vec::new();
         keys.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ManagedSelectionAllocation,
             ))
         })?;
@@ -454,12 +465,12 @@ impl PreparedManagedSelection {
     /// This storage extension is performed before acquiring session possession.
     pub(crate) fn for_key_pair(mut self) -> Result<Self> {
         if self.keys.len() != 1 || self.keys[0].class != Some(CKO_PUBLIC_KEY) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::PublicPairSelectionPreparation,
             )));
         }
         self.keys.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::PairSelectionAllocation,
             ))
         })?;
@@ -480,7 +491,7 @@ impl PreparedManagedSelection {
         if self.keys.iter().any(|key| {
             key.slot != session.entry.slot || key.generation != session.snapshot.generation
         }) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignPreparedSelection,
             )));
         }
@@ -556,7 +567,7 @@ pub(crate) fn object_activity<T>(
     permit: &mut crate::registry::Reservation<T>,
 ) -> Result<Arc<crate::registry::Activity>> {
     if handle == CK_INVALID_HANDLE {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::InvalidResourceActivityHandle,
         )));
     }
@@ -660,7 +671,7 @@ fn destroy_created(
     created: CK_OBJECT_HANDLE,
 ) -> Result<()> {
     origins::check_creation_for_cleanup(session, created)?;
-    let destroy = s.native.table.C_DestroyObject.ok_or(Error::Rejected(
+    let destroy = s.native.table.C_DestroyObject.ok_or(Error::rejected(
         crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::CDestroyObjectUnavailable,
         ),
@@ -730,6 +741,7 @@ impl Session {
         mutation: crate::ObjectMutationPlan,
         content: crate::ContentMutationPlan,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         copy::resident::public(
             self,

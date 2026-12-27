@@ -136,7 +136,7 @@ impl FingerprintValues<'_> {
         &self,
         index: usize,
     ) -> Result<std::result::Result<&[u8], crate::AttributeUnavailableCause>> {
-        let field = self.0.fields.get(index).ok_or(Error::Rejected(
+        let field = self.0.fields.get(index).ok_or(Error::rejected(
             crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::FingerprintFieldIndex,
             ),
@@ -146,7 +146,7 @@ impl FingerprintValues<'_> {
             .kinds
             .iter()
             .position(|kind| kind == field)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::FingerprintFieldMissing,
                 ),
@@ -160,7 +160,7 @@ impl FingerprintValues<'_> {
             PreciseAttributeValue::Unsupported => Err(Cause::Unsupported),
             PreciseAttributeValue::Indeterminate => Err(Cause::Unspecified),
             PreciseAttributeValue::Available(_) => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::FingerprintCompletedStorageMissing,
                     ),
@@ -177,7 +177,7 @@ impl LegacyOwner {
         finish: impl FnOnce(FingerprintValues<'_>) -> Result<T>,
     ) -> Result<T> {
         if !self.complete() || !matches!(self.output, OutputKind::Fingerprint) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::FingerprintObservationIncomplete,
                 ),
@@ -198,7 +198,7 @@ impl LegacyOwner {
             Output::Observed(values) => {
                 Ok(crate::crypto::derivation::history::snapshot(plan, &values))
             }
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -212,7 +212,7 @@ impl LegacyOwner {
     ) -> Result<MechanismValues> {
         self.result(session, access, |output| match output {
             Output::Precise(value) => Ok(value),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -226,7 +226,7 @@ impl LegacyOwner {
     ) -> Result<AttributeSnapshot> {
         self.result(session, access, |output| match output {
             Output::Public(values) => Ok(values),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -241,7 +241,7 @@ impl LegacyOwner {
     ) -> Result<crate::ObjectObservationReport> {
         self.result(session, access, |output| match output {
             Output::Observed(values) => admission.observe_owned(values),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -255,7 +255,7 @@ impl LegacyOwner {
     ) -> Result<RequiredAttributes> {
         self.result(session, access, |output| match output {
             Output::Required(values) => Ok(values),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -276,7 +276,7 @@ impl LegacyOwner {
     }
     pub(crate) fn attach(&mut self, need: ValueNeed, value: ValueCandidate) -> Result<()> {
         if self.need() != Some(need) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeContinuationPreparationChanged,
                 ),
@@ -306,17 +306,17 @@ impl LegacyOwner {
                 ) => {
                     let field = self.export.field(index);
                     let source = self.kinds.iter().position(|kind| *kind == field).ok_or(
-                        Error::Rejected(crate::RejectionReason::AttributePreparation(
+                        Error::rejected(crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::AttributeExportFieldMissing,
                         )),
                     )?;
                     let (buffer, completed) = self.retained[source].as_ref().ok_or(
-                        Error::Rejected(crate::RejectionReason::AttributePreparation(
+                        Error::rejected(crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::AttributeExportSourceAbsent,
                         )),
                     )?;
                     if *completed != length {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::AttributePreparation(
                                 crate::AttributePreparationRejection::AttributeExportLengthChanged,
                             ),
@@ -334,13 +334,13 @@ impl LegacyOwner {
                     ValueNeed::Mechanisms { length },
                     ValueCandidate::Mechanisms(copy),
                 ) => {
-                    let (buffer, completed) = self.retained[0].as_ref().ok_or(Error::Rejected(
+                    let (buffer, completed) = self.retained[0].as_ref().ok_or(Error::rejected(
                         crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::MechanismProjectionSourceAbsent,
                         ),
                     ))?;
                     if *completed != length {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                         crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::MechanismProjectionLengthChanged,
                         ),
@@ -350,7 +350,7 @@ impl LegacyOwner {
                     ReadState::Complete(call)
                 }
                 _ => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::AttributePreparationKindChanged,
                         ),
@@ -399,11 +399,11 @@ impl LegacyOwner {
     // buffer bounds, conversion failures or arithmetic overflow.
     fn byte_quota_error(&self, fallback: crate::RejectionReason) -> Error {
         if self._protection.is_inventory() {
-            Error::Rejected(crate::RejectionReason::ObjectSearch(
+            Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryByteQuota,
             ))
         } else {
-            Error::Rejected(fallback)
+            Error::rejected(fallback)
         }
     }
 
@@ -424,15 +424,17 @@ impl LegacyOwner {
         let next = length
             .checked_mul(copies)
             .and_then(|bytes| total.checked_add(bytes))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeTotalOverflow,
                 ),
             ))?;
         if next > maximum {
-            return Err(self.byte_quota_error(crate::RejectionReason::AttributePreparation(
-                crate::AttributePreparationRejection::AttributeTotalBudget,
-            )));
+            return Err(
+                self.byte_quota_error(crate::RejectionReason::AttributePreparation(
+                    crate::AttributePreparationRejection::AttributeTotalBudget,
+                )),
+            );
         }
         Ok(next)
     }
@@ -486,7 +488,7 @@ impl LegacyOwner {
         handle: CK_OBJECT_HANDLE,
     ) -> Result<()> {
         if handle != self.handle {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeSourceChanged,
                 ),
@@ -517,7 +519,7 @@ impl LegacyOwner {
                         RequestKind::Batch => self.plan.maximum_bytes,
                         RequestKind::Individual { .. } => {
                             self.plan.maximum_bytes.checked_sub(self.total).ok_or(
-                                Error::Rejected(crate::RejectionReason::AttributePreparation(
+                                Error::rejected(crate::RejectionReason::AttributePreparation(
                                     crate::AttributePreparationRejection::AttributeTotalBudget,
                                 )),
                             )?
@@ -535,6 +537,7 @@ impl LegacyOwner {
                                         reason @ crate::RejectionReason::InputBounds(
                                             crate::InputBoundsRejection::LengthBound,
                                         ),
+                                        _,
                                     ) => self.byte_quota_error(reason),
                                     error => error,
                                 })?;
@@ -613,7 +616,7 @@ impl LegacyOwner {
                 ReadState::Export { call, mut next } => {
                     if matches!(self.output, OutputKind::Precise) {
                         if self.kinds.as_slice() != [CKA_ALLOWED_MECHANISMS] {
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::AttributePreparation(
                                     crate::AttributePreparationRejection::MechanismObservationField,
                                 ),
@@ -649,7 +652,7 @@ impl LegacyOwner {
                                     )
                                 }
                                 PreciseAttributeValue::Available(_) => {
-                                    return Err(Error::Rejected(
+                                    return Err(Error::rejected(
                                         crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::MechanismObservationStorageAbsent),
                                     ))
                                 }
@@ -660,7 +663,7 @@ impl LegacyOwner {
                     while next < self.export.len() {
                         let field = self.export.field(next);
                         let index = self.kinds.iter().position(|kind| *kind == field).ok_or(
-                            Error::Rejected(crate::RejectionReason::AttributePreparation(
+                            Error::rejected(crate::RejectionReason::AttributePreparation(
                                 crate::AttributePreparationRejection::AttributeExportFieldMissing,
                             )),
                         )?;
@@ -681,7 +684,7 @@ impl LegacyOwner {
                 }
                 state => {
                     self.state = state;
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::AttributeContinuationPhase,
                         ),
@@ -698,20 +701,20 @@ impl LegacyOwner {
         finish: impl FnOnce(Output) -> Result<T>,
     ) -> Result<T> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeObservationIncomplete,
             )));
         }
         let result = match self.output {
-            OutputKind::Fingerprint => Err(Error::Rejected(crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::FingerprintRequiresBorrowedResult))),
+            OutputKind::Fingerprint => Err(Error::rejected(crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::FingerprintRequiresBorrowedResult))),
             OutputKind::Precise => {
                 if self.values.len() != 1 || self.kinds.len() != 1 {
-                    Err(Error::Rejected(crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::PreciseAttributeObservationCardinality)))
+                    Err(Error::rejected(crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::PreciseAttributeObservationCardinality)))
                 } else {
                     self.mechanisms
                         .take()
                         .map(Output::Precise)
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::MechanismProjectionAbsent)))
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::MechanismProjectionAbsent)))
                 }
             }
             OutputKind::Public => Ok(Output::Public(self.export)),

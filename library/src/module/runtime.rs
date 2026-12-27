@@ -15,10 +15,17 @@ pub(super) use succession::SuccessorContext;
 /// Runtime-local participation identity. Zero belongs to the original owner;
 /// other values are never recycled while any child can still retain this Inner.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ClientId(u64);
+pub(crate) struct ClientId(u64, Option<crate::OwnerId>);
 
 impl ClientId {
-    pub(crate) const OWNER: Self = Self(0);
+    pub(crate) const OWNER: Self = Self(0, None);
+    pub(crate) fn audience(self, runtime: Option<crate::OwnerId>) -> Option<crate::OwnerId> {
+        if self.0 == 0 {
+            runtime
+        } else {
+            self.1
+        }
+    }
 
     pub(crate) fn value(self) -> u64 {
         self.0
@@ -27,7 +34,7 @@ impl ClientId {
     pub(super) fn allocate(next: &AtomicU64) -> Result<Self> {
         let mut previous = next.load(Ordering::Acquire);
         loop {
-            let allocated = previous.checked_add(1).ok_or(Error::Rejected(
+            let allocated = previous.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RuntimeClientIdentityExhausted,
                 ),
@@ -40,7 +47,7 @@ impl ClientId {
                 Ordering::AcqRel,
                 Ordering::Acquire,
             ) {
-                Ok(_) => return Ok(Self(allocated)),
+                Ok(_) => return Ok(Self(allocated, crate::OwnerId::new())),
                 Err(observed) => previous = observed,
             }
         }
@@ -59,7 +66,7 @@ impl LifecycleAccess {
     pub(super) fn require_owner(self) -> Result<()> {
         match self {
             Self::Owner => Ok(()),
-            Self::Client(_) => Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Self::Client(_) => Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RuntimeOwnerRequired,
             ))),
         }
@@ -151,6 +158,7 @@ impl Module {
     /// An owning Module cannot be detached this way: it is returned intact in
     /// `Err`, so a mistaken request does not destroy its lifecycle authority.
     pub fn detach(self) -> std::result::Result<(), Self> {
+        let _origin = crate::owners::enter(self.owner_origin());
         match self.lifecycle_access {
             LifecycleAccess::Client(_) => Ok(()),
             LifecycleAccess::Owner => Err(self),
@@ -164,5 +172,12 @@ impl Module {
             LifecycleAccess::Owner => None,
             LifecycleAccess::Client(client) => Some(client),
         }
+    }
+}
+
+impl crate::owners::sealed::Sealed for RuntimeOwner {}
+impl crate::ResourceIdentity for RuntimeOwner {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(self.module())
     }
 }

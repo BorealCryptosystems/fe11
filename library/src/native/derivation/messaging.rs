@@ -103,7 +103,7 @@ impl<'a> MessagingStorage<'a> {
             .flatten()
             .try_fold(0usize, |n, (_, storage)| {
                 n.checked_add(storage.allocated_bytes()?)
-                    .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::MessagingParameterAccounting,
                     )))
             })
@@ -130,7 +130,7 @@ impl Messaging {
                     .len()
                     .checked_mul(2)
                     .and_then(|n| sum.checked_add(n))
-                    .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::MessagingParameterAccounting,
                     )))
             })

@@ -243,14 +243,16 @@ impl Session {
         parameters: NativeTransportParameters<'_>,
         output_capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
-        self.wrap_native_key_with_diagnostic(
+        (self.wrap_native_key_with_diagnostic(
             wrapping_key,
             target,
             parameters,
             output_capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     fn wrap_native_key_with_diagnostic(
@@ -291,6 +293,7 @@ impl Session {
         class: ManagedClass,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeUnwrappedObject>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.unwrap_native_key_selected(
             unwrapping_key,
@@ -338,14 +341,16 @@ impl crate::AdvancedSession {
         parameters: NativeTransportParameters<'_>,
         output_capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
-        self.session.wrap_native_key_with_diagnostic(
+        (self.session.wrap_native_key_with_diagnostic(
             wrapping_key,
             target,
             parameters,
             output_capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Synchronous native unwrapping through the common creation owner.
     pub fn unwrap_native_key(
@@ -356,6 +361,7 @@ impl crate::AdvancedSession {
         class: ManagedClass,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeUnwrappedObject>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session.unwrap_native_key_selected(
             unwrapping_key,
@@ -378,13 +384,15 @@ impl Session {
         parameters: NativeSkipjackRelay<'_>,
         output_capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
-        self.relay_skipjack_key_with_diagnostic(
+        (self.relay_skipjack_key_with_diagnostic(
             wrapping_key,
             parameters,
             output_capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     fn relay_skipjack_key_with_diagnostic(
@@ -420,13 +428,15 @@ impl crate::AdvancedSession {
         parameters: NativeSkipjackRelay<'_>,
         output_capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
-        self.session.relay_skipjack_key_with_diagnostic(
+        (self.session.relay_skipjack_key_with_diagnostic(
             wrapping_key,
             parameters,
             output_capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 

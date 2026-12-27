@@ -21,6 +21,8 @@ pub(crate) enum WriterReadiness {
 /// or fairness guarantee is added. Notifications trigger predicate revalidation,
 /// not a transferable reservation or permission to use a native resource.
 pub(crate) struct ResourceRwLock<T> {
+    index: std::sync::Arc<crate::owners::Index>,
+    account: Option<crate::OwnerId>,
     value: RwLock<T>,
     wake: AdmissionWake,
 }
@@ -28,6 +30,7 @@ pub(crate) struct ResourceRwLock<T> {
 // Constructors install the underlying lock guard. Only consuming Drop takes
 // it, so live Deref borrows always retain Some, including during poison unwind.
 pub(crate) struct ReadGuard<'a, T> {
+    _holder: Option<crate::owners::Lease>,
     value: Option<RwLockReadGuard<'a, T>>,
     wake: &'a AdmissionWake,
     pub(crate) dispatch: Option<crate::native::dispatch::Guard>,
@@ -35,6 +38,7 @@ pub(crate) struct ReadGuard<'a, T> {
 
 // As with ReadGuard, Option exists only to unlock before notifying waiters.
 pub(crate) struct WriteGuard<'a, T> {
+    _holder: Option<crate::owners::Lease>,
     value: Option<RwLockWriteGuard<'a, T>>,
     wake: &'a AdmissionWake,
     pub(crate) dispatch: Option<crate::native::dispatch::Guard>,
@@ -77,8 +81,10 @@ impl<T> Drop for WriteGuard<'_, T> {
 }
 
 impl<T> ResourceRwLock<T> {
-    pub(crate) fn new(value: T) -> Self {
+    pub(crate) fn new(index: std::sync::Arc<crate::owners::Index>, value: T) -> Self {
         Self {
+            index,
+            account: crate::OwnerId::new(),
             value: RwLock::new(value),
             wake: AdmissionWake::default(),
         }
@@ -98,6 +104,13 @@ impl<T> ResourceRwLock<T> {
 
     fn reader<'a>(&'a self, value: RwLockReadGuard<'a, T>) -> ReadGuard<'a, T> {
         ReadGuard {
+            _holder: crate::owners::scope::watch(
+                &self.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Occupied,
+                self.account,
+                false,
+            ),
             value: Some(value),
             wake: &self.wake,
             dispatch: None,
@@ -106,6 +119,13 @@ impl<T> ResourceRwLock<T> {
 
     fn writer<'a>(&'a self, value: RwLockWriteGuard<'a, T>) -> WriteGuard<'a, T> {
         WriteGuard {
+            _holder: crate::owners::scope::watch(
+                &self.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Occupied,
+                self.account,
+                false,
+            ),
             value: Some(value),
             wake: &self.wake,
             dispatch: None,
@@ -146,7 +166,7 @@ impl<T> ResourceRwLock<T> {
                 if maintenance() {
                     return Ok(Attempt::Acquired(WriterReadiness::MaintenanceRequired));
                 }
-                return Ok(Attempt::Occupied(reason));
+                return Ok(Attempt::occupied(reason));
             }
             match self.value.try_write() {
                 Ok(raw) => {
@@ -155,7 +175,9 @@ impl<T> ResourceRwLock<T> {
                     drop(raw);
                     Ok(Attempt::Acquired(WriterReadiness::Ready))
                 }
-                Err(TryLockError::WouldBlock) => Ok(Attempt::Occupied(busy)),
+                Err(TryLockError::WouldBlock) => {
+                    Ok(Attempt::conflict(&self.index, busy, self.account))
+                }
                 Err(TryLockError::Poisoned(_)) => Err(Error::Poisoned),
             }
         })
@@ -190,11 +212,13 @@ impl<T> ResourceRwLock<T> {
     ) -> Result<ReadGuard<'_, T>> {
         wake.acquire(admission, || {
             if let Some(reason) = validate()? {
-                return Ok(Attempt::Occupied(reason));
+                return Ok(Attempt::occupied(reason));
             }
             match self.value.try_read() {
                 Ok(value) => Ok(Attempt::Acquired(self.reader(value))),
-                Err(TryLockError::WouldBlock) => Ok(Attempt::Occupied(busy)),
+                Err(TryLockError::WouldBlock) => {
+                    Ok(Attempt::conflict(&self.index, busy, self.account))
+                }
                 Err(TryLockError::Poisoned(_)) => Err(Error::Poisoned),
             }
         })
@@ -213,13 +237,15 @@ impl<T> ResourceRwLock<T> {
                 if maintenance() {
                     return Ok(Attempt::Acquired(WriterAdmission::MaintenanceRequired));
                 }
-                return Ok(Attempt::Occupied(reason));
+                return Ok(Attempt::occupied(reason));
             }
             match self.value.try_write() {
                 Ok(value) => Ok(Attempt::Acquired(WriterAdmission::Acquired(
                     self.writer(value),
                 ))),
-                Err(TryLockError::WouldBlock) => Ok(Attempt::Occupied(busy)),
+                Err(TryLockError::WouldBlock) => {
+                    Ok(Attempt::conflict(&self.index, busy, self.account))
+                }
                 Err(TryLockError::Poisoned(_)) => Err(Error::Poisoned),
             }
         })
@@ -257,11 +283,13 @@ impl<T> ResourceRwLock<T> {
     ) -> Result<WriteGuard<'_, T>> {
         wake.acquire(admission, || {
             if let Some(reason) = validate()? {
-                return Ok(Attempt::Occupied(reason));
+                return Ok(Attempt::occupied(reason));
             }
             match self.value.try_write() {
                 Ok(value) => Ok(Attempt::Acquired(self.writer(value))),
-                Err(TryLockError::WouldBlock) => Ok(Attempt::Occupied(busy)),
+                Err(TryLockError::WouldBlock) => {
+                    Ok(Attempt::conflict(&self.index, busy, self.account))
+                }
                 Err(TryLockError::Poisoned(_)) => Err(Error::Poisoned),
             }
         })

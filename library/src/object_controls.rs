@@ -292,14 +292,14 @@ impl ObjectAdmission {
         self.public_attributes
             .capacity()
             .checked_mul(std::mem::size_of::<crate::Attribute>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::PublicAttributeSelectionSizeOverflow,
             )))
     }
     pub(crate) fn validate_public_selection(&self) -> Result<()> {
         for (index, field) in self.public_attributes.iter().enumerate() {
             if self.public_attributes[..index].contains(field) {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::DuplicateAttribute,
                 )));
             }

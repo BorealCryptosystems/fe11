@@ -22,7 +22,7 @@ impl RandomsStorage {
         self.client
             .allocated_bytes()?
             .checked_add(self.server.allocated_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TlsParameterAccounting,
             )))
     }
@@ -95,7 +95,7 @@ fn payload(lengths: &[usize]) -> Result<usize> {
         bounds::ck_length(*len)?;
         len.checked_mul(2)
             .and_then(|v| n.checked_add(v))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TlsParameterAccounting,
             )))
     })
@@ -147,7 +147,7 @@ impl MasterStorage {
     fn randoms(self) -> Result<RandomsStorage> {
         match self {
             Self::Randoms(storage) => Ok(storage),
-            _ => Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TlsMasterStorageChanged,
             ))),
         }
@@ -155,7 +155,7 @@ impl MasterStorage {
     fn session(self) -> Result<InputBytesStorage> {
         match self {
             Self::Session(storage) => Ok(storage),
-            _ => Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TlsMasterStorageChanged,
             ))),
         }
@@ -411,7 +411,7 @@ impl KdfStorage {
             .allocated_bytes()?
             .checked_add(self.randoms.allocated_bytes()?)
             .and_then(|n| n.checked_add(context))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TlsParameterAccounting,
             )))
     }
@@ -441,7 +441,7 @@ impl Kdf {
             (Some(storage), Some(input)) => Some(storage.bind(input, credit)?),
             (None, None) => None,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::TlsContextStorageChanged,
                 )))
             }

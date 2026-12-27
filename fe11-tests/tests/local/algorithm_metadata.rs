@@ -18,9 +18,12 @@ fn symmetric_lengths_and_key_generation() {
         for kind in [HmacKeyType::Dedicated, HmacKeyType::Generic] {
             assert!(matches!(
                 algorithm.generation_mechanism(Some(kind)),
-                Err(Error::Rejected(RejectionReason::SymmetricParameters(
-                    SymmetricParametersRejection::HmacKeyTypeOnAead
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::SymmetricParameters(
+                        SymmetricParametersRejection::HmacKeyTypeOnAead
+                    ),
+                    _
+                ))
             ));
         }
     }
@@ -34,9 +37,12 @@ fn symmetric_lengths_and_key_generation() {
             assert_eq!(algorithm.mac_length(), Some(digest_bytes));
             assert!(matches!(
                 algorithm.generation_mechanism(None),
-                Err(Error::Rejected(RejectionReason::SymmetricParameters(
-                    SymmetricParametersRejection::HmacKeyTypeRequired
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::SymmetricParameters(
+                        SymmetricParametersRejection::HmacKeyTypeRequired
+                    ),
+                    _
+                ))
             ));
             assert_eq!(
                 algorithm.generation_mechanism(Some(HmacKeyType::Generic)),

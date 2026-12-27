@@ -62,7 +62,7 @@ pub(crate) fn prepare(
                 } else {
                     0
                 })
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintPreparationAccounting,
                 )))?;
             loop {
@@ -92,7 +92,7 @@ pub(crate) fn prepare(
                             .transpose()?
                             .unwrap_or(0),
                     )
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                         crate::ObjectContentRejection::FingerprintPreparationAccounting,
                     )))?;
                 if actual > required {

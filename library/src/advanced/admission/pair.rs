@@ -30,7 +30,7 @@ impl PairFrame {
     pub(super) fn requested_bytes(family_inline: usize) -> Result<usize> {
         std::mem::size_of::<Self>()
             .checked_sub(family_inline)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PairOwnerStorageAccounting,
             )))
     }
@@ -58,17 +58,17 @@ impl PairFrameStorage {
         let candidate =
             storage
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PairEnvelopeAbsent,
                 )))?;
         let family =
             prepared
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PairFamilyAbsent,
                 )))?;
         if candidate.family_inline != family.credited_inline_bytes() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PairOwnerStorageAccounting,
             )));
         }

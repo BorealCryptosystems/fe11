@@ -63,11 +63,11 @@ impl Wrap {
     pub(super) fn resolve(native: &Native, aad: Option<(CK_BYTE_PTR, CK_ULONG)>) -> Result<Self> {
         Ok(match aad {
             Some((aad, aad_len)) => Self::Authenticated {
-                native: native.authenticated_transport.and_then(|f| f.wrap).ok_or(Error::Rejected(
+                native: native.authenticated_transport.and_then(|f| f.wrap).ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CWrapKeyAuthenticatedUnavailableInSelectedInterface)))?,
                 aad, aad_len,
             },
-            None => Self::Standard(native.table.C_WrapKey.ok_or(Error::Rejected(
+            None => Self::Standard(native.table.C_WrapKey.ok_or(Error::rejected(
                 crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CWrapKeyUnavailable)))?),
         })
     }
@@ -86,11 +86,11 @@ impl Unwrap {
     pub(super) fn resolve(native: &Native, aad: Option<(CK_BYTE_PTR, CK_ULONG)>) -> Result<Self> {
         Ok(match aad {
             Some((aad, aad_len)) => Self::Authenticated {
-                native: native.authenticated_transport.and_then(|f| f.unwrap).ok_or(Error::Rejected(
+                native: native.authenticated_transport.and_then(|f| f.unwrap).ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CUnwrapKeyAuthenticatedUnavailableInSelectedInterface)))?,
                 aad, aad_len,
             },
-            None => Self::Standard(native.table.C_UnwrapKey.ok_or(Error::Rejected(
+            None => Self::Standard(native.table.C_UnwrapKey.ok_or(Error::rejected(
                 crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CUnwrapKeyUnavailable)))?),
         })
     }

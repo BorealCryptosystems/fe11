@@ -74,7 +74,7 @@ impl Owner {
     pub(crate) fn flat_mut(&mut self) -> Result<&mut FlatOwner> {
         match self {
             Self::Flat(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -82,7 +82,7 @@ impl Owner {
     pub(crate) fn into_flat(self) -> Result<FlatOwner> {
         match self {
             Self::Flat(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -92,7 +92,7 @@ impl Owner {
     ) -> Result<&mut crate::content_controls::owned::resident::ContentOwner> {
         match self {
             Self::Content(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -102,7 +102,7 @@ impl Owner {
     ) -> Result<crate::content_controls::owned::resident::ContentOwner> {
         match self {
             Self::Content(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -112,7 +112,7 @@ impl Owner {
     ) -> Result<&mut crate::attributes::owned::resident::LegacyOwner> {
         match self {
             Self::Legacy(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -120,7 +120,7 @@ impl Owner {
     pub(crate) fn into_legacy(self) -> Result<crate::attributes::owned::resident::LegacyOwner> {
         match self {
             Self::Legacy(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -128,6 +128,7 @@ impl Owner {
 }
 
 pub(crate) struct Coordination {
+    diagnostic: Option<crate::owners::Lease>,
     live: AtomicBool,
     withdrawn: AtomicBool,
     budget: Arc<Budget>,
@@ -136,7 +137,7 @@ pub(crate) struct Coordination {
 impl Coordination {
     pub(crate) fn check(&self) -> Result<()> {
         if !self.live.load(Ordering::Acquire) || self.withdrawn.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeObservationRetired,
             )));
         }
@@ -216,7 +217,13 @@ impl Registry {
         let head = self.head.lock().map_err(|_| Error::Poisoned)?;
         let mut current = head.as_deref();
         while let Some(node) = current {
-            if node.slot.owner.lock().map_err(|_| Error::Poisoned)?.is_some() {
+            if node
+                .slot
+                .owner
+                .lock()
+                .map_err(|_| Error::Poisoned)?
+                .is_some()
+            {
                 return Ok(false);
             }
             current = node.next.as_deref();
@@ -229,7 +236,7 @@ impl Registry {
             .compare_exchange(0, owner, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| ())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ModuleAcceptedACompetingObjectSearch,
                 ))
             })
@@ -240,7 +247,7 @@ impl Registry {
             .compare_exchange(owner, 0, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| ())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::NativeSearchOwnershipChanged,
                 ))
             })
@@ -259,7 +266,7 @@ impl Prepared {
     }
     pub(crate) fn allocate(budget: &Arc<Budget>, credit: &mut Credit) -> Result<Self> {
         if !budget.same_account(credit.budget()) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignObservationCredit,
             )));
         }
@@ -268,6 +275,13 @@ impl Prepared {
             std::mem::size_of::<Coordination>() + 2 * std::mem::size_of::<usize>();
         let slot_bytes = std::mem::size_of::<Slot>() + 2 * std::mem::size_of::<usize>();
         let coordination = Arc::new(Coordination {
+            diagnostic: crate::owners::scope::watch(
+                &budget.index,
+                crate::OwnerCategory::Operation,
+                crate::OwnerState::Occupied,
+                None,
+                false,
+            ),
             live: AtomicBool::new(true),
             withdrawn: AtomicBool::new(false),
             budget,
@@ -311,7 +325,7 @@ impl Owner {
     {
         match self {
             Self::Fingerprint(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -321,7 +335,7 @@ impl Owner {
     ) -> Result<crate::content_controls::fingerprint_observation::resident::FingerprintOwner> {
         match self {
             Self::Fingerprint(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AttributeOwnerKind,
             ))),
         }
@@ -355,7 +369,7 @@ impl Registry {
             }
             cursor = node.next.as_deref();
         }
-        Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::AttributeObservationAbsent,
         )))
     }
@@ -425,7 +439,7 @@ impl Owner {
     pub(crate) fn inventory_mut(&mut self) -> Result<&mut crate::managed::InventoryOwner> {
         match self {
             Self::Inventory(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::InventoryOwnerKind,
             ))),
         }
@@ -433,7 +447,7 @@ impl Owner {
     pub(crate) fn into_inventory(self) -> Result<crate::managed::InventoryOwner> {
         match self {
             Self::Inventory(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::InventoryOwnerKind,
             ))),
         }
@@ -489,9 +503,13 @@ impl Registry {
             }
             let owner = node.slot.owner.lock().map_err(|_| Error::Poisoned)?;
             if owner.as_ref().is_some_and(Owner::search_claimed) {
-                return Err(Error::Busy(crate::BusyReason::SessionLifecycle(
+                let reason = crate::BusyReason::SessionLifecycle(
                     crate::SessionLifecycleBusy::ObjectSearchActive,
-                )));
+                );
+                return Err(match &node.slot.coordination.diagnostic {
+                    Some(lease) => Error::Busy(reason, lease.conflict()),
+                    None => Error::busy(reason),
+                });
             }
             cursor = node.next.as_deref();
         }
@@ -505,7 +523,7 @@ impl Owner {
     ) -> Result<&mut crate::reference_controls::resident::ReferenceOwner> {
         match self {
             Self::Reference(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ReferenceOwnerKind,
             ))),
         }
@@ -515,7 +533,7 @@ impl Owner {
     ) -> Result<crate::reference_controls::resident::ReferenceOwner> {
         match self {
             Self::Reference(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ReferenceOwnerKind,
             ))),
         }
@@ -538,7 +556,7 @@ impl Owner {
     ) -> Result<&mut crate::managed::PublicFingerprintOwner> {
         match self {
             Self::PublicFingerprint(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PublicFingerprintOwnerKind,
             ))),
         }
@@ -546,7 +564,7 @@ impl Owner {
     pub(crate) fn into_public_fingerprint(self) -> Result<crate::managed::PublicFingerprintOwner> {
         match self {
             Self::PublicFingerprint(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PublicFingerprintOwnerKind,
             ))),
         }
@@ -567,7 +585,7 @@ impl Owner {
     pub(crate) fn discovery_mut(&mut self) -> Result<&mut crate::managed::DiscoveryOwner> {
         match self {
             Self::Discovery(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedDiscoveryOwnerKind,
             ))),
         }
@@ -575,7 +593,7 @@ impl Owner {
     pub(crate) fn into_discovery(self) -> Result<crate::managed::DiscoveryOwner> {
         match self {
             Self::Discovery(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedDiscoveryOwnerKind,
             ))),
         }
@@ -593,7 +611,7 @@ impl Owner {
     pub(crate) fn destruction_mut(&mut self) -> Result<&mut crate::managed::DestructionOwner> {
         match self {
             Self::Destruction(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedDestructionOwnerKind,
             ))),
         }
@@ -611,7 +629,7 @@ impl Owner {
     pub(crate) fn set_attributes_mut(&mut self) -> Result<&mut crate::managed::SetAttributesOwner> {
         match self {
             Self::SetAttributes(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedSetAttributesOwnerKind,
             ))),
         }
@@ -619,7 +637,7 @@ impl Owner {
     pub(crate) fn into_set_attributes(self) -> Result<crate::managed::SetAttributesOwner> {
         match self {
             Self::SetAttributes(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedSetAttributesOwnerKind,
             ))),
         }
@@ -637,7 +655,7 @@ impl Owner {
     pub(crate) fn label_mut(&mut self) -> Result<&mut crate::managed::LabelOwner> {
         match self {
             Self::Label(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedLabelOwnerKind,
             ))),
         }
@@ -645,7 +663,7 @@ impl Owner {
     pub(crate) fn into_label(self) -> Result<crate::managed::LabelOwner> {
         match self {
             Self::Label(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedLabelOwnerKind,
             ))),
         }
@@ -663,7 +681,7 @@ impl Owner {
     pub(crate) fn copy_mut(&mut self) -> Result<&mut crate::managed::CopyOwner> {
         match self {
             Self::Copy(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ManagedCopyOwnerKind,
             ))),
         }
@@ -681,7 +699,7 @@ impl Owner {
     pub(crate) fn pqc_export_mut(&mut self) -> Result<&mut crate::crypto::PqcExportOwner> {
         match self {
             Self::PqcExport(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PqcExportOwnerKind,
             ))),
         }
@@ -689,7 +707,7 @@ impl Owner {
     pub(crate) fn into_pqc_export(self) -> Result<crate::crypto::PqcExportOwner> {
         match self {
             Self::PqcExport(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PqcExportOwnerKind,
             ))),
         }
@@ -701,7 +719,7 @@ impl Owner {
     ) -> Result<&mut crate::mechanism_controls::resident::PolicyOwner> {
         match self {
             Self::Policy(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PolicyObservationOwnerKind,
             ))),
         }
@@ -709,7 +727,7 @@ impl Owner {
     pub(crate) fn into_policy(self) -> Result<crate::mechanism_controls::resident::PolicyOwner> {
         match self {
             Self::Policy(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::PolicyObservationOwnerKind,
             ))),
         }
@@ -737,7 +755,7 @@ impl Owner {
     pub(crate) fn creation_mut(&mut self) -> Result<&mut crate::managed::CreationOwner> {
         match self {
             Self::Creation(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CreationOwnerKind,
             ))),
         }
@@ -747,7 +765,7 @@ impl Owner {
     ) -> Result<&mut crate::managed::key_readmission::Owner> {
         match self {
             Self::KeyReadmission(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SigningSelectionOwnerKind,
             ))),
         }
@@ -755,7 +773,7 @@ impl Owner {
     pub(crate) fn into_key_readmission(self) -> Result<crate::managed::key_readmission::Owner> {
         match self {
             Self::KeyReadmission(owner) => Ok(*owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SigningSelectionOwnerKind,
             ))),
         }
@@ -785,7 +803,7 @@ impl Owner {
     ) -> Result<&mut crate::crypto::derivation::resident::DerivationOwner> {
         match self {
             Self::Derivation(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::DerivationOwnerKind,
             ))),
         }
@@ -806,7 +824,7 @@ impl Owner {
     pub(crate) fn outputs_mut(&mut self) -> Result<&mut crate::managed::OutputsOwner> {
         match self {
             Self::NativeOutputs(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::NativeOutputsOwnerKind,
             ))),
         }
@@ -824,7 +842,7 @@ impl Owner {
     pub(crate) fn rsa_objects_mut(&mut self) -> Result<&mut crate::objects::resident::Owner> {
         match self {
             Self::RsaObjects(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::RsaObjectsOwnerKind,
             ))),
         }
@@ -842,7 +860,7 @@ impl Owner {
     pub(crate) fn native_search_mut(&mut self) -> Result<&mut crate::managed::NativeSearchOwner> {
         match self {
             Self::NativeSearch(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::NativeSearchOwnerKind,
             ))),
         }
@@ -862,7 +880,7 @@ impl Owner {
     ) -> Result<&mut crate::managed::NativeSearchStreamOwner> {
         match self {
             Self::NativeSearchStream(owner) => Ok(owner),
-            _ => Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            _ => Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::NativeSearchStreamOwnerKind,
             ))),
         }
@@ -889,7 +907,7 @@ impl Registry {
         let mut prepared =
             prepared
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ObservationPreparationAbsent,
                 )))?;
         let coordination = prepared.0.slot.coordination.clone();
@@ -943,7 +961,7 @@ impl Registry {
                         | Some(Owner::NativeSearch(_))
                         | None => {}
                         _ => {
-                            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                                 crate::SessionLifecycleRejection::SearchRetirementOwnerKind,
                             )))
                         }
@@ -955,5 +973,19 @@ impl Registry {
             }
             cursor = &mut cursor.as_mut().expect("observed stream node").next;
         }
+    }
+}
+
+impl crate::owners::sealed::Sealed for Coordination {}
+impl crate::ResourceIdentity for Coordination {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.diagnostic.as_ref()?.id()
+    }
+}
+
+impl crate::owners::sealed::Sealed for Slot {}
+impl crate::ResourceIdentity for Slot {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(self.coordination.as_ref())
     }
 }

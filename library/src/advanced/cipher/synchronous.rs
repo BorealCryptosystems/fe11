@@ -30,7 +30,7 @@ impl Facade {
                     | crate::SymmetricAlgorithm::Aes192
                     | crate::SymmetricAlgorithm::Aes256
             ) {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::AesOperationRequiresAnAesKey,
                 )));
             }
@@ -94,18 +94,18 @@ pub(super) fn park(
     expected: Option<CipherBufferRequest>,
 ) -> Result<()> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedCipherTicket,
         )));
     }
     let mut operation = owner.lock().map_err(|_| Error::Poisoned)?;
     if operation.id != ticket.id {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::StaleCipherFacadeTicket,
         )));
     }
     let OperationBody::Cipher(body) = &mut operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherFacadeOwnerChanged,
         )));
     };
@@ -113,7 +113,7 @@ pub(super) fn park(
         body.park_observer(request)?;
     } else {
         if body.observer != OutputObserver::Ticket {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherFacadeObserverChanged,
             )));
         }

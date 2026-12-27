@@ -18,9 +18,12 @@ fn relative_engine_path_is_rejected() {
     .open();
     assert!(matches!(
         actual,
-        Err(Error::Rejected(RejectionReason::VerificationEngine(
-            VerificationEngineRejection::AbsoluteVerificationEnginePathRequired
-        )))
+        Err(Error::Rejected(
+            RejectionReason::VerificationEngine(
+                VerificationEngineRejection::AbsoluteVerificationEnginePathRequired
+            ),
+            _
+        ))
     ));
 }
 
@@ -46,8 +49,11 @@ fn directory_cannot_be_a_verification_engine() {
     .open();
     assert!(matches!(
         actual,
-        Err(Error::Rejected(RejectionReason::VerificationEngine(
-            VerificationEngineRejection::VerificationEngineIsNotARegularFile
-        )))
+        Err(Error::Rejected(
+            RejectionReason::VerificationEngine(
+                VerificationEngineRejection::VerificationEngineIsNotARegularFile
+            ),
+            _
+        ))
     ));
 }

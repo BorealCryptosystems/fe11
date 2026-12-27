@@ -18,8 +18,10 @@ impl Session {
         parameters: KeaRequest<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<KeaResult>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.derive_kea_selected(base, parameters, request, &mut diagnostics)
+        (self.derive_kea_selected(base, parameters, request, &mut diagnostics))
+            .map(crate::owners::deliver)
     }
 
     fn derive_kea_selected(
@@ -49,7 +51,7 @@ impl Session {
             .prepared_allocation_bytes()?
             .checked_add(Kea::allocation_bytes(&parameters)?)
             .and_then(|n| n.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::KeaRequestAccounting,
                 ),
@@ -58,7 +60,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_DeriveKey.ok_or(Error::Rejected(
+                state.native.table.C_DeriveKey.ok_or(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::CDeriveKeyUnavailable,
                     ),
@@ -106,7 +108,7 @@ impl Session {
                 let admitted = required
                     .checked_add(overhead)
                     .and_then(|n| n.checked_add(revocation_bytes))
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::KeaRequestAccounting,
                         ),
@@ -120,7 +122,7 @@ impl Session {
                     let group =
                         reference_admission.managed_with_observation_storage(1, admitted, || {
                             if !valid()? {
-                                return Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
+                                return Err(Error::busy(crate::BusyReason::DerivedObjectCreation(
                                     crate::DerivedObjectCreationBusy::KeaCreationPlanChanged,
                                 )));
                             }
@@ -128,9 +130,12 @@ impl Session {
                         });
                     match group {
                         Ok((permits, prepaid)) => (Some(permits), prepaid),
-                        Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
-                            crate::DerivedObjectCreationBusy::KeaCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::DerivedObjectCreation(
+                                crate::DerivedObjectCreationBusy::KeaCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     }
                 } else {
@@ -167,7 +172,7 @@ impl Session {
                     .and_then(|n| n.checked_add(observation_bytes))
                     .and_then(|bytes| bytes.checked_add(overhead))
                     .and_then(|bytes| bytes.checked_add(revocation_actual))
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::KeaRequestAccounting,
                         ),
@@ -181,7 +186,7 @@ impl Session {
                     required = actual
                         .checked_sub(overhead)
                         .and_then(|n| n.checked_sub(revocation_bytes))
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::DerivedObjectCreation(
                                 crate::DerivedObjectCreationRejection::KeaRequestAccounting,
                             ),
@@ -263,7 +268,7 @@ impl Session {
                     |overhead| {
                         // There is no destination recipe to invalidate here.
                         // Context refusal remains an error from the predicate.
-                        prepare(overhead, &|| Ok(true))?.ok_or(Error::Rejected(
+                        prepare(overhead, &|| Ok(true))?.ok_or(Error::rejected(
                             crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::UnchangingKeaPreparationWasInvalidated),
                         ))
                     },
@@ -313,7 +318,7 @@ impl Session {
         self.entry(&state)?;
         let base_handle = self.native_object_handle(&state, base)?;
         if state.native.table.C_DeriveKey.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             )));
         }
@@ -328,17 +333,17 @@ impl Session {
                 base: base_handle,
                 aliases,
             };
-            prepared_observations = observations.ok_or(Error::Rejected(
+            prepared_observations = observations.ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::KeaObservationPreparationAbsent,
                 ),
             ))?;
-            prepared_permits = permits.ok_or(Error::Rejected(
+            prepared_permits = permits.ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::KeaPublicationPhase,
                 ),
             ))?;
-            prepared_registry = registry.ok_or(Error::Rejected(
+            prepared_registry = registry.ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::KeaObservationRegistryAbsent,
                 ),
@@ -368,7 +373,7 @@ impl Session {
                 |access, owner, _cleanup| {
                     let key = owner
                         .take_reference(self, access, 0)?
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::DerivedObjectCreation(
                                 crate::DerivedObjectCreationRejection::KeaOutputAbsent,
                             ),
@@ -376,7 +381,7 @@ impl Session {
                     key.identity.access().check(&self.snapshot)?;
                     base.identity.access().result(self, access, Ok(()))?;
                     let outputs::Output::Kea { randoms, .. } = owner.take_output()? else {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::DerivedObjectCreation(
                                 crate::DerivedObjectCreationRejection::KeaPublicationPhase,
                             ),
@@ -389,7 +394,7 @@ impl Session {
         // The random-only phase still creates no quota, destination observation
         // or output registry owner. All parameter storage was prepared above.
         drop((observations, registry, prepaid));
-        let completion = random_diagnostic.take().ok_or(Error::Rejected(
+        let completion = random_diagnostic.take().ok_or(Error::rejected(
             crate::RejectionReason::DerivedObjectCreation(
                 crate::DerivedObjectCreationRejection::KeaRandomDiagnosticAbsent,
             ),
@@ -409,7 +414,7 @@ impl Session {
         let result = (|| {
             self.mutation_context(&state, |cause| cause)?;
             if handle.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::DerivedObjectCreation(
                         crate::DerivedObjectCreationRejection::KeaPublicationPhase,
                     ),
@@ -432,8 +437,11 @@ impl crate::AdvancedSession {
         parameters: KeaRequest<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<KeaResult>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.session
-            .derive_kea_selected(base, parameters, request, &mut diagnostics)
+        (self
+            .session
+            .derive_kea_selected(base, parameters, request, &mut diagnostics))
+        .map(crate::owners::deliver)
     }
 }

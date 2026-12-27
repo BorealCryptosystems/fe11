@@ -182,9 +182,11 @@ impl crate::Session {
         request: TlsPrfRequest<'_>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> crate::Result<NativePrfOutput> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
-        crate::native::derivation::prf::derive(self, base, request, limits, &mut diagnostic)
+        (crate::native::derivation::prf::derive(self, base, request, limits, &mut diagnostic))
+            .map(crate::owners::deliver)
     }
 }
 impl crate::AdvancedSession {
@@ -198,14 +200,20 @@ impl crate::AdvancedSession {
         request: TlsPrfRequest<'_>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> crate::Result<NativePrfOutput> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
-        crate::native::derivation::prf::derive(
+        (crate::native::derivation::prf::derive(
             &self.session,
             base,
             request,
             limits,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
+
+crate::owners::identify_by!(NativePrfOutput, bytes);
+
+crate::owners::delivers!(NativePrfOutput, bytes);

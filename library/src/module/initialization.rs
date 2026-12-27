@@ -270,7 +270,7 @@ impl InitializationFrame {
                 .as_ref()
                 .map_or(true, InitializationReserved::unchanged)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::InitializationArgumentGraphChanged,
             )));
         }

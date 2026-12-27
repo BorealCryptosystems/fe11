@@ -15,7 +15,7 @@ use crate::{Error, MessageRoute, Result};
 use std::mem::size_of;
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageOwnerAccounting,
     ))
 }
@@ -103,7 +103,7 @@ impl PreparedOwner {
             || binding.primary.contract.operation() != operation
             || binding.primary.contract.mutates_key() && !binding.writer
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageInitializationBinding,
             )));
         }

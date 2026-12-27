@@ -47,21 +47,21 @@ pub(crate) struct Evidence {
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::KeyEvidenceStorageSize,
         )))
 }
 fn identity_bytes(count: usize) -> Result<usize> {
     count
         .checked_mul(std::mem::size_of::<(CK_ATTRIBUTE_TYPE, CK_ULONG)>())
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::KeyEvidenceStorageSize,
         )))
 }
 fn field_bytes(count: usize) -> Result<usize> {
     count
         .checked_mul(std::mem::size_of::<CK_ATTRIBUTE_TYPE>())
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::KeyEvidenceStorageSize,
         )))
 }
@@ -111,20 +111,20 @@ impl Initial {
         expected
             .try_reserve_exact(spec.identity.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::KeyEvidenceAllocation,
                 ))
             })?;
         expected.extend_from_slice(spec.identity);
         let mut fields = Vec::new();
         fields.try_reserve_exact(spec.identity.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::KeyEvidenceAllocation,
             ))
         })?;
         fields.extend(spec.identity.iter().map(|(field, _)| *field));
         if fields.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::KeyEvidenceIdentityAbsent,
             )));
         }
@@ -297,7 +297,7 @@ impl Owner {
             | Phase::MechanismsFirst(read)
             | Phase::MechanismsAfterHistory { read, .. }
             | Phase::HistoryAfterMechanisms { read, .. } => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::KeyEvidencePhase,
             ))),
         }
@@ -337,7 +337,7 @@ impl Owner {
     fn after_history(&mut self, history: TransportProtection) -> Result<Phase> {
         match self.future_mechanisms.take() {
             Some(storage) => {
-                let recipe = mechanism_recipe(self.mechanisms.as_ref()).ok_or(Error::Rejected(
+                let recipe = mechanism_recipe(self.mechanisms.as_ref()).ok_or(Error::rejected(
                     crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::KeyEvidenceMechanismRecipeAbsent,
                     ),
@@ -382,7 +382,7 @@ impl Owner {
             Order::MechanismsThenHistory => match self.future_mechanisms.take() {
                 Some(storage) => {
                     let recipe = mechanism_recipe(self.mechanisms.as_ref()).ok_or(
-                        Error::Rejected(crate::RejectionReason::KeyEncoding(
+                        Error::rejected(crate::RejectionReason::KeyEncoding(
                             crate::KeyEncodingRejection::KeyEvidenceMechanismRecipeAbsent,
                         )),
                     )?;
@@ -411,7 +411,7 @@ impl Owner {
                 }
                 Phase::Complete(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::KeyEvidenceStopped,
                     )))
                 }
@@ -439,7 +439,7 @@ impl Owner {
                     mechanisms,
                 )?,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::KeyEvidenceCompletionPhase,
                     )))
                 }
@@ -449,7 +449,7 @@ impl Owner {
     pub(crate) fn result(self) -> Result<Evidence> {
         match self.phase {
             Phase::Complete(evidence) => Ok(evidence),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::KeyEvidenceIncomplete,
             ))),
         }

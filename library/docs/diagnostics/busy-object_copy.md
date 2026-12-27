@@ -18,4 +18,4 @@ is pre-dispatch. A cause shared by several sites has no single global phase.
 Local detection/handling phase and implementation owner:
 
 - `execute` (module-level helper) — `src/managed/mutations/copy/resident/preparation.rs`. Enclosing true branch: `!current()?`.
-- `execute` (module-level helper) — `src/managed/mutations/copy/resident/preparation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectCopy( crate::ObjectCopyBusy::CopyCreationPlanChanged, )))`.
+- `execute` (module-level helper) — `src/managed/mutations/copy/resident/preparation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectCopy( crate::ObjectCopyBusy::CopyCreationPlanChanged, ), _))`.

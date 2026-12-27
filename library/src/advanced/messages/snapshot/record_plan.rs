@@ -32,14 +32,14 @@ impl<'a> RecordPlan<'a> {
         if messages.stream().is_none()
             && (messages.len() == 0 || messages.len() > ceilings.maximum_parts)
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageCount,
             )));
         }
         let (route, parameters) = if let Some(stream) = messages.stream() {
             (stream.route, stream.parameters)
         } else {
-            let first = messages.iter().next().ok_or(Error::Rejected(
+            let first = messages.iter().next().ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageCount,
                 ),
@@ -58,13 +58,13 @@ impl<'a> RecordPlan<'a> {
             None
         };
         let kind = descriptor.mechanism.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SignatureMessages(
+            Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::ReconstructionMechanismWidth,
             ))
         })?;
         if let Some(selection) = pss {
             if selection.mechanism(crate::HashExecution::Pkcs11Combined)? != kind {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::PssMessageMechanismMismatch,
                 )));
             }
@@ -83,7 +83,7 @@ impl<'a> RecordPlan<'a> {
                     let size = part?.len();
                     bounds::ck_length(size)?;
                     if fragment.replace(size).is_some() {
-                        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageStreamRepeatedFragment,
                         )));
                     }
@@ -110,7 +110,7 @@ impl<'a> RecordPlan<'a> {
                 let expected = if streaming {
                     message.tag_or_signature.unwrap_or(&[])
                 } else {
-                    message.tag_or_signature.ok_or(Error::Rejected(
+                    message.tag_or_signature.ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::ReconstructionExpectedSignature,
                         ),
@@ -144,7 +144,7 @@ impl<'a> RecordPlan<'a> {
             ])?;
         }
         if requested_parts > ceilings.maximum_parts || input_bytes > ceilings.maximum_total_bytes {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageInputCeiling,
             )));
         }
@@ -191,7 +191,7 @@ impl<'a> RecordPlan<'a> {
                 // The sole live fragment is allocated below, outside row history.
             } else if self.shape.route == MessageRoute::Single {
                 let size = message.fragments.iter().try_fold(0usize, |n, part| {
-                    n.checked_add(part?.len()).ok_or(Error::Rejected(
+                    n.checked_add(part?.len()).ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageByteOverflow,
                         ),
@@ -221,7 +221,7 @@ impl<'a> RecordPlan<'a> {
                 } else {
                     message
                         .tag_or_signature
-                        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::ReconstructionExpectedSignature,
                         )))?
                         .len()
@@ -238,7 +238,7 @@ impl<'a> RecordPlan<'a> {
             lengths.push(Box::new(bounds::ck_length(output)?));
         }
         if rows.len() != self.shape.rows {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
             )));
         }
@@ -284,7 +284,7 @@ impl<'a> RecordPlan<'a> {
         let outputs = &mut body
             .signatures
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultsAbsent,
             )))?
             .bytes;
@@ -298,7 +298,7 @@ impl<'a> RecordPlan<'a> {
             } else {
                 prefix = false;
             }
-            let row = body.inputs.get_mut(index).ok_or(Error::Rejected(
+            let row = body.inputs.get_mut(index).ok_or(Error::rejected(
                 crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                 ),
@@ -310,17 +310,17 @@ impl<'a> RecordPlan<'a> {
                     let target =
                         body.stream_fragment
                             .as_mut()
-                            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageStreamReconstructionFragment,
                         )))?;
                     if target.as_slice().len() != part.len() {
-                        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageStreamReconstructionSize,
                         )));
                     }
                     target.as_mut().copy_from_slice(part);
                 } else if self.shape.route == MessageRoute::Single {
-                    let end = offset.checked_add(part.len()).ok_or(Error::Rejected(
+                    let end = offset.checked_add(part.len()).ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageByteOverflow,
                         ),
@@ -328,19 +328,19 @@ impl<'a> RecordPlan<'a> {
                     row[0]
                         .as_mut()
                         .get_mut(offset..end)
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                         )))?
                         .copy_from_slice(part);
                     offset = end;
                 } else {
-                    let target = row.get_mut(part_index).ok_or(Error::Rejected(
+                    let target = row.get_mut(part_index).ok_or(Error::rejected(
                         crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                         ),
                     ))?;
                     if target.as_slice().len() != part.len() {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                         )));
                     }
@@ -351,11 +351,11 @@ impl<'a> RecordPlan<'a> {
                 && self.shape.route == MessageRoute::Single
                 && offset != row[0].as_slice().len()
             {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                 )));
             }
-            let output = outputs.get_mut(index).ok_or(Error::Rejected(
+            let output = outputs.get_mut(index).ok_or(Error::rejected(
                 crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                 ),
@@ -364,14 +364,14 @@ impl<'a> RecordPlan<'a> {
                 let expected = if streaming {
                     message.tag_or_signature.unwrap_or(&[])
                 } else {
-                    message.tag_or_signature.ok_or(Error::Rejected(
+                    message.tag_or_signature.ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::ReconstructionExpectedSignature,
                         ),
                     ))?
                 };
                 if output.as_slice().len() != expected.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                     )));
                 }
@@ -404,14 +404,14 @@ impl<'a> RecordPlan<'a> {
                     self.messages
                         .iter()
                         .nth(next)
-                        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::ReconstructionSignaturePhase,
                         )))??
                         .next_fragment,
                 ),
                 "C_MessageSignFinal" | "C_MessageVerifyFinal" => MessageStep::Finish,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::ReconstructionSignaturePhase,
                     )))
                 }

@@ -286,7 +286,7 @@ pub fn observation(value: GeneratedObjects, route: &str) -> std::result::Result<
             )
             | (
                 "typed_generate_classical_key_pair",
-                GeneratedObjects::ClassicalKeyPair(_)
+                GeneratedObjects::DescribedClassicalKeyPair(_)
             )
             | (
                 "typed_generate_transport_signing_key_pair",

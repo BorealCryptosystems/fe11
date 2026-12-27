@@ -339,7 +339,7 @@ impl Owner {
                 self.phase = Phase::PrivateSearch { public, read };
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectActivationPhase,
                 )))
             }
@@ -350,7 +350,7 @@ impl Owner {
         let read = self
             .pair
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaPairPreparationAbsent,
             )))?
             .bind(
@@ -371,7 +371,7 @@ impl Owner {
         before: Published,
         class: ObjectClass,
     ) -> Result<Phase> {
-        let storage = self.properties[index(class)].take().ok_or(Error::Rejected(
+        let storage = self.properties[index(class)].take().ok_or(Error::rejected(
             crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaPropertyPreparationAbsent,
             ),
@@ -426,7 +426,7 @@ impl Owner {
                     }
                 }
                 Phase::Stopped | Phase::InFlight { .. } => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaObjectOperationStopped,
                     )))
                 }
@@ -457,7 +457,7 @@ impl Owner {
                 Phase::PrivateSearch { public, read } => {
                     let private = read.into_collection()?;
                     let Request::Find { selector, .. } = &self.request else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                             crate::ObjectObservationRejection::RsaObjectSearchRequest,
                         )));
                     };
@@ -540,14 +540,14 @@ impl Owner {
                             identities: Identities::Selected(identity),
                         },
                         _ => {
-                            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                                 crate::ObjectObservationRejection::RsaObjectPublicationPhase,
                             )))
                         }
                     }
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaObjectTransition,
                     )))
                 }
@@ -560,7 +560,7 @@ impl Owner {
             generation,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaGenerationDispatchPhase,
             )));
         };
@@ -579,14 +579,14 @@ impl Owner {
         mark_remaining: impl FnOnce(Error) -> Error,
     ) -> Result<()> {
         let Phase::InFlight { reports } = std::mem::replace(&mut self.phase, Phase::Stopped) else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaGenerationReturnPhase,
             )));
         };
 
         self.retained_creation = Some(creation);
         let Some(NativePublication::Prepared(identities)) = &mut self.publication else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaPublicationPreparationAbsent,
             )));
         };
@@ -638,11 +638,12 @@ impl Owner {
             identities,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaObjectResultIncomplete,
             )));
         };
         let reference = |identity: Arc<ObjectIdentity>| ObjectRef {
+            signing_route: identity.class == ObjectClass::PrivateKey,
             pair_search: None,
             destination_report: None,
             inner: session.inner.clone(),
@@ -667,7 +668,7 @@ impl Owner {
                 let public_der = evidence
                     .public_der
                     .take()
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaPublicEncodingAbsent,
                     )))?
                     .into_bytes();
@@ -683,7 +684,7 @@ impl Owner {
                 reference.pair_search = Some(reports);
                 Ok(ResultValue::Reference(reference))
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaObjectResultKind,
             ))),
         }

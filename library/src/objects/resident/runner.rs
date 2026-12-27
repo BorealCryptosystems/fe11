@@ -13,7 +13,7 @@ pub(in crate::objects) fn generate(
     Ok(
         run(session, Request::Generate(spec), diagnostics)?.try_map(|result| match result {
             ResultValue::Pair(pair) => Ok(pair),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaGenerationResultKind,
             ))),
         }),
@@ -24,7 +24,7 @@ pub(in crate::objects) fn find(session: &Session, selector: ObjectSelector) -> R
     let mut diagnostics = None;
     match run(session, Request::Find { selector }, &mut diagnostics)?.observation? {
         ResultValue::Reference(reference) => Ok(reference),
-        _ => Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+        _ => Err(Error::rejected(crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::RsaSelectionResultKind,
         ))),
     }
@@ -41,7 +41,7 @@ fn run(
         epoch,
         |state| {
             if generating {
-                state.native.table.C_GenerateKeyPair.ok_or(Error::Rejected(
+                state.native.table.C_GenerateKeyPair.ok_or(Error::rejected(
                     crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::CGenerateKeyPairUnavailable,
                     ),
@@ -60,7 +60,7 @@ fn run(
     let diagnostic_bytes = if generating {
         crate::error::PreparedCompletionStorage::allocation_bytes()
             .checked_mul(2)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaDiagnosticAccounting,
             )))?
     } else {
@@ -68,18 +68,18 @@ fn run(
     };
     let mut required = preparation::Initial::requested(&request)?
         .checked_add(diagnostic_bytes)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::RsaDiagnosticAccounting,
         )))?
         .checked_add(selection_bytes)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::RsaObjectGraphSize,
         )))?;
     // The quota belongs to the unpublished candidate, so a possession retry
     // releases it with the payload. Find results are retained only after publish.
     let mut prepare = |overhead: usize, current: &dyn Fn() -> Result<bool>| loop {
         context(session, Some(epoch), epoch)?;
-        let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+        let admitted = required.checked_add(overhead).ok_or(Error::rejected(
             crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaObjectAggregateAccounting,
             ),
@@ -88,7 +88,7 @@ fn run(
             admission.objects_with_storage(if generating { 2 } else { 1 }, admitted, || {
                 context(session, Some(epoch), epoch)?;
                 if !current()? {
-                    return Err(Error::Busy(crate::BusyReason::ObjectObservation(
+                    return Err(Error::busy(crate::BusyReason::ObjectObservation(
                         crate::ObjectObservationBusy::RsaObjectCreationPlanChanged,
                     )));
                 }
@@ -96,9 +96,12 @@ fn run(
             });
         let (permit, mut prepaid) = match group {
             Ok(group) => group,
-            Err(Error::Busy(crate::BusyReason::ObjectObservation(
-                crate::ObjectObservationBusy::RsaObjectCreationPlanChanged,
-            ))) => return Ok(None),
+            Err(Error::Busy(
+                crate::BusyReason::ObjectObservation(
+                    crate::ObjectObservationBusy::RsaObjectCreationPlanChanged,
+                ),
+                _,
+            )) => return Ok(None),
             Err(error) => return Err(error),
         };
         let initial = preparation::Initial::allocate(&request)?;
@@ -119,14 +122,14 @@ fn run(
             )
             .and_then(|bytes| bytes.checked_add(diagnostic_bytes))
             .and_then(|bytes| bytes.checked_add(overhead))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaObjectGraphSize,
             )))?;
         if actual > admitted {
             drop(selection);
             drop(initial);
             drop((prepaid, permit));
-            required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+            required = actual.checked_sub(overhead).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectAggregateAccounting,
                 ),
@@ -185,7 +188,7 @@ fn run(
                     epoch,
                     admission.progress(),
                     |overhead| {
-                        prepare(overhead, &|| Ok(true))?.ok_or(Error::Rejected(
+                        prepare(overhead, &|| Ok(true))?.ok_or(Error::rejected(
                             crate::RejectionReason::ObjectObservation(
                                 crate::ObjectObservationRejection::RsaSelectionPreparationAbsent,
                             ),
@@ -222,7 +225,7 @@ fn run(
         let held =
             access
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectPossessionAbsent,
                 )))?;
         let slot = session
@@ -233,7 +236,7 @@ fn run(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::RsaObjectOwnerAbsent,
             )))?
             .rsa_objects_mut()?;
@@ -251,7 +254,7 @@ fn run(
         let need =
             owner
                 .need()?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectNeedAbsent,
                 )))?;
         if need == Need::Activate {
@@ -273,7 +276,7 @@ fn run(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectOwnerAbsent,
                 )))?
                 .rsa_objects_mut()?
@@ -290,19 +293,17 @@ fn run(
                 held,
                 diagnostics
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaGenerationDiagnosticAbsent,
                     )))?
                     .0
                     .take()?,
                 generation.creation,
-                || {
-
-                },
+                || {},
                 |cause| mark_remaining(diagnostics, cause),
             );
             if held.native.is_uncertain() {
-                return Err(result.err().unwrap_or(Error::Rejected(
+                return Err(result.err().unwrap_or(Error::rejected(
                     crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaGenerationCompletionUnknown,
                     ),
@@ -316,7 +317,7 @@ fn run(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectOwnerAbsent,
                 )))?
                 .rsa_objects_mut()?;
@@ -345,7 +346,7 @@ fn run(
             let candidate = prepare_candidate(need, &policy, &waiter)?;
             let resumed = match session.try_operation_access_progress(false, admission.progress()) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(admission.progress())?);
                     continue;
@@ -365,12 +366,12 @@ fn run(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectOwnerAbsent,
                 )))?
                 .rsa_objects_mut()?;
             if owner.need()? != Some(need) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::RsaObjectContinuationChanged,
                 )));
             }
@@ -394,7 +395,7 @@ fn run(
                     Candidate::Properties(value),
                 ) => read.attach(need, value)?,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaObjectCandidateKind,
                     )))
                 }
@@ -510,7 +511,7 @@ fn prepare_candidate(
                 PublicDerPreparation::Redirect(()) => unreachable!("no redirect requested"),
             }
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+        _ => Err(Error::rejected(crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::RsaNativeEffectIsNotAStorageRequest,
         ))),
     }

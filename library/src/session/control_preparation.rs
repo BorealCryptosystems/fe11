@@ -56,7 +56,7 @@ impl Session {
         let bytes = std::mem::size_of::<ControlCall<T>>()
             .checked_add(SessionFrame::<'_, ControlCall<T>>::allocation_bytes())
             .and_then(|bytes| bytes.checked_add(diagnostic_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ControlFrameAccounting,
             )))?;
         loop {
@@ -95,7 +95,7 @@ impl Session {
             let attempt = self.try_advanced_access_progress(&progress);
             match attempt {
                 Ok(access) => return Ok((candidate, diagnostic, access)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(diagnostic);
                     if matches!(policy, ResourceAdmission::Immediate)

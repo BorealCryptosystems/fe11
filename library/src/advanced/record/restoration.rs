@@ -22,7 +22,7 @@ fn encoding(code: u8) -> Result<Option<StateKeyEncoding>> {
         0 => Ok(None),
         1 => Ok(Some(StateKeyEncoding::Supplied)),
         2 => Ok(Some(StateKeyEncoding::Embedded)),
-        _ => Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+        _ => Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
             crate::RecoveryRecordRejection::RestoreKeyEncoding,
         ))),
     }
@@ -38,7 +38,7 @@ fn capacity(function: Function) -> Result<Option<usize>> {
     match function.name() {
         "C_GetSessionInfo" => Ok(Some(std::mem::size_of::<CK_SESSION_INFO>())),
         "C_SetOperationState" => Ok(None),
-        _ => Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+        _ => Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
             crate::RecoveryRecordRejection::RestoreTransferFunction,
         ))),
     }
@@ -71,7 +71,7 @@ impl<'a> RestorationRecord<'a> {
     ) -> Result<Self> {
         let (kind, mut r) = super::decode_with(bytes, limits, observer)?;
         if kind != Kind::DetachedRestore {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreTransferKind,
             )));
         }
@@ -82,36 +82,36 @@ impl<'a> RestorationRecord<'a> {
         if encryption.is_some() != saved.keys.cipher.is_some()
             || authentication.is_some() != saved.keys.authentication.is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreTransferKeyRoles,
             )));
         }
         let source_slot = CK_SLOT_ID::try_from(r.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreObservationSlotWidth,
             ))
         })?;
         let function = Function::read(&mut r)?;
         let id = r.bytes(8)?;
         let id = u64::from_be_bytes(id.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreIdentifierWidth,
             ))
         })?);
         let id = CK_ULONG::try_from(id).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreNativeIdentifierWidth,
             ))
         })?;
         let wire_capacity = usize::try_from(r.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreCapacityWidth,
             ))
         })?;
         r.finish()?;
         let capacity = capacity(function)?;
         if wire_capacity != capacity.unwrap_or(0) {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RestoreTransferCapacity,
             )));
         }

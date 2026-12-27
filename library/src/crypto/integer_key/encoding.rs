@@ -30,12 +30,12 @@ impl<'a> RsaSpki<'a> {
     pub(crate) fn new(modulus: &'a [u8], exponent: &'a [u8]) -> Result<Self> {
         Ok(Self(RsaDer {
             modulus: UintRef::new(super::unsigned_value(modulus)).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::RsaModulusEncoding,
                 ))
             })?,
             exponent: UintRef::new(super::unsigned_value(exponent)).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::RsaExponentEncoding,
                 ))
             })?,

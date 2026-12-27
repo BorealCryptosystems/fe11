@@ -10,7 +10,7 @@ pub(super) fn check_owner(
     ticket: &OperationTicket,
 ) -> Result<()> {
     if operation.id != ticket.id {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::StaleSignatureTicket,
         )));
     }
@@ -23,12 +23,12 @@ pub(super) fn check_owner(
         || operation.continuation_status.is_frozen()
         || operation.validation_pending()
     {
-        return Err(Error::Busy(crate::BusyReason::SignatureContinuation(
+        return Err(Error::busy(crate::BusyReason::SignatureContinuation(
             crate::SignatureContinuationBusy::SignatureControlInProgress,
         )));
     }
     let OperationBody::Signature(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::SignatureTicketRequired,
         )));
     };
@@ -39,7 +39,7 @@ pub(super) fn check_owner(
         || body.stage != Stage::Ready
         || body.fragment.is_some()
     {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureInputBoundaryUnavailable,
             ),
@@ -60,7 +60,7 @@ impl<'a> Change<'a> {
     pub(super) fn check(self, body: &super::super::SignatureOperation) -> Result<()> {
         let single = matches!(self, Self::Single { .. });
         if single != (body.route == MessageRoute::Single) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureContinuationRoute,
                 ),
@@ -69,7 +69,7 @@ impl<'a> Change<'a> {
         if let Self::Finish(signature) | Self::Single { signature, .. } = self {
             let required = body.kind == Kind::Verify && body.signature.is_none();
             if required != signature.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureFinishOperands,
                     ),
@@ -91,7 +91,7 @@ pub(super) fn prepare_input(
         .map_or(0, <[u8]>::len)
         .checked_add(signature.map_or(0, <[u8]>::len))
         .and_then(|bytes| bytes.checked_mul(2))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureInputAccounting,
             ),
@@ -125,7 +125,7 @@ pub(super) fn prepare_input(
             .unwrap_or(0);
         let actual = data_bytes
             .checked_add(signature_bytes)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureInputAccounting,
                 ),
@@ -185,7 +185,7 @@ pub(in crate::advanced::signature) fn change_with_budget(
     poll_diagnostics: &mut poll::PollDiagnostics,
 ) -> Result<OperationProgress> {
     if !Arc::ptr_eq(&session.inner, &ticket.owner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedSignatureTicket,
         )));
     }

@@ -70,7 +70,7 @@ fn check(
     key: &PqcVerificationKey,
     case: &Case,
 ) -> std::result::Result<(), Failure> {
-    let fingerprint = key.fingerprint();
+    let fingerprint = key.spki_fingerprint().sha256();
     let original = case.signature.as_bytes().to_vec();
     let prehash = [0u8; 32];
     let message: &[u8] = match case.action.as_str() {
@@ -123,14 +123,17 @@ fn check(
         "multipart_pure" => Error::Unsupported(UnsupportedReason::PostQuantumKeys(
             PostQuantumKeysUnsupported::PurePqcMultipartVerificationRequiresVerifysignature,
         )),
-        action => Error::Rejected(RejectionReason::PostQuantumKeys(match action {
-            "algorithm" | "multipart_algorithm" => {
-                PostQuantumKeysRejection::PqcSignatureAlgorithmMismatch
-            }
-            "message_ceiling" => PostQuantumKeysRejection::PqcMessageCeiling,
-            "prehash_length" => PostQuantumKeysRejection::PqcPrehashLength,
-            _ => return Err(Failure::Input("pqc_guard_action")),
-        })),
+        action => Error::Rejected(
+            RejectionReason::PostQuantumKeys(match action {
+                "algorithm" | "multipart_algorithm" => {
+                    PostQuantumKeysRejection::PqcSignatureAlgorithmMismatch
+                }
+                "message_ceiling" => PostQuantumKeysRejection::PqcMessageCeiling,
+                "prehash_length" => PostQuantumKeysRejection::PqcPrehashLength,
+                _ => return Err(Failure::Input("pqc_guard_action")),
+            }),
+            None,
+        ),
     };
     match result {
         Err(actual) if actual == expected => (),
@@ -138,7 +141,7 @@ fn check(
         Ok(_) => return Err(Failure::Oracle("pqc_guard_missing")),
     }
     if module.call_counts()? != before
-        || key.fingerprint() != fingerprint
+        || key.spki_fingerprint().sha256() != fingerprint
         || case.signature.as_bytes() != original
     {
         return Err(Failure::Oracle("pqc_guard_changed_state"));

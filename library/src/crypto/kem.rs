@@ -11,7 +11,6 @@ pub(crate) use owned::{
     KemPairStorage, PreparedKemPair,
 };
 
-
 pub use encoding::{KemCiphertext, KemPublicKey, MlKemParameterSet};
 
 use crate::{HkdfKey, HkdfKeySpec, ManagedObjectRef, SymmetricKey, SymmetricKeySpec};
@@ -60,7 +59,7 @@ fn validate_observation_budgets(
     if public.metadata.maximum_bytes < identity_bytes.max(parameter_set.public_key_length())
         || private.metadata.maximum_bytes < identity_bytes
     {
-        return Err(crate::Error::Rejected(
+        return Err(crate::Error::rejected(
             crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemPairObservationBudget,
             ),
@@ -75,12 +74,17 @@ fn identity(id: &[u8], label: &str) -> crate::Result<()> {
 
 /// Admitted public encapsulation capability, without a certificate trust claim.
 pub struct KemEncapsulationKey {
+    evidence: crate::KeyEvidence,
     managed: ManagedObjectRef,
     public: KemPublicKey,
     allowed: crate::MechanismObservationReport,
 }
 
 impl KemEncapsulationKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Exact mechanism observation and caller-requested observation.
     pub fn mechanism_report(&self) -> &crate::MechanismObservationReport {
         &self.allowed
@@ -98,12 +102,17 @@ impl KemEncapsulationKey {
 
 /// Admitted private decapsulation capability with explicitly requested protection.
 pub struct KemDecapsulationKey {
+    evidence: crate::KeyEvidence,
     managed: ManagedObjectRef,
     parameter_set: MlKemParameterSet,
     allowed: crate::MechanismObservationReport,
 }
 
 impl KemDecapsulationKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Exact mechanism observation and caller-requested observation.
     pub fn mechanism_report(&self) -> &crate::MechanismObservationReport {
         &self.allowed
@@ -130,14 +139,32 @@ impl KemDecapsulationKey {
 }
 
 /// Two admitted ML-KEM references from generation or explicit existing selection.
-/// Generation records one native pair creation. Existing selection binds the
-/// public SPKI and each object's identity; it does not prove that the private
-/// key corresponds mathematically. Neither route authenticates a peer.
+/// Generation records one native pair creation. Selection takes the parameter
+/// set from the supplied SPKI and reads the public bytes from CKA_VALUE.
+/// Neither route verifies private correspondence or authenticates a peer.
 pub struct KemKeyPair {
     /// Public encapsulation capability and canonical public representation.
-    pub public: KemEncapsulationKey,
+    pub(crate) public: KemEncapsulationKey,
     /// Opaque private decapsulation capability.
-    pub private: KemDecapsulationKey,
+    pub(crate) private: KemDecapsulationKey,
+}
+impl KemKeyPair {
+    /// Borrow the public object.
+    pub fn public(&self) -> &KemEncapsulationKey {
+        &self.public
+    }
+    /// Borrow the private object.
+    pub fn private(&self) -> &KemDecapsulationKey {
+        &self.private
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().pair(self.public.evidence())
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (KemEncapsulationKey, KemDecapsulationKey) {
+        (self.public, self.private)
+    }
 }
 
 /// Typed usage of the 32-byte native shared secret. No KDF is added implicitly.
@@ -187,3 +214,7 @@ pub struct KemEncapsulation {
     /// Protected local shared secret with the explicitly selected usage.
     pub shared_key: KemSharedKey,
 }
+
+crate::owners::identify_by!(KemEncapsulationKey, managed);
+
+crate::owners::identify_by!(KemDecapsulationKey, managed);

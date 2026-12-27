@@ -23,7 +23,7 @@ impl SnapshotIndex {
         fn offsets(count: usize) -> Result<Vec<usize>> {
             let mut values = Vec::new();
             values.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::MechanismExtensions(
+                Error::rejected(crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::GraphValidationIndexAllocation,
                 ))
             })?;
@@ -44,7 +44,7 @@ impl SnapshotIndex {
             .ok_or_else(invalid)?
             > self.entries.capacity()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::GraphValidationIndexCapacity,
                 ),

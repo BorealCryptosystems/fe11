@@ -35,7 +35,7 @@ impl<'a> Plan<'a> {
     ) -> Result<Self> {
         Ok(match descriptor.family {
             record::Family::NativeMessages => {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::GenericMessageDestinationPreparationRequired,
                 )));
             }
@@ -130,7 +130,7 @@ impl<'a> Plan<'a> {
             (Self::Recover(plan), Storage::Recover(storage)) => {
                 plan.bind(storage, prepaid).map(PreparedBody::Recover)
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::Restoration(
+            _ => Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::ReconstructionStorageFamilyChanged,
             ))),
         }

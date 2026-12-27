@@ -1,6 +1,13 @@
 # Interoperability reporting
 
-## Version 0.2.1
+## Version 0.3.0
+
+All five packages target Rust 1.87.0, 1.100.0 and 1.101.0 on Linux x86_64
+GNU and Windows x86_64 MSVC. The native reference matrix uses 1.87.0 and
+1.100.0 with file and database storage, each with two interface profiles.
+The exact package inputs are listed in [the composition](ci/candidate/composition.json).
+
+## Earlier 0.2.1 development run
 
 The compiler axes are Rust 1.87 and 1.100 on Windows x86_64 MSVC and Linux
 x86_64 GNU. The five component packages use version 0.2.1. The dependency

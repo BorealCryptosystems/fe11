@@ -11,7 +11,7 @@ pub(super) fn sum(parts: &[usize]) -> Result<usize> {
     parts
         .iter()
         .try_fold(0usize, |n, part| n.checked_add(*part))
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageInputStorageOverflow,
         )))
 }
@@ -19,14 +19,14 @@ pub(super) fn vector_bytes<T>(values: &Vec<T>) -> Result<usize> {
     values
         .capacity()
         .checked_mul(size_of::<T>())
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageVectorStorageOverflow,
         )))
 }
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SignatureMessages(
+        Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageVectorAllocation,
         ))
     })?;
@@ -50,7 +50,7 @@ impl Tables {
                     + size_of::<Buffer>()
                     + size_of::<Option<crate::NativeMessageRejection>>(),
             )
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageVectorStorageOverflow,
             )))
     }

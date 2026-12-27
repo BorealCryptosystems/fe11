@@ -25,7 +25,7 @@ pub(in crate::advanced::admission) struct Storage {
 }
 fn sum(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::DestinationOwnerSize,
         )))
 }
@@ -50,7 +50,7 @@ impl<'a> Plan<'a> {
         let count = selections.iter().flatten().count();
         let mut requested = sum(
             size_of::<CreationDestinations>(),
-            count.checked_mul(size_of::<Slot>()).ok_or(Error::Rejected(
+            count.checked_mul(size_of::<Slot>()).ok_or(Error::rejected(
                 crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::DestinationOwnerSize,
                 ),
@@ -90,7 +90,7 @@ impl<'a> Plan<'a> {
     pub(in crate::advanced::admission) fn allocate(&self, session: &Session) -> Result<Storage> {
         let mut slots = Vec::new();
         slots.try_reserve_exact(self.count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DestinationOwnerAllocation,
             ))
         })?;
@@ -143,7 +143,7 @@ impl Storage {
             self.slots
                 .capacity()
                 .checked_mul(size_of::<Slot>())
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::DestinationOwnerSize,
                 )))?,
         )?;
@@ -161,14 +161,14 @@ impl Storage {
                         attrs
                             .capacity()
                             .checked_mul(size_of::<CK_ATTRIBUTE>())
-                            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::DestinationOwnerSize,
                             )))?,
                     )?;
                     (evaluation.retained_selection_bytes()?, query)
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::DestinationPreparationState,
                     )))
                 }

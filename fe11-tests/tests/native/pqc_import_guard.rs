@@ -130,7 +130,7 @@ fn check<W: Write>(
         },
     );
     match result {
-        Err(error @ Error::Rejected(RejectionReason::PostQuantumKeys(actual)))
+        Err(error @ Error::Rejected(RejectionReason::PostQuantumKeys(actual), _))
             if actual == reason =>
         {
             outcome::record(report, Phase::Body, &Failure::Product(error))

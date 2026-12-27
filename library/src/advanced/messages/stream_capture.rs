@@ -19,7 +19,7 @@ impl MacOperation {
             MessageStep::StreamLast(_) => StreamBoundary::Last,
             MessageStep::Finish | MessageStep::Done => StreamBoundary::Finish,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageStreamCapturePhase,
                 )))
             }
@@ -38,7 +38,7 @@ impl MacOperation {
                 u32::try_from(self.size)
                     .ok()
                     .and_then(|n| n.checked_mul(8))
-                    .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::MacTagSize,
                     )))?,
                 None,
@@ -75,7 +75,7 @@ impl MacOperation {
         let outputs = &self
             .signatures
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageStreamResultsAbsent,
             )))?
             .bytes;
@@ -83,7 +83,7 @@ impl MacOperation {
             .inputs
             .len()
             .checked_sub(usize::from(boundary.has_message()))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageStreamActiveRowAbsent,
             )))?;
         let current = match self.dispatch_step() {
@@ -118,7 +118,7 @@ impl MacOperation {
                 )
             || self.route == MessageRoute::Multipart && boundary == StreamBoundary::Single
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageStreamCaptureShape,
             )));
         }
@@ -164,7 +164,7 @@ impl MacOperation {
                 };
                 let fragments = if !finished && boundary.has_fragment() {
                     Fragments::Buffers(std::slice::from_ref(self.stream_fragment.as_ref().ok_or(
-                        Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageStreamFragmentAbsent,
                         )),
                     )?))

@@ -61,3 +61,14 @@ pub enum KeaResult {
         randoms: KeaRandoms,
     },
 }
+
+crate::owners::delivers!(KeaRandoms, a, b);
+crate::owners::identify_by!(KeaRandoms, a);
+
+impl crate::owners::Delivered for KeaResult {
+    fn delivered(&mut self) {
+        match self {
+            Self::Randoms(v) | Self::Derived { randoms: v, .. } => v.delivered(),
+        }
+    }
+}

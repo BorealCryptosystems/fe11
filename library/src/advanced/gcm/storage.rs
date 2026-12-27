@@ -8,7 +8,7 @@ pub(super) fn storage_sum(parts: &[usize]) -> Result<usize> {
     parts.iter().try_fold(0usize, |total, bytes| {
         total
             .checked_add(*bytes)
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadStorageOverflow,
             )))
     })
@@ -30,7 +30,7 @@ impl OutputStorage {
         };
         if let Some(offered) = offered {
             if offered > capacity {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::AeadCapacityPrefixExceedsStorage,
                 )));
             }
@@ -51,7 +51,7 @@ impl AeadStoragePlan {
         ])?;
         let results = rows
             .checked_mul(std::mem::size_of::<Output>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadResultMetadataOverflow,
             )))?;
         Ok(Self {
@@ -79,7 +79,7 @@ impl AeadStoragePlan {
             row.retained,
             row.parts
                 .checked_mul(std::mem::size_of::<Buffer>())
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadInputMetadataOverflow,
                 )))?,
         ])?;
@@ -158,7 +158,7 @@ impl InputAccounting {
             InputAccounting::Batch => requests.validate(limits, ceiling)?,
             InputAccounting::LegacySingle => {
                 if requests.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::SingleAeadRequestCount,
                     )));
                 }
@@ -173,7 +173,7 @@ impl InputAccounting {
                         request.nonce.tag_bytes().ok() != Some(tag.len())
                     })
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadMessageDecryptParameters,
                     )));
                 }
@@ -193,25 +193,25 @@ pub(super) fn validate_binding_storage(
         return if kind == CipherKind::Gcm && declared.unchanged(mechanism) {
             Ok(())
         } else {
-            Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::DeclaredGcmInitDescriptorMutation,
             )))
         };
     }
     if mechanism.mechanism != kind.mechanism() {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadMechanismMutation,
         )));
     }
     match init {
         InitBinding::Declared(_) => {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::DeclaredGcmInitDispatch,
             )))
         }
         InitBinding::WithoutParameters => {
             if !mechanism.pParameter.is_null() || mechanism.ulParameterLen != 0 {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadInitDescriptorMutation,
                 )));
             }
@@ -229,7 +229,7 @@ pub(super) fn validate_binding_storage(
                     tag.as_slice().as_ptr().cast_mut(),
                 )?
             {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSharedInitDescriptorMutation,
                 )));
             }

@@ -53,12 +53,12 @@ impl<'a> State<'a> {
             let function = Function::read(reader)?.name();
             let code = reader.u64()?;
             let required = usize::try_from(reader.u64()?).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::MessageRecord(
+                Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::AeadRequiredOutputWidth,
                 ))
             })?;
             let previous_capacity = usize::try_from(reader.u64()?).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::MessageRecord(
+                Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::AeadPreviousOutputWidth,
                 ))
             })?;
@@ -83,7 +83,7 @@ impl<'a> State<'a> {
             // validation separately bound lengths that will be passed to C.
             for _ in 0..count {
                 usize::try_from(reader.u64()?).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::MessageRecord(
+                    Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadDeclaredInputWidth,
                     ))
                 })?;
@@ -99,29 +99,29 @@ impl<'a> State<'a> {
         let declared_input = self
             .declared
             .map(|bytes| {
-                let start = index.checked_mul(8).ok_or(Error::Rejected(
+                let start = index.checked_mul(8).ok_or(Error::rejected(
                     crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadDeclaredInputIndex,
                     ),
                 ))?;
-                let end = start.checked_add(8).ok_or(Error::Rejected(
+                let end = start.checked_add(8).ok_or(Error::rejected(
                     crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadDeclaredInputIndex,
                     ),
                 ))?;
                 let value: [u8; 8] = bytes
                     .get(start..end)
-                    .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadDeclaredInputAbsent,
                     )))?
                     .try_into()
                     .map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::MessageRecord(
+                        Error::rejected(crate::RejectionReason::MessageRecord(
                             crate::MessageRecordRejection::AeadDeclaredInputWidth,
                         ))
                     })?;
                 usize::try_from(u64::from_be_bytes(value)).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::MessageRecord(
+                    Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadDeclaredInputWidth,
                     ))
                 })
@@ -145,7 +145,7 @@ impl<'a> State<'a> {
         ) || messages.stream().is_some()
             || messages.output().is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::AeadBatchRecordAssociation,
             )));
         }
@@ -156,7 +156,7 @@ impl<'a> State<'a> {
             .declared
             .is_some_and(|bytes| bytes.len() / 8 != messages.len() || bytes.len() % 8 != 0)
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::AeadDeclaredInputRowCount,
             )));
         }
@@ -166,14 +166,14 @@ impl<'a> State<'a> {
                 let remaining = row
                     .expected
                     .checked_sub(row.produced)
-                    .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadCapacityPrefixExceedsStorage,
                     )))?;
                 bounds::ck_length(remaining)?;
             }
             if let Some(declared) = self.row_layout(index)?.declared_input {
                 let retained = row.fragments.iter().try_fold(0usize, |sum, part| {
-                    sum.checked_add(part?.len()).ok_or(Error::Rejected(
+                    sum.checked_add(part?.len()).ok_or(Error::rejected(
                         crate::RejectionReason::MessageRecord(
                             crate::MessageRecordRejection::AeadRetainedInputOverflow,
                         ),
@@ -189,7 +189,7 @@ impl<'a> State<'a> {
                         && retained != declared
                     || row.state == MessageState::Finished && retained != 0
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::AeadDeclaredRetainedInputAssociation,
                     )));
                 }
@@ -202,7 +202,7 @@ impl<'a> State<'a> {
             || output.request.code != fe11_sys::CKR_BUFFER_TOO_SMALL as u64
             || output.request.function != descriptor.phase.name()
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::AeadCapacityContinuationAssociation,
             )));
         }
@@ -215,7 +215,7 @@ impl<'a> State<'a> {
                 Err(error) => Some(Err(error)),
                 _ => None,
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::AeadCapacityRowAbsent,
             )))??;
         let decrypt = descriptor.family == Family::MessageDecrypt;
@@ -242,11 +242,11 @@ impl<'a> State<'a> {
         let remaining = row
             .expected
             .checked_sub(row.produced)
-            .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::AeadCapacityPrefixExceedsStorage,
             )))?;
         if !valid_call || !output.prepared && remaining != output.request.previous_capacity {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::AeadCapacityContinuationPhase,
             )));
         }

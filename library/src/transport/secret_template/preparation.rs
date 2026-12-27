@@ -28,7 +28,7 @@ fn add(size: usize, count: usize, width: usize) -> Result<usize> {
     count
         .checked_mul(width)
         .and_then(|bytes| size.checked_add(bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
             crate::KeyTransportRejection::PrivateTemplateStorageSize,
         )))
 }
@@ -36,7 +36,7 @@ fn add(size: usize, count: usize, width: usize) -> Result<usize> {
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyTransport(
+        Error::rejected(crate::RejectionReason::KeyTransport(
             crate::KeyTransportRejection::PrivateTemplateStorageAllocation,
         ))
     })?;
@@ -51,7 +51,7 @@ impl<'a> NativeSecretStorage<'a> {
         let count = public
             .attribute_count()?
             .checked_add(components.len())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::TransportAttributeCountOverflow,
             )))?;
         bounds::ck_length(count)?;
@@ -59,7 +59,7 @@ impl<'a> NativeSecretStorage<'a> {
             .owned_bytes()?
             .checked_sub(size_of::<OwnedTemplate>())
             .and_then(|bytes| bytes.checked_add(size_of::<NativeSecretTemplate>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::PrivateTemplateStorageSize,
             )))?;
         for width in [
@@ -91,14 +91,14 @@ impl<'a> NativeSecretStorage<'a> {
         let count = public_descriptors
             .len()
             .checked_add(source.len())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::TransportAttributeCountOverflow,
             )))?;
         bounds::ck_length(count)?;
         let mut identifiers = reserve(count)?;
         for descriptor in &public_descriptors {
             if private_field(descriptor.r#type) {
-                return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::TransportPublicTemplateField,
                 )));
             }
@@ -106,7 +106,7 @@ impl<'a> NativeSecretStorage<'a> {
         }
         for (kind, bytes) in source {
             if !private_field(*kind) {
-                return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::TransportPrivateTemplateField,
                 )));
             }
@@ -115,7 +115,7 @@ impl<'a> NativeSecretStorage<'a> {
         }
         identifiers.sort_unstable();
         if identifiers.windows(2).any(|pair| pair[0] == pair[1]) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::TransportDuplicateTemplateField,
             )));
         }
@@ -126,7 +126,7 @@ impl<'a> NativeSecretStorage<'a> {
                 .iter()
                 .any(|(kind, _)| !matches!(*kind, CKA_SEED | CKA_VALUE))
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::TransportMixedPrivateRepresentations,
             )));
         }
@@ -160,7 +160,7 @@ impl<'a> NativeSecretStorage<'a> {
         size = size
             .checked_add(self.public.retained_bytes()?)
             .and_then(|bytes| bytes.checked_add(witness_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::PrivateTemplateStorageSize,
             )))?;
         for (count, width) in [

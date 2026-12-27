@@ -53,7 +53,7 @@ impl AesKeyEncryptionSpec {
                 | crate::SymmetricAlgorithm::Aes192
                 | crate::SymmetricAlgorithm::Aes256
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::AesKekAlgorithm,
             )));
         }
@@ -192,6 +192,7 @@ impl Session {
         &self,
         spec: AesKeyEncryptionSpec,
     ) -> Result<crate::CreatedObjects<AesKeyEncryptionKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         crate::advanced::aes_kek_synchronous(self, spec, true, &mut diagnostics)
     }
@@ -205,10 +206,11 @@ impl Session {
         spec: AesKeyEncryptionSpec,
         material: SecretBytes,
     ) -> Result<crate::CreatedObjects<AesKeyEncryptionKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
         if material.as_slice().len() != spec.key.algorithm.key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::AesKekMaterialLength,
             )));
         }
@@ -222,6 +224,7 @@ impl Session {
         &self,
         spec: AesKeyEncryptionSpec,
     ) -> Result<AesKeyEncryptionKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         crate::advanced::aes_kek_synchronous(self, spec, false, &mut diagnostics)
             .and_then(|outcome| outcome.observation)
@@ -237,7 +240,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::NativeKekCreationUnavailable,
                     ),
@@ -286,13 +289,13 @@ impl Session {
             reference_admission.progress(),
             diagnostics,
             |key, evidence, _public| {
-                let report = evidence.introduction.ok_or(Error::Rejected(
+                let report = evidence.introduction.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::ImportedKekHistoryReportAbsent,
                     ),
                 ))?;
 
-                let mechanisms = evidence.mechanisms.ok_or(Error::Rejected(
+                let mechanisms = evidence.mechanisms.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::KeyMechanismReportAbsent,
                     ),

@@ -30,7 +30,7 @@ impl Shadow {
 
     pub(super) fn discard_prefix_retained(&mut self, count: usize) -> Result<()> {
         if count > self.as_slice().len() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::InputPrefixRange,
             )));
         }
@@ -44,7 +44,7 @@ impl Shadow {
 
     pub(super) fn copy_from(&mut self, source: &Self) -> Result<()> {
         if self.capacity() != source.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ContinuationBufferCapacity,
             )));
         }

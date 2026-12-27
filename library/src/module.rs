@@ -240,6 +240,7 @@ pub(crate) struct ModuleBinding {
 }
 
 pub(crate) struct Inner {
+    pub(crate) owner_runtime: Option<crate::OwnerId>,
     pub(crate) foreign: Arc<foreign::Registry>,
     // Monotonic within this kernel. Children retain both their identity and
     // Inner, so detaching a view cannot reassign its sessions to a new client.
@@ -311,6 +312,7 @@ struct RecoverySequence<'a> {
 pub(crate) struct SlotClose(Arc<SlotDomain>);
 
 pub(crate) struct TokenSnapshot {
+    pub(crate) owner_context: Option<crate::OwnerId>,
     pub(crate) unknown_close: Arc<crate::managed::CloseResident>,
     pub capabilities: Capabilities,
     pub generation: u64,
@@ -385,6 +387,7 @@ struct FinalizationRetired {
 /// Unique admission drain for a complete native owner, not token recovery.
 /// Already admitted calls retain their resources. Methods never cancel them.
 pub struct ModuleDrain {
+    diagnostic: Option<crate::owners::Lease>,
     inner: Arc<Inner>,
 }
 
@@ -393,6 +396,7 @@ pub struct ModuleDrain {
 /// Existing native calls retain their resources; this permit cannot cancel them.
 /// Keep the permit while retrying a Busy administration explicitly, then drop it.
 pub struct TokenDrain {
+    diagnostic: Option<crate::owners::Lease>,
     context: TokenContext,
 }
 
@@ -419,3 +423,48 @@ use discovery::list;
 use finalization::close_owner;
 
 use finalization::validate_finalization_entry;
+
+impl Module {
+    pub(crate) fn owner_origin(&self) -> crate::owners::Origin {
+        crate::owners::Origin::from_inner(
+            &self.inner,
+            self.lifecycle_access.client_id(),
+            None,
+            None,
+        )
+    }
+}
+impl TokenContext {
+    pub(crate) fn owner_origin(&self) -> crate::owners::Origin {
+        crate::owners::Origin::from_inner(
+            &self.inner,
+            self.lifecycle_access.client_id(),
+            self.snapshot.owner_context,
+            None,
+        )
+    }
+}
+impl ModuleDrain {
+    pub(crate) fn owner_origin(&self) -> crate::owners::Origin {
+        crate::owners::Origin::from_inner(&self.inner, ClientId::OWNER, None, None)
+    }
+}
+impl TokenDrain {
+    pub(crate) fn owner_origin(&self) -> crate::owners::Origin {
+        self.context.owner_origin()
+    }
+}
+
+impl crate::owners::sealed::Sealed for ModuleDrain {}
+impl crate::ResourceIdentity for ModuleDrain {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.diagnostic.as_ref()?.id()
+    }
+}
+
+impl crate::owners::sealed::Sealed for TokenDrain {}
+impl crate::ResourceIdentity for TokenDrain {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.diagnostic.as_ref()?.id()
+    }
+}

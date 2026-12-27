@@ -62,7 +62,7 @@ impl SessionAccess<'_> {
             AccessProvenance::Cleanup
             | AccessProvenance::Administrative
             | AccessProvenance::ContextAuthentication => {
-                Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::OperationLeaseRequiresOrdinaryAdmission,
                 )))
             }
@@ -125,7 +125,7 @@ impl<T> SessionAccess<'_, T> {
     ) -> Result<std::sync::MutexGuard<'_, ObjectProtections>> {
         let objects = self.guards.objects.lock().map_err(|_| Error::Poisoned)?;
         if self.guards.retained_objects.values.get().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectProtectionsAlreadyRetained,
             )));
         }
@@ -143,7 +143,7 @@ impl<T> SessionAccess<'_, T> {
         if permissions.is_empty() {
             let mut objects = self.object_protections()?;
             if objects.source_free.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::SourceFreeRolesAlreadyRetained,
                 )));
             }
@@ -176,7 +176,7 @@ impl<T> SessionAccess<'_, T> {
     pub(super) fn retain_resources(&self, resources: ResourceProtection) -> Result<()> {
         let mut objects = self.object_protections()?;
         if objects.resources.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectResourceRolesAlreadyRetained,
             )));
         }
@@ -213,7 +213,7 @@ impl<T> SessionAccess<'_, T> {
         });
         let mut objects = access.object_protections()?;
         if objects.creation.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::OperationDestinationsAlreadyRetained,
             )));
         }
@@ -380,7 +380,7 @@ impl Session {
     /// asynchronous session. Cooperative tickets do not change this mode.
     pub(crate) fn check_synchronous_dispatch(&self) -> Result<()> {
         if self.entry.mode == crate::AdvancedSessionMode::Asynchronous {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::AsynchronousSessionRequiresOwnedDispatch,
             )));
         }
@@ -390,7 +390,7 @@ impl Session {
     pub(crate) fn entry(&self, s: &State) -> Result<&SessionEntry> {
         self.check_synchronous_dispatch()?;
         if self.entry.advanced_operation.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+            return Err(Error::busy(crate::BusyReason::OperationOwnership(
                 crate::OperationOwnershipBusy::AdvancedOperation,
             )));
         }
@@ -399,7 +399,7 @@ impl Session {
 
     pub(crate) fn entry_common(&self, s: &State) -> Result<&SessionEntry> {
         if s.native.is_uncertain() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
@@ -409,24 +409,24 @@ impl Session {
             notification.check()?;
         }
         if e.closed.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionClosed,
             )));
         }
         if e.close_attempted.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionClosingOrCloseFailed,
             )));
         }
         if e.generation != self.snapshot.generation
             || e.slot as u64 != self.snapshot.capabilities.identity.slot
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionGenerationMismatch,
             )));
         }
         if e.poisoned.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionStateUncertain,
             )));
         }

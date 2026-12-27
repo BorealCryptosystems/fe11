@@ -45,7 +45,9 @@ fn refusal(
     expected: ExternalExecutionRejection,
 ) -> std::result::Result<(), Failure> {
     match handle.enter() {
-        Err(Error::Rejected(RejectionReason::ExternalExecution(actual))) if actual == expected => {
+        Err(Error::Rejected(RejectionReason::ExternalExecution(actual), _))
+            if actual == expected =>
+        {
             Ok(())
         }
         Err(error) => Err(error.into()),

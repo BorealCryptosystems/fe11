@@ -116,21 +116,30 @@ fn rejected(error: Error, expected: &Expected) -> std::result::Result<(), Failur
     match (expected, error) {
         (
             Expected::Unsupported,
-            Error::Rejected(RejectionReason::NativeInterfaces(
-                NativeInterfacesRejection::UnsupportedInterfaceSelection,
-            )),
+            Error::Rejected(
+                RejectionReason::NativeInterfaces(
+                    NativeInterfacesRejection::UnsupportedInterfaceSelection,
+                ),
+                _,
+            ),
         ) => Ok(()),
         (
             Expected::Attempts,
-            Error::Rejected(RejectionReason::NativeInterfaces(
-                NativeInterfacesRejection::InterfaceDiscoveryAttemptsExhausted,
-            )),
+            Error::Rejected(
+                RejectionReason::NativeInterfaces(
+                    NativeInterfacesRejection::InterfaceDiscoveryAttemptsExhausted,
+                ),
+                _,
+            ),
         ) => Ok(()),
         (
             Expected::VersionMismatch,
-            Error::Rejected(RejectionReason::NativeExecution(
-                NativeExecutionRejection::UnqualifiedInterfaceVersion,
-            )),
+            Error::Rejected(
+                RejectionReason::NativeExecution(
+                    NativeExecutionRejection::UnqualifiedInterfaceVersion,
+                ),
+                _,
+            ),
         ) => Ok(()),
         (Expected::Absent, Error::NativeOutputAndLocalFailure { size, cause }) => {
             require(
@@ -141,9 +150,12 @@ fn rejected(error: Error, expected: &Expected) -> std::result::Result<(), Failur
                 "interface_absent_count",
             )?;
             match *cause {
-                Error::Rejected(RejectionReason::NativeInterfaces(
-                    NativeInterfacesRejection::RequestedInterfaceAbsent,
-                )) => Ok(()),
+                Error::Rejected(
+                    RejectionReason::NativeInterfaces(
+                        NativeInterfacesRejection::RequestedInterfaceAbsent,
+                    ),
+                    _,
+                ) => Ok(()),
                 other => Err(other.into()),
             }
         }

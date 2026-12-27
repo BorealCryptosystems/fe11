@@ -1,4 +1,4 @@
-# fe11-verify-engine-api 0.2.1
+# fe11-verify-engine-api 0.3.0
 
 Minimum supported compiler: **Rust 1.87**.
 
@@ -6,7 +6,7 @@ This `no_std` crate defines the versioned C interface shared by Fe11 and its sof
 
 ## Interface and services
 
-Package version 0.2.1 uses **ABI version 2**. The exported entry point `Fe11_VerifyEngine_GetInterface` accepts a requested ABI version and fills an exact-size `Interface` supplied by the caller.
+Package version 0.3.0 uses **ABI version 2**. The exported entry point `Fe11_VerifyEngine_GetInterface` accepts a requested ABI version and fills an exact-size `Interface` supplied by the caller.
 
 | Declaration | Role |
 | --- | --- |

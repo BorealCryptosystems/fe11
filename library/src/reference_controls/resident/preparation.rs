@@ -40,7 +40,7 @@ fn metadata(
     let mut required =
         ReadStorage::requested(recipe)?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceStorageSize,
             )))?;
     loop {
@@ -49,7 +49,7 @@ fn metadata(
         let actual = storage
             .allocated_bytes()?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceStorageSize,
             )))?;
         if actual > required {
@@ -113,7 +113,7 @@ pub(crate) fn prepare(
         }
         Need::Fingerprint(need) => {
             let Some(ContentReadPlan::PublicFingerprintV1 { read }) = content else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceFingerprintSelection,
                 )));
             };
@@ -173,7 +173,7 @@ impl Initial {
             .unwrap_or(0)
             .checked_add(std::mem::size_of::<ReferenceOwner>())
             .and_then(|bytes| bytes.checked_add(bound))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceStorageSize,
             )))
     }
@@ -198,12 +198,12 @@ impl Initial {
             InitialSearch::Absent => 0,
             InitialSearch::Storage { storage, .. } => storage
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceSearchPreparationAbsent,
                 )))?
                 .allocated_bytes()?,
             InitialSearch::Bound(_) | InitialSearch::Consumed => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferencePreparationAlreadyBound,
                 )));
             }
@@ -212,7 +212,7 @@ impl Initial {
         search
             .checked_add(std::mem::size_of::<ReferenceOwner>())
             .and_then(|bytes| bytes.checked_add(bound))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceStorageSize,
             )))
     }
@@ -279,14 +279,14 @@ impl Initial {
             || content.is_none()
             || protection.is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferencePreparationAlreadyConsumed,
             )));
         }
         let handle = session.managed_handle(access, object)?;
         let owner_bytes = evaluation::bound_allocated_bytes(&self.bound)?
             .checked_add(std::mem::size_of::<ReferenceOwner>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceStorageSize,
             )))?;
         let absent = if matches!(self.search, InitialSearch::Absent) {

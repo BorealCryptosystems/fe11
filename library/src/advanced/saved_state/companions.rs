@@ -19,7 +19,7 @@ impl RetainedStorage for SavedCompanion {
 }
 
 fn changed() -> Error {
-    Error::Rejected(crate::RejectionReason::OperationOwnership(
+    Error::rejected(crate::RejectionReason::OperationOwnership(
         crate::OperationOwnershipRejection::StaleOperationTicket,
     ))
 }
@@ -57,7 +57,7 @@ pub(super) fn prepare<'a>(
         .companions
         .try_reserve_exact(peers.clone().count())
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationOwnership(
+            Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationRegistryAllocation,
             ))
         })?;

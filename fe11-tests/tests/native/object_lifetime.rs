@@ -50,9 +50,12 @@ fn selected(f: &Fixture, case: &Case, present: bool) -> std::result::Result<(), 
 
 fn stale<T>(result: Result<T>) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(RejectionReason::ObjectReferences(
-            ObjectReferencesRejection::ForeignOrStaleNativeObject,
-        ))) => Ok(()),
+        Err(Error::Rejected(
+            RejectionReason::ObjectReferences(
+                ObjectReferencesRejection::ForeignOrStaleNativeObject,
+            ),
+            _,
+        )) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("object_lifetime_stale_reference_accepted")),
     }

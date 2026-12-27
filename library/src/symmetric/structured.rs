@@ -116,7 +116,7 @@ impl<'a> RcCipherParameters<'a> {
             | CipherOptions::Stream { .. }
             | CipherOptions::GcmWithoutIvBits
             | CipherOptions::TokenIv { .. }
-            | CipherOptions::ChaChaIetfBytes => Err(Error::Rejected(
+            | CipherOptions::ChaChaIetfBytes => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::NonRcOptionsOnRcParameters,
                 ),
@@ -132,7 +132,7 @@ impl<'a> RcCipherParameters<'a> {
                     .ok()
                     .and_then(|n| n.checked_mul(2))
                     .filter(|n| *n > 0)
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::Rc5BlockSize,
                         ),
@@ -149,7 +149,7 @@ impl<'a> RcCipherParameters<'a> {
             block
         };
         if self.iv_bytes().len() != expected {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::RcCipherIvLength,
                 ),
@@ -200,7 +200,7 @@ impl<'a> RcCipherParameters<'a> {
             (CKM_RC2_CBC, CipherOptions::Rc2 { effective_bits }) => Self::Rc2Cbc {
                 effective_bits,
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::Rc2IvWidth,
                     ))
                 })?,
@@ -208,7 +208,7 @@ impl<'a> RcCipherParameters<'a> {
             (CKM_RC2_CBC_PAD, CipherOptions::Rc2 { effective_bits }) => Self::Rc2CbcPad {
                 effective_bits,
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::Rc2IvWidth,
                     ))
                 })?,
@@ -227,7 +227,7 @@ impl<'a> RcCipherParameters<'a> {
                 iv,
             },
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::RcRecordMechanismOptionsMismatch,
                     ),
@@ -258,7 +258,7 @@ pub(crate) fn recognized(kind: CK_MECHANISM_TYPE) -> bool {
 }
 fn scalar(value: u64) -> Result<CK_ULONG> {
     CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+        Error::rejected(crate::RejectionReason::SymmetricParameters(
             crate::SymmetricParametersRejection::RcParameterNativeWidth,
         ))
     })
@@ -275,7 +275,7 @@ impl RcNative {
     pub(crate) fn fill_snapshot_iv(&mut self, iv: &[u8]) -> Result<()> {
         if let Self::Rc2Cbc(parameters) = self {
             parameters.iv = iv.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                Error::rejected(crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::Rc2IvWidth,
                 ))
             })?;

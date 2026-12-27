@@ -85,3 +85,102 @@ numeric choices, including the optional search count. `VerifyEngine::builder`
 also takes an `InputLimits` preference after its path and integrity arguments.
 The complete configuration recipe is in [module setup](how-to/module-setup.md).
 Session and AdvancedSession keep their existing operation entry points.
+
+## Finding the holders behind an admission failure
+
+Keep the module view that issued the request. For a direct refusal, call
+`error.resource_refusal()`. For a compound failure, inspect
+`error.resource_causes()` in operation and cleanup order. The iterator signals
+`Truncated` after sixteen levels. The original branches remain accessible.
+
+```rust,no_run
+/// Inspect only initialized rows. An absent match never authorizes a retry.
+pub fn inspect_denial(
+    module: &fe11::Module,
+    refusal: &fe11::ResourceRefusal,
+    mut observe: impl FnMut(fe11::ResourceOwner),
+) -> std::result::Result<(fe11::Coverage, fe11::OtherOwners), fe11::OwnerQueryError> {
+    let mut rows = [None; 16];
+    let mut query = fe11::OwnerQuery::for_refusal(refusal);
+    loop {
+        let page = module.resource_owners(query, &mut rows)?;
+        for row in rows[..page.count].iter().flatten() {
+            observe(*row);
+        }
+        match page.next() {
+            Some(next) => query = next,
+            None => return Ok((page.coverage, page.other)),
+        }
+    }
+}
+```
+
+Use `OwnerQuery::all()` to start an independent inventory. A page reads at most
+64 slots and at most four per supplied element. Only the initialized prefix
+belongs to the current page. An empty prefix may have a continuation. Discard
+the buffer on a query error. A partial traversal never proves absence, even
+when there is no next page.
+
+Compare a row's opaque ID with `ResourceIdentity::resource_owner_id` on the
+resource you hold. For example, the session that consumed the last available
+credit may be identified by its ID. Under aggregate pressure several owners
+can contribute. A direct conflict can name a specific observed owner.
+`SameRevision` concerns contributions to the limiting account. A row's state
+can still change independently. `ChangedSinceRefusal` describes current
+holders. `Uncorrelated` supplies no historical guarantee.
+
+A runtime owner can inspect its own generation and retained predecessors.
+An ordinary client sees its own resources and presence indicators for others.
+Use the original view for every page. A successor cannot use an older cursor.
+IDs grant no capability. Use the actual session, ticket, or returned value
+and check its current state before cleanup. A retained entry may have
+returned its quota while still protecting an outstanding native loan.
+
+The builder's `owner_diagnostic_capacity` sets the total number of slots.
+Zero leaves the query available with incomplete coverage. Querying the
+preallocated index uses the caller's storage and makes no module calls.
+
+### Sizing the shared byte budget
+
+The configured byte ceiling covers both operations and resident diagnostics.
+The index charges its control block, shared counters, slot storage and free
+lists once. A successor reuses the account. Setting the capacity to zero
+removes slot storage and keeps the fixed control block. If the requested
+table cannot be represented or reserved within the ceiling, the page reports
+incomplete coverage. The page's accounting field reports the actual index
+charge. It is already included in the ceiling.
+
+An admission includes the resident floor and the actual sizes of its owned
+buffers and credited containers, including error storage. A configuration
+near a previous threshold may need more bytes on a different release, target
+or compiler. When a request exceeds the ceiling even without other callers,
+waiting cannot admit it. Inspect the requested and available limits before
+changing the configuration. For transient pressure, inspect the contributors
+and release a held result or complete an operation through its original API.
+
+By default the index has 28 slots per session up to 64 sessions, plus 131
+slots. At 64 sessions this is 1,923 slots, roughly 360 KiB on x86-64 Linux.
+Use the reported byte count for your build. Storage is reserved before
+operations compete for remaining bytes. Choose fewer slots to preserve
+more capacity for payloads. The fixed header must fit even at zero slots.
+
+An error reason alone cannot identify a holder. An unobserved conflict or
+state change yields an unavailable attribution. Consult the independent
+inventory separately if needed. A transition during observation also
+prevents an assertion of stable membership.
+
+A keyed entry needs a free row and a clock for its account. If other
+accounts hold all four candidate clocks, the entry stays pending even
+when rows are free. Pages for that category report a `Capacity` gap and
+a filtered query may have no revision available. Inactive clocks can
+be reused.
+
+Callback code can read the index. New reservations made during a callback
+also stay pending to avoid waiting for a free slot. In either case, the
+responsible ledger can publish the entry under its original ID on a later
+visit when capacity is available. Releasing the reservation clears the gap.
+If the ledger cannot revisit the holder, the gap can last as long as the
+reservation itself.
+
+For reference quotas, a pending reservation counts its remaining units.
+Publishing a reference transfers one unit and aliases share that identity.

@@ -5,7 +5,7 @@ use fe11::*;
 
 fn rejected<T>(value: Result<T>, expected: RejectionReason) -> std::result::Result<bool, Failure> {
     match value {
-        Err(Error::Rejected(actual)) if actual == expected => Ok(true),
+        Err(Error::Rejected(actual, _)) if actual == expected => Ok(true),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("declaration_refusal_missing")),
     }

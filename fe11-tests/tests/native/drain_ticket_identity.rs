@@ -125,9 +125,12 @@ pub fn execute<W: Write>(
             .ok_or(Failure::Input("drain_ticket_producer"))?;
         let before = module.call_counts()?;
         match permit.poll(receiver, ticket) {
-            Err(Error::Rejected(RejectionReason::Authentication(
-                AuthenticationRejection::ForeignOrConsumedOperationTicket,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::Authentication(
+                    AuthenticationRejection::ForeignOrConsumedOperationTicket,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("drain_ticket_accepted")),
         }

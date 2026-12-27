@@ -23,7 +23,7 @@ pub(in crate::advanced) fn captured_contract(
         return if supplied.is_none() {
             Ok(None)
         } else {
-            Err(crate::Error::Rejected(
+            Err(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DeclarationOnATypedDigest,
                 ),
@@ -59,7 +59,7 @@ pub(in crate::advanced) fn import_contract(
         return if supplied.is_none() {
             Ok(None)
         } else {
-            Err(crate::Error::Rejected(
+            Err(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestDeclarationFamily,
                 ),
@@ -72,7 +72,7 @@ pub(in crate::advanced) fn import_contract(
         return if supplied.is_none() {
             Ok(None)
         } else {
-            Err(crate::Error::Rejected(
+            Err(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DeclarationWithoutDigestExtension,
                 ),
@@ -83,7 +83,7 @@ pub(in crate::advanced) fn import_contract(
     let native = operation(selection.route());
     let contract = if parameters.caller_asserted {
         supplied
-            .ok_or(crate::Error::Rejected(
+            .ok_or(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(crate::DigestContinuationRejection::DigestImportRequiresADestinationAbiDeclaration),
             ))?
             .clone()
@@ -123,7 +123,7 @@ fn check_declaration(
         || contract.constants_edition() != edition
         || contract.mutates_key()
     {
-        return Err(crate::Error::Rejected(
+        return Err(crate::Error::rejected(
             crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestDestinationDeclarationMismatch,
             ),
@@ -138,14 +138,14 @@ impl super::DigestOperation {
         capacity: usize,
     ) -> Result<(usize, usize)> {
         let super::Step::OutputRequired { required, .. } = self.step else {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestOutputIsNotAwaitingStorage,
                 ),
             ));
         };
         if self.activity.pending() {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestPendingOutputOwner,
                 ),
@@ -167,7 +167,7 @@ impl super::DigestOperation {
             unreachable!("validated digest output wait")
         };
         if output.capacity() < capacity {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestReplacementStorage,
                 ),

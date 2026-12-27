@@ -19,7 +19,7 @@ pub(crate) fn mapped_image_matches(address: usize, identity: FileIdentity) -> Re
     let mut discard = false;
     let mut chunk = [0u8; 4096];
     let mut input = std::fs::File::open("/proc/self/maps").map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleMappingUnavailable,
         ))
     })?;
@@ -28,7 +28,7 @@ pub(crate) fn mapped_image_matches(address: usize, identity: FileIdentity) -> Re
             Ok(count) => count,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(_) => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ModuleMappingUnavailable,
                 )))
             }

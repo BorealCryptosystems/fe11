@@ -24,9 +24,12 @@ fn assert_mismatch<T>(result: fe11::Result<T>) {
     assert!(
         matches!(
             result,
-            Err(Error::Rejected(RejectionReason::ModuleConfiguration(
-                ModuleConfigurationRejection::ModuleDigestMismatch
-            )))
+            Err(Error::Rejected(
+                RejectionReason::ModuleConfiguration(
+                    ModuleConfigurationRejection::ModuleDigestMismatch
+                ),
+                _
+            ))
         ),
         "a digest mismatch must precede native image loading"
     );

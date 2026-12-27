@@ -66,7 +66,7 @@ impl ModuleProvenance {
                 static NEXT: AtomicU64 = AtomicU64::new(1);
                 let mut current = NEXT.load(Ordering::Relaxed);
                 loop {
-                    let next = current.checked_add(1).ok_or(Error::Rejected(
+                    let next = current.checked_add(1).ok_or(Error::rejected(
                         crate::RejectionReason::ModuleConfiguration(
                             crate::ModuleConfigurationRejection::LocalModuleIdentityExhausted,
                         ),
@@ -98,7 +98,7 @@ pub(crate) fn digest(file: &mut File) -> Result<[u8; 32]> {
             Ok(count) => count,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(_) => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ModuleConfiguration(
                         crate::ModuleConfigurationRejection::ModuleFileRead,
                     ),
@@ -131,7 +131,7 @@ pub(crate) fn observe_process_file(addresses: &[usize]) -> Result<ModuleFileObse
         extern "C" {
             fn dladdr(address: *const c_void, info: *mut Info) -> c_int;
         }
-        let address = *addresses.first().ok_or(Error::Rejected(
+        let address = *addresses.first().ok_or(Error::rejected(
             crate::RejectionReason::ModuleConfiguration(
                 crate::ModuleConfigurationRejection::ProcessExportObservationAbsent,
             ),
@@ -145,7 +145,7 @@ pub(crate) fn observe_process_file(addresses: &[usize]) -> Result<ModuleFileObse
         // SAFETY: all supplying images are retained by Native while observing;
         // info is initialized and the documented loader string remains live.
         if unsafe { dladdr(address as *const c_void, &mut info) } == 0 || info.name.is_null() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ModuleConfiguration(
                     crate::ModuleConfigurationRejection::ProcessImageFilenameUnavailable,
                 ),
@@ -157,17 +157,17 @@ pub(crate) fn observe_process_file(addresses: &[usize]) -> Result<ModuleFileObse
             unsafe { CStr::from_ptr(info.name) }.to_bytes(),
         ));
         let mut file = File::open(&path).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleConfiguration(
+            Error::rejected(crate::RejectionReason::ModuleConfiguration(
                 crate::ModuleConfigurationRejection::ProcessImageFileUnavailable,
             ))
         })?;
         let metadata = file.metadata().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleConfiguration(
+            Error::rejected(crate::RejectionReason::ModuleConfiguration(
                 crate::ModuleConfigurationRejection::ProcessImageFileMetadata,
             ))
         })?;
         if !metadata.is_file() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ModuleConfiguration(
                     crate::ModuleConfigurationRejection::ProcessImageFileIsNotRegular,
                 ),
@@ -176,7 +176,7 @@ pub(crate) fn observe_process_file(addresses: &[usize]) -> Result<ModuleFileObse
         let identity = (metadata.dev(), u128::from(metadata.ino()));
         for address in addresses {
             if !crate::native::mapped_image_matches(*address, identity)? {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ModuleConfiguration(crate::ModuleConfigurationRejection::ProcessExportsDoNotShareTheObservedFile),
                 ));
             }

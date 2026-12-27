@@ -87,7 +87,7 @@ impl<'a> AgreementStorage<'a> {
             .allocated_bytes()?
             .checked_add(self.second.1.allocated_bytes()?)
             .and_then(|n| n.checked_add(context))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TwoPairAgreementStorageAccounting,
             )))
     }
@@ -120,7 +120,7 @@ impl Agreement {
             bounds::ck_length(len)?;
             len.checked_mul(2)
                 .and_then(|v| n.checked_add(v))
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::TwoPairAgreementStorageAccounting,
                 )))
         })

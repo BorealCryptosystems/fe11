@@ -67,7 +67,7 @@ impl ModuleBuilder {
         match &self.config {
             super::super::provenance::Source::File(config) => {
                 if !config.path.is_absolute() {
-                    return Err(crate::Error::Rejected(
+                    return Err(crate::Error::rejected(
                         crate::RejectionReason::ModuleLifecycle(
                             crate::ModuleLifecycleRejection::AbsoluteModulePathRequired,
                         ),
@@ -79,13 +79,13 @@ impl ModuleBuilder {
                     .file
                     .metadata()
                     .map_err(|_| {
-                        crate::Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                        crate::Error::rejected(crate::RejectionReason::ModuleLifecycle(
                             crate::ModuleLifecycleRejection::ModuleMetadata,
                         ))
                     })?
                     .is_file()
                 {
-                    return Err(crate::Error::Rejected(
+                    return Err(crate::Error::rejected(
                         crate::RejectionReason::ModuleLifecycle(
                             crate::ModuleLifecycleRejection::ModuleIsNotRegularFile,
                         ),

@@ -90,7 +90,7 @@ fn check_restore_target(op: &Operation, entry: &crate::module::SessionEntry) -> 
         || op.body.pending()
         || op.validation.as_ref().is_some_and(|v| v.waiting())
     {
-        return Err(Error::Busy(crate::BusyReason::Restoration(
+        return Err(Error::busy(crate::BusyReason::Restoration(
             crate::RestorationBusy::DestinationOperationControlActive,
         )));
     }
@@ -127,6 +127,7 @@ impl AdvancedSession {
         native_authentication: Option<super::ClassicOperation>,
         replace: &[&OperationTicket],
     ) -> std::result::Result<StateRestoreTicket, StateRestoreFailure> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let (first, peers) = match replace.split_first() {
             Some((first, peers)) => (Some(*first), peers),
             None => (None, &[][..]),
@@ -173,7 +174,7 @@ impl AdvancedSession {
             let mut key_storage_floor = 0usize;
             'prepare: loop {
                 let input = saved.as_ref().unwrap();
-                let owner = input.owner.upgrade().ok_or(Error::Rejected(
+                let owner = input.owner.upgrade().ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::SavedStateModuleAbsent,
                     ),
@@ -181,7 +182,7 @@ impl AdvancedSession {
                 if !Arc::ptr_eq(&owner, &self.session.inner)
                     || !Arc::ptr_eq(&input.snapshot, &self.session.snapshot)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                    return Err(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::SavedStateContextMismatch,
                     )));
                 }
@@ -197,7 +198,7 @@ impl AdvancedSession {
                         .advanced_access_progress_at_epoch(&progress, input.authentication)?;
                     destination.recheck(&self.session, &s, &observed)?;
                     if s.native.table.C_SetOperationState.is_none() {
-                        return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                        return Err(Error::rejected(crate::RejectionReason::Restoration(
                             crate::RestorationRejection::CSetOperationStateUnavailable,
                         )));
                     }
@@ -206,7 +207,7 @@ impl AdvancedSession {
                             || ticket.uid != self.session.uid
                             || !Arc::ptr_eq(&ticket.owner, &self.session.inner)
                         {
-                            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                            return Err(Error::rejected(crate::RejectionReason::Restoration(
                                 crate::RestorationRejection::ForeignOrConsumedReplacementTicket,
                             )));
                         }
@@ -219,7 +220,7 @@ impl AdvancedSession {
                         )?;
                         let operation = held.lock().map_err(|_| Error::Poisoned)?;
                         if operation.id != ticket.id {
-                            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                            return Err(Error::rejected(crate::RejectionReason::Restoration(
                                 crate::RestorationRejection::StaleReplacementTicket,
                             )));
                         }
@@ -242,7 +243,7 @@ impl AdvancedSession {
                                     Ok(self.session.entry.advanced_progress.contains(ticket.id))
                                 },
                             )?
-                            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                                 crate::RestorationRejection::StaleReplacementTicket,
                             )))?;
                             let prepared =
@@ -260,7 +261,7 @@ impl AdvancedSession {
                         )?);
                     }
                 }
-                let bytes = input.bytes.as_ref().ok_or(Error::Rejected(
+                let bytes = input.bytes.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::SavedStateConsumed,
                     ),
@@ -282,7 +283,7 @@ impl AdvancedSession {
                             0
                         })
                     })
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RestorationStorageSize,
                     )))?;
                 let mut readers = super::keys::restoration::Prepared::captured(
@@ -302,11 +303,11 @@ impl AdvancedSession {
                 let key_bytes = key_plan
                     .allocation_bytes()?
                     .checked_add(initialization_bytes)
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RestorationInitializationAccounting,
                     )))?
                     .max(key_storage_floor);
-                let total = total.checked_add(key_bytes).ok_or(Error::Rejected(
+                let total = total.checked_add(key_bytes).ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RestorationKeyStorageAccounting,
                     ),
@@ -355,7 +356,7 @@ impl AdvancedSession {
                 let actual = key_storage
                     .allocated_bytes()?
                     .checked_add(actual_initialization)
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RestorationInitializationCapacity,
                     )))?;
                 if actual > key_bytes {
@@ -392,7 +393,7 @@ impl AdvancedSession {
                 let (s, prepared_readers) =
                     match readers.try_access_with_progress(&self.session, &progress) {
                         Ok(access) => access,
-                        Err(error @ Error::Busy(_)) => {
+                        Err(error @ Error::Busy(_, _)) => {
                             // This is a local replan, not abandonment of the
                             // previous revision's resource admission. Consume
                             // its waiter before another registration is made.
@@ -431,7 +432,7 @@ impl AdvancedSession {
                     .snapshot
                     .check_authentication_unchanged(input.authentication)?;
                 if s.native.table.C_SetOperationState.is_none() {
-                    return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                    return Err(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::CSetOperationStateUnavailable,
                     )));
                 }
@@ -552,7 +553,7 @@ impl AdvancedSession {
                     || ticket.uid != self.session.uid
                     || !Arc::ptr_eq(&ticket.owner, &self.session.inner)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                    return Err(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::ForeignOrConsumedReplacementTicket,
                     )));
                 }
@@ -565,7 +566,7 @@ impl AdvancedSession {
                 )?;
                 let mut op = operation.lock().map_err(|_| Error::Poisoned)?;
                 if op.id != ticket.id {
-                    return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                    return Err(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::StaleReplacementTicket,
                     )));
                 }
@@ -632,31 +633,32 @@ impl AdvancedSession {
         &self,
         ticket: &mut StateRestoreTicket,
     ) -> Result<StateRestoreProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired = RetiredRestore::default();
         let operation;
         if ticket.id == 0
             || ticket.uid != self.session.uid
             || !Arc::ptr_eq(&ticket.owner, &self.session.inner)
         {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::ForeignOrConsumedRestorationTicket,
             )));
         }
         let s = self.session.advanced_access()?;
         operation = s.operations.get_ticket(ticket.uid, ticket.resident)?;
         let mut op = operation.lock().map_err(|_| Error::Poisoned)?;
-        let control = op.restore_owner().ok_or(Error::Rejected(
+        let control = op.restore_owner().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationAbsent,
             ),
         ))?;
         if control.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::StaleRestorationTicket,
             )));
         }
         if op.restore_transfer().is_some() || op.rejoin().is_some() {
-            return Err(Error::Busy(crate::BusyReason::Restoration(
+            return Err(Error::busy(crate::BusyReason::Restoration(
                 crate::RestorationBusy::RestorationTransferActive,
             )));
         }
@@ -686,7 +688,7 @@ impl AdvancedSession {
             op.joined.take();
         }
         let joined = op.joined.is_some();
-        let io = op.state_io_mut().ok_or(Error::Rejected(
+        let io = op.state_io_mut().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationIoAbsent,
             ),
@@ -833,10 +835,20 @@ pub(super) fn check_initialization(
             initialization.check(body, binding)
         }
         (OperationBody::NativeMessages(_), _, _) | (_, Some(_), _) | (_, _, Some(_)) => {
-            Err(Error::Rejected(crate::RejectionReason::Restoration(
+            Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestorationInitializationOwnerMismatch,
             )))
         }
         _ => Ok(()),
+    }
+}
+
+impl crate::owners::sealed::Sealed for StateRestoreTicket {}
+impl crate::ResourceIdentity for StateRestoreTicket {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.owner
+            .symmetric_budget
+            .index
+            .operation_id(self.owner.owner_runtime, self.resident)
     }
 }

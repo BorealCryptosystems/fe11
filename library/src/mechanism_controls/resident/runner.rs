@@ -77,7 +77,7 @@ pub(crate) fn observe<T>(
                     .publish(registry.bind_policy(owner))?;
                 break (coordination, access);
             }
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(storage);
                 drop(registry);
                 drop(credit);
@@ -95,7 +95,7 @@ pub(crate) fn observe<T>(
         waiter.check()?;
         let held = access
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+            .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::PolicyObservationPossessionAbsent,
             )))?;
         let handle = session.managed_handle(&held, object)?;
@@ -108,7 +108,7 @@ pub(crate) fn observe<T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+            .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::PolicyObservationOwnerAbsent,
             )))?
             .policy_mut()?;
@@ -125,7 +125,7 @@ pub(crate) fn observe<T>(
         }
         let need = owner
             .need()
-            .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+            .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::PolicyObservationNeedAbsent,
             )))?;
         drop(payload);
@@ -140,7 +140,7 @@ pub(crate) fn observe<T>(
             )?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(value);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -158,7 +158,7 @@ pub(crate) fn observe<T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+                .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::PolicyObservationOwnerAbsent,
                 )))?
                 .policy_mut()?

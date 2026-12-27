@@ -55,12 +55,12 @@ impl Identity {
                 return values.integer(attribute, expected);
             }
             let raw = values.bytes(attribute)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyDerivation(
+                Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationBaseIntegerEncoding,
                 ))
             })?;
             if CK_ULONG::from_ne_bytes(raw) != expected {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationBaseRequestedIdentityMismatch,
                 )));
             }
@@ -87,7 +87,7 @@ impl Identity {
         };
         if let Some(domain) = domain {
             if values.bytes(CKA_EC_PARAMS)? != domain {
-                return Err(Error::Rejected(if matches!(self, Self::IntroducedEc(_)) {
+                return Err(Error::rejected(if matches!(self, Self::IntroducedEc(_)) {
                     crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::IntroducedAgreementIdentityOrDomain,
                     )
@@ -117,7 +117,7 @@ impl Spec {
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::DerivationObservationStorageSize,
         )))
 }
@@ -178,7 +178,7 @@ impl Initial {
         let prepared =
             candidate
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::ParentObservationPreparationAbsent,
                 )))?;
         let history_bytes = prepared
@@ -290,7 +290,7 @@ impl Owner {
     ) -> Result<()> {
         match &mut self.phase {
             Phase::Identity(read) | Phase::History(read) => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationObservationAttachmentPhase,
             ))),
         }
@@ -310,7 +310,7 @@ impl Owner {
                 }
                 Phase::Complete(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationObservationStopped,
                     )))
                 }
@@ -338,7 +338,7 @@ impl Owner {
                     Phase::Complete(read.history_result(session, access, self.spec.history)?)
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationObservationTransition,
                     )))
                 }
@@ -348,7 +348,7 @@ impl Owner {
     pub(super) fn result(self) -> Result<BaseProtection> {
         match self.phase {
             Phase::Complete(value) => Ok(value),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationObservationIncomplete,
             ))),
         }

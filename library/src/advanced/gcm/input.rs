@@ -37,7 +37,7 @@ impl Input {
         Self {
             state,
             fragment,
-            diagnostic: Some(Box::new(Error::Rejected(
+            diagnostic: Some(Box::new(Error::rejected(
                 crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadDiagnosticNotUsed,
                 ),
@@ -82,7 +82,7 @@ impl AeadMessageOperation {
                     .fragment
                     .as_ref()
                     .map(Buffer::capacity)
-                    .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadStreamFragmentAbsent,
                     )))
             })
@@ -97,14 +97,14 @@ impl AeadMessageOperation {
             return Ok(None);
         };
         if self.retired_fragment.is_some() || self.retired_output.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadReturnedInputNotRetired,
             )));
         }
         bounds::ck_length(bytes)?;
         let index =
             self.output_index()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadStreamFragmentAbsent,
                 )))?;
         self.frames[index].accepted_after(bytes)?;
@@ -119,7 +119,7 @@ impl AeadMessageOperation {
             return Ok(());
         };
         if self.retired_fragment.is_some() || self.retired_output.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadReturnedInputNotRetired,
             )));
         }
@@ -131,7 +131,7 @@ impl AeadMessageOperation {
 
     pub(super) fn terminal_input(&self, index: usize) -> Result<Option<u128>> {
         if self.input.is_some() {
-            let bytes = self.current_input_bytes()?.ok_or(Error::Rejected(
+            let bytes = self.current_input_bytes()?.ok_or(Error::rejected(
                 crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadStreamFragmentAbsent,
                 ),
@@ -168,7 +168,7 @@ use super::*;
 impl Request<'_> {
     pub(super) fn data_len(&self) -> Result<usize> {
         self.parts.iter().try_fold(0usize, |total, part| {
-            total.checked_add(part.len()).ok_or(Error::Rejected(
+            total.checked_add(part.len()).ok_or(Error::rejected(
                 crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageLengthOverflow,
                 ),
@@ -257,12 +257,12 @@ impl Requests<'_> {
 
     pub(super) fn validate_init(&self, layout: MessageInitLayout) -> Result<()> {
         if self.len() == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::EmptyAeadMessageSequence,
             )));
         }
         if self.kind().stream() && layout != MessageInitLayout::InitWithoutParameters {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::StreamAeadMessageinitHasNoParameters,
             )));
         }
@@ -282,7 +282,7 @@ impl Requests<'_> {
     ) -> Result<()> {
         limits.validate(ceiling, &[])?;
         if self.len() == 0 || self.len() > limits.maximum_parts {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageMessageCount,
             )));
         }
@@ -291,7 +291,7 @@ impl Requests<'_> {
         for i in 0..self.len() {
             let request = self.get(i);
             if request.nonce.kind() != self.kind() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::MixedAeadMessageSelections,
                 )));
             }
@@ -301,7 +301,7 @@ impl Requests<'_> {
                 .validate(request.aad.len(), data, self.decrypt())?;
             let tag_bytes = request.nonce.tag_bytes()?;
             if self.decrypt() && request.tag.map_or(true, |tag| tag.len() != tag_bytes) {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageDecryptParameters,
                 )));
             }
@@ -309,7 +309,7 @@ impl Requests<'_> {
             bounds::ck_length(request.aad.len())?;
             count = count
                 .checked_add(request.parts.len().max(1))
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessagePartOverflow,
                 )))?;
             total = total
@@ -318,11 +318,11 @@ impl Requests<'_> {
                     n.checked_add(request.nonce.iv().len())
                         .and_then(|n| n.checked_add(request.tag.map_or(0, |tag| tag.len())))
                 })
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageInputOverflow,
                 )))?;
             for part in request.parts {
-                total = total.checked_add(part.len()).ok_or(Error::Rejected(
+                total = total.checked_add(part.len()).ok_or(Error::rejected(
                     crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadMessageInputOverflow,
                     ),
@@ -332,7 +332,7 @@ impl Requests<'_> {
             // comparison is not a lifetime uniqueness guarantee or native policy.
         }
         if count > limits.maximum_parts || total > limits.maximum_total_bytes {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageBatchCeiling,
             )));
         }
@@ -344,7 +344,7 @@ impl super::Frame {
     pub(super) fn accepted_after(&self, bytes: usize) -> Result<Option<u128>> {
         self.accepted_input
             .map(|total| {
-                total.checked_add(bytes as u128).ok_or(Error::Rejected(
+                total.checked_add(bytes as u128).ok_or(Error::rejected(
                     crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadMessageLengthOverflow,
                     ),

@@ -24,7 +24,7 @@ impl<'a> Graph<'a> {
     pub(in crate::advanced) fn encoded(self) -> Result<&'a [u8]> {
         match self {
             Self::Encoded(bytes) => Ok(bytes),
-            Self::Live(_) => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            Self::Live(_) => Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::ReconstructionRequiresEncodedGraph,
             ))),
         }
@@ -58,7 +58,7 @@ pub(in crate::advanced) struct SignatureParameters<'a> {
 
 fn width(value: u64) -> Result<usize> {
     usize::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::OperationRecord(
+        Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureRecordWidth,
         ))
     })
@@ -111,7 +111,7 @@ impl<'a> SignatureParameters<'a> {
                 previous_capacity: width(reader.u64()?)?,
             },
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::SignatureRecordPhase,
                 )))
             }
@@ -154,7 +154,7 @@ pub(in crate::advanced) fn validate(
         || keys.cipher.is_some()
         || keys.authentication.is_none()
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureRecordSections,
         )));
     }
@@ -162,7 +162,7 @@ pub(in crate::advanced) fn validate(
     // one future observation and therefore has no completed observation here.
     if let Some(report) = validation {
         if report.maximum() != 1 || report.iter().next().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::SignatureContinuationObservation,
             )));
         }
@@ -171,11 +171,11 @@ pub(in crate::advanced) fn validate(
         messages
             .iter()
             .next()
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureMessageAbsent,
             )))??;
     message.validate(limits)?;
-    let p = message.params.signature.ok_or(Error::Rejected(
+    let p = message.params.signature.ok_or(Error::rejected(
         crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureRecordParametersAbsent,
         ),
@@ -213,18 +213,18 @@ pub(in crate::advanced) fn validate(
         || p.output_capacity
             .is_some_and(|capacity| capacity > p.maximum_output)
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureRecordRepresentation,
         )));
     }
     crate::bounds::ck_length(p.output_capacity.unwrap_or(0))?;
     fe11_sys::CK_ULONG::try_from(p.returned_length).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::OperationRecord(
+        Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureReturnedLengthWidth,
         ))
     })?;
     fe11_sys::CK_MECHANISM_TYPE::try_from(descriptor.mechanism).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::OperationRecord(
+        Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureMechanismWidth,
         ))
     })?;
@@ -235,7 +235,7 @@ pub(in crate::advanced) fn validate(
             && descriptor.input.is_open()
             && !matches!(p.phase, SignaturePhase::Ready)
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureRecordOperands,
         )));
     }
@@ -247,7 +247,7 @@ pub(in crate::advanced) fn validate(
             || descriptor.input.progress.submissions
                 != u64::from(descriptor.input.retained_submission))
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SingleSignatureSubmissionCounters,
         )));
     }
@@ -260,7 +260,7 @@ pub(in crate::advanced) fn validate(
                     || descriptor.input.progress.submissions != 0
                     || descriptor.input.progress.input_bytes != 0
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::SingleSignatureReadyPhase,
                     )));
                 }
@@ -271,7 +271,7 @@ pub(in crate::advanced) fn validate(
         }
         SignaturePhase::Update => {
             if message.route != MessageRoute::Multipart {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::SingleSignatureUpdatePhase,
                 )));
             }
@@ -279,14 +279,14 @@ pub(in crate::advanced) fn validate(
         }
         SignaturePhase::Terminal => {
             if descriptor.input.is_open() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::SignatureTerminalInputOpen,
                 )));
             }
             let retained =
                 message.route == MessageRoute::Single && descriptor.input.retained_submission;
             if retained && (descriptor.profile != 1 || p.query) {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::SignatureTerminalSizingContinuation,
                 )));
             }
@@ -309,7 +309,7 @@ pub(in crate::advanced) fn validate(
                 || !(code == CKR_BUFFER_TOO_SMALL as u64 || code == CKR_OK as u64 && p.query)
                 || p.query && previous_capacity != 0
             {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::SignatureRetainedSizingResponse,
                 )));
             }
@@ -330,7 +330,7 @@ pub(in crate::advanced) fn validate(
             && descriptor.profile != 1
             && message.tag_or_signature.is_none()
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::SignatureContinuationPosition,
         )));
     }
@@ -350,7 +350,7 @@ pub(in crate::advanced) fn functions(
         (3, Single) => ("C_VerifySignatureUpdate", "C_VerifySignature"),
         (3, Multipart) => ("C_VerifySignatureUpdate", "C_VerifySignatureFinal"),
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::SignatureRecordKind,
             )))
         }

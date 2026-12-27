@@ -116,27 +116,27 @@ impl DigestFrame {
                     super::fragment_retirement::Storage::required_bytes(count, false).ok()?,
                 )
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::OperationMetadataLength,
             )))
     }
     pub(super) fn allocation_bytes(parts: &[&[u8]], selection: DigestSelection) -> Result<usize> {
         if selection.route() == MessageRoute::Single && parts.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::SingleDigestInputCount,
             )));
         }
         parts
             .iter()
             .try_fold(Self::metadata_bytes(parts, selection)?, |total, part| {
-                total.checked_add(part.len()).ok_or(Error::Rejected(
+                total.checked_add(part.len()).ok_or(Error::rejected(
                     crate::RejectionReason::DigestContinuation(
                         crate::DigestContinuationRejection::DigestInputSize,
                     ),
                 ))
             })?
             .checked_add(selection.length())
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestStorageSize,
             )))
     }
@@ -146,19 +146,19 @@ impl DigestFrame {
         oid: Option<&[u8]>,
     ) -> Result<usize> {
         if selection.has_oid() != oid.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestOidSelection,
             )));
         }
         let oid_bytes = oid.map_or(0, <[u8]>::len);
         bounds::ck_length(oid_bytes)?;
         Self::allocation_bytes(parts, selection)?
-            .checked_add(oid_bytes.checked_mul(2).ok_or(Error::Rejected(
+            .checked_add(oid_bytes.checked_mul(2).ok_or(Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestOidAccounting,
                 ),
             ))?)
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestGraphAccounting,
             )))
     }
@@ -253,7 +253,7 @@ pub(super) fn function(step: Step) -> Result<&'static str> {
         Step::Single | Step::OutputRequired { single: true, .. } => Ok("C_Digest"),
         Step::Update(_) => Ok("C_DigestUpdate"),
         Step::Final | Step::OutputRequired { single: false, .. } => Ok("C_DigestFinal"),
-        _ => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        _ => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::OperationNotActive,
         ))),
     }
@@ -267,7 +267,7 @@ impl DigestOperation {
 
     pub(super) fn joined_capacity(&self) -> Result<Option<usize>> {
         if !self.activity.pending() {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestOperationNotJoinable,
             )));
         }
@@ -321,7 +321,7 @@ pub(super) fn drive_digest(
     remaining: &mut usize,
 ) -> Result<()> {
     if op.step == Step::Failed {
-        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::OperationFailedExplicitCleanupRequired,
         )));
     }
@@ -342,7 +342,7 @@ pub(super) fn drive_digest(
             .native
             .asynchronous
             .and_then(|f| f.complete)
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
             )))?;
         op.frame.name.fill(0);
@@ -367,7 +367,7 @@ pub(super) fn drive_digest(
             .inspect(|| {
                 if matches!(op.step, Step::Single | Step::Final) {
                     if op.frame.completion.ulVersion != 0 {
-                        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                             crate::DigestContinuationRejection::AsynchronousResultVersion,
                         )));
                     }
@@ -376,7 +376,7 @@ pub(super) fn drive_digest(
                             && op.frame.completion.ulValue as u128
                                 > op.frame.output.capacity() as u128
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                             crate::DigestContinuationRejection::AsynchronousResultIdentity,
                         )));
                     }
@@ -407,7 +407,7 @@ pub(super) fn drive_digest(
         {
             s.native.mark_uncertain();
             op.step = Step::Failed;
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::AsynchronousResultVersion,
             )));
         }
@@ -419,7 +419,7 @@ pub(super) fn drive_digest(
             {
                 s.native.mark_uncertain();
                 op.step = Step::Failed;
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::AsynchronousResultIdentity,
                 )));
             }
@@ -444,7 +444,7 @@ pub(super) fn drive_digest(
         }
         entry.snapshot.check()?;
         if s.native.is_uncertain() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
@@ -458,7 +458,7 @@ pub(super) fn drive_digest(
         };
         let retired_count = match op.step {
             Step::Single => 1,
-            Step::Update(index) => index.checked_add(1).ok_or(Error::Rejected(
+            Step::Update(index) => index.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestInputRetirementCount,
                 ),
@@ -547,13 +547,13 @@ pub(super) fn complete_step(
     };
     let inspected = returned.inspect(|| {
         if !op.frame.unchanged() {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestNativeParameterIdentity,
             )));
         }
         if rv == CKR_OK && matches!(op.step, Step::Single | Step::Final) {
             bounds::final_length(*op.frame.length, op.frame.output.capacity()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::DigestContinuation(
+                Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestOutputCapacity,
                 ))
             })?;
@@ -601,7 +601,7 @@ pub(super) fn complete_step(
     }
     if size.is_some() && matches!(op.step, Step::Single | Step::Final) {
         let required = usize::try_from(*op.frame.length).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::DigestContinuation(
+            Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestRequiredCapacityWidth,
             ))
         })?;
@@ -654,7 +654,7 @@ pub(super) fn complete_step(
                     .take()
                     .expect("one terminal digest completion failure")
                     .bind(name)
-                    .finish(Err(Error::Rejected(
+                    .finish(Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::DigestOutputLength,
                         ),
@@ -675,7 +675,7 @@ pub(super) fn complete_step(
             Step::Complete
         }
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DuplicateOperationCompletion,
             )))
         }

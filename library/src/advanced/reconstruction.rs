@@ -14,7 +14,7 @@ pub(super) fn output(buffer: &mut Buffer, bytes: &[u8], complete: bool) -> Resul
     buffer
         .as_mut()
         .get_mut(..bytes.len())
-        .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+        .ok_or(Error::rejected(crate::RejectionReason::Restoration(
             crate::RestorationRejection::ReconstructionOutputCapacity,
         )))?
         .copy_from_slice(bytes);
@@ -46,7 +46,7 @@ impl PreparedContinuation {
         self,
     ) -> Result<(dual::PreparedDual, Option<validation::Capture>)> {
         let PreparedBody::Dual(body) = self.body else {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RecoveryPreparationFamily,
             )));
         };
@@ -56,7 +56,7 @@ impl PreparedContinuation {
         self,
     ) -> Result<(gcm::PreparedAead, Option<validation::Capture>)> {
         let PreparedBody::AeadMessages(body) = self.body else {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RecoveryPreparationFamily,
             )));
         };
@@ -72,12 +72,12 @@ impl PreparedContinuation {
         let body =
             prepared
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::ReconstructionCandidateAbsent,
                 )))?;
         let bound = keys
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::ReconstructionKeysAbsent,
             )))?;
         body.check_binding(bound)?;
@@ -112,7 +112,7 @@ impl PreparedContinuation {
                 keys.authentication.is_some() || keys.signature.is_some()
             }
             PreparedBody::Recover(_) => {
-                keys.authentication.as_ref().ok_or(Error::Rejected(
+                keys.authentication.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RecoveryDestinationKeyAbsent,
                     ),
@@ -120,7 +120,7 @@ impl PreparedContinuation {
                 keys.encryption.is_some() || keys.signature.is_some() || keys.extension.is_some()
             }
             PreparedBody::AeadMessages(_) => {
-                keys.encryption.as_ref().ok_or(Error::Rejected(
+                keys.encryption.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::ReconstructionCipherKey,
                     ),
@@ -130,7 +130,7 @@ impl PreparedContinuation {
                     || keys.extension.is_some()
             }
             PreparedBody::Messages(_) => {
-                keys.authentication.as_ref().ok_or(Error::Rejected(
+                keys.authentication.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::ReconstructionAuthenticationKey,
                     ),
@@ -138,7 +138,7 @@ impl PreparedContinuation {
                 keys.encryption.is_some() || keys.signature.is_some() || keys.extension.is_some()
             }
             PreparedBody::Dual(body) => {
-                keys.encryption.as_ref().ok_or(Error::Rejected(
+                keys.encryption.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::ReconstructionCipherKey,
                     ),
@@ -148,7 +148,7 @@ impl PreparedContinuation {
             }
         };
         if surplus {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::CheckpointDestinationRoles,
             )));
         }
@@ -211,7 +211,7 @@ pub(super) enum DestinationContinuation {
 impl DestinationContinuation {
     pub(super) fn bind(&mut self, keys: &mut BoundKeys) -> Result<()> {
         let Self::Prepared(prepared) = self else {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::DestinationContinuationAlreadyBound,
             )));
         };
@@ -248,7 +248,7 @@ fn finish_detached(result: &mut Continuation, record: &record::DetachedRecord<'_
         // A completed message process can contain zero messages. Only
         // classic digest/dual owners consume a first-row payload here.
         let first = || -> Result<record::Message<'_>> {
-            record.messages.iter().next().ok_or(Error::Rejected(
+            record.messages.iter().next().ok_or(Error::rejected(
                 crate::RejectionReason::Restoration(
                     crate::RestorationRejection::TerminalMessageAbsent,
                 ),
@@ -268,14 +268,14 @@ fn finish_detached(result: &mut Continuation, record: &record::DetachedRecord<'_
             OperationBody::Cipher(body) => body.set_terminal(),
             OperationBody::Dual(body) => body.set_terminal(
                 valid,
-                first()?.tag_or_signature.ok_or(Error::Rejected(
+                first()?.tag_or_signature.ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::TerminalAuthenticationAbsent,
                     ),
                 ))?,
             )?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::TerminalFamily,
                 )))
             }
@@ -283,7 +283,7 @@ fn finish_detached(result: &mut Continuation, record: &record::DetachedRecord<'_
         result
             .validation
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::TerminalReportAbsent,
             )))?
             .restore_terminal(record.descriptor.phase.name())?;
@@ -294,13 +294,13 @@ fn finish_detached(result: &mut Continuation, record: &record::DetachedRecord<'_
             OperationBody::AeadMessages(body) => body.joined_capacity()?,
             OperationBody::Dual(body) => body.joined_capacity()?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::DetachedReconstructionOwner,
                 )))
             }
         };
         if actual != record.capacity {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::DetachedReconstructedCapacity,
             )));
         }
@@ -337,7 +337,7 @@ fn check_keys(
             (Some(e), Some(a)) => a.check_checkpoint(e, profile, size)?,
             (None, None) => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::CheckpointDestinationRoles,
                 )))
             }
@@ -385,12 +385,12 @@ impl<'a> Recipe<'a> {
                 messages
                     .iter()
                     .next()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::SignatureMessageAbsent,
                     )))??
                     .params
                     .signature
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::SignatureParametersAbsent,
                     )))?
                     .mutates_key
@@ -438,7 +438,7 @@ impl<'a> Recipe<'a> {
         declarations: &'a [Option<&'a crate::MechanismExtension>],
     ) -> Result<Self> {
         if descriptor.family != Family::NativeMessages {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::GenericMessageReconstructionFamily,
             )));
         }
@@ -447,7 +447,7 @@ impl<'a> Recipe<'a> {
         let record =
             messages
                 .native()
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::GenericMessageArchiveBodyAbsent,
                 )))?;
         Ok(Self {
@@ -478,7 +478,7 @@ impl<'a> Recipe<'a> {
             )?;
         } else {
             if record.capture {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::CaptureRecordIsNotAnActiveCryptographicOperation,
                 )));
             }
@@ -491,7 +491,7 @@ impl<'a> Recipe<'a> {
             if capacity != record.capacity
                 || record.function.name() != record.descriptor.phase.name()
             {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::DetachedContinuationAssociation,
                 )));
             }
@@ -549,7 +549,7 @@ impl<'a> Recipe<'a> {
                 .messages
                 .len()
                 .checked_add(1)
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RecoveryValidationCapacity,
                 )))?;
             result.validation = Some(ValidationPlan::Fresh(maximum));
@@ -566,7 +566,7 @@ impl<'a> Recipe<'a> {
                     .transpose()?
                     .unwrap_or(0),
             )
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::ReconstructionMetadata,
             )))
     }
@@ -613,10 +613,8 @@ impl Unbound<'_> {
                     .transpose()?
                     .unwrap_or(0),
             )
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::ReconstructionMetadata,
             )))
     }
 }
-
-

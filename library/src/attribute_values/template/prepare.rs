@@ -58,7 +58,7 @@ impl<'a> Walk<'a> {
             // its own credit. It is freed before admitting the final graph.
             self.credit.cover_allocated(width)?;
             self.frames.try_reserve_exact(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::AttributeValues(
+                Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::TemplateTraversalAllocation,
                 ))
             })?;
@@ -73,14 +73,14 @@ impl<'a> Walk<'a> {
     }
 }
 fn bytes<T>(count: usize) -> Result<usize> {
-    count.checked_mul(size_of::<T>()).ok_or(Error::Rejected(
+    count.checked_mul(size_of::<T>()).ok_or(Error::rejected(
         crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::TemplateMetadataAccountingOverflow,
         ),
     ))
 }
 fn add(total: &mut usize, value: usize) -> Result<()> {
-    *total = total.checked_add(value).ok_or(Error::Rejected(
+    *total = total.checked_add(value).ok_or(Error::rejected(
         crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::TemplateAllocationAccountingOverflow,
         ),
@@ -98,7 +98,7 @@ fn measure(
     limits: AttributeTemplateLimits,
 ) -> Result<Measurement> {
     if limits.maximum_attributes == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+        return Err(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::TemplateRootDescriptorLimit,
         )));
     }
@@ -125,13 +125,13 @@ fn measure(
             continue;
         };
         if walk.frames.len() > limits.maximum_depth {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::TemplateReadDepthLimit,
             )));
         }
         add(&mut measured.nodes, 1)?;
         if measured.nodes > limits.maximum_attributes {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::TemplateReadDescriptorLimit,
             )));
         }
@@ -142,13 +142,13 @@ fn measure(
                 capacity,
             } => {
                 if attribute.layout() == AttributeLayout::Template {
-                    return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::TemplateValueNeedsChildDescriptors,
                     )));
                 }
                 add(&mut measured.values, *capacity)?;
                 if measured.values > limits.maximum_value_bytes {
-                    return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::TemplateReadValueLimit,
                     )));
                 }
@@ -159,7 +159,7 @@ fn measure(
             }
             TemplateAttributeSlot::Template { attribute, slots } => {
                 if attribute.layout() != AttributeLayout::Template {
-                    return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::FlatAttributeCannotOwnChildDescriptors,
                     )));
                 }
@@ -189,7 +189,7 @@ impl ReadCall {
     ) -> Result<(Self, Credit)> {
         let attribute = attribute.into();
         if attribute.layout() != AttributeLayout::Template {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::RootAttributeIsNotATemplate,
             )));
         }
@@ -211,7 +211,7 @@ impl ReadCall {
             prepaid.split(size_of::<TemplateAttributeTree>() + bytes::<Record>(measured.nodes)?)?;
         let mut records = Vec::new();
         records.try_reserve_exact(measured.nodes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::TemplateResultAllocation,
             ))
         })?;
@@ -284,7 +284,7 @@ impl ReadCall {
                         cursor = cursor
                             .checked_add(slots.len())
                             .filter(|n| *n <= measured.nodes)
-                            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                                 crate::AttributeValuesRejection::TemplateMeasuredChildRange,
                             )))?;
                         if !slots.is_empty() {
@@ -307,7 +307,7 @@ impl ReadCall {
             }
         }
         if cursor != measured.nodes {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::TemplateMeasuredCountChanged,
             )));
         }
@@ -348,5 +348,3 @@ impl ReadCall {
         Ok((call, prepaid))
     }
 }
-
-

@@ -61,7 +61,7 @@ pub(in crate::advanced) struct Pool {
 fn vector_bytes(count: usize) -> Result<usize> {
     count
         .checked_mul(size_of::<Option<Box<Node>>>())
-        .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::FragmentRetirementMetadataOverflow,
         )))
 }
@@ -72,7 +72,7 @@ impl Storage {
             .checked_add(usize::from(shadow))
             .and_then(|nodes| nodes.checked_mul(size_of::<Node>()))
             .and_then(|bytes| bytes.checked_add(vector_bytes(count).ok()?))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::FragmentRetirementAccounting,
             )))
     }
@@ -80,7 +80,7 @@ impl Storage {
     pub(in crate::advanced) fn allocate(count: usize, shadow: bool) -> Result<Self> {
         let mut inputs = Vec::new();
         inputs.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationOwnership(
+            Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::FragmentRetirementAllocation,
             ))
         })?;
@@ -98,7 +98,7 @@ impl Storage {
             .checked_add(usize::from(self.shadow))
             .and_then(|nodes| nodes.checked_mul(size_of::<Node>()))
             .and_then(|bytes| bytes.checked_add(vector_bytes(self.inputs.capacity()).ok()?))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::FragmentRetirementAccounting,
             )))
     }
@@ -131,7 +131,7 @@ impl Storage {
 
 impl Pool {
     pub(in crate::advanced) fn check(&self, count: usize, shadow_bytes: usize) -> Result<()> {
-        let end = self.next_input.checked_add(count).ok_or(Error::Rejected(
+        let end = self.next_input.checked_add(count).ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::FragmentRetirementCursor,
             ),
@@ -142,7 +142,7 @@ impl Pool {
             .map_or(true, |slots| slots.iter().any(Option::is_none))
             || shadow_bytes != 0 && self.shadow.is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::FragmentRetirementSlotAbsent,
             )));
         }

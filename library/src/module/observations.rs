@@ -87,7 +87,7 @@ pub struct NativeTokenInfo {
 
 fn slot_id(slot: u64) -> Result<CK_SLOT_ID> {
     CK_SLOT_ID::try_from(slot).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+        Error::rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::SlotIdentifierConversion,
         ))
     })
@@ -142,7 +142,7 @@ fn observe<T>(
 fn identifiers_to_u64(values: Vec<CK_ULONG>) -> Result<Vec<u64>> {
     let mut identifiers = Vec::new();
     identifiers.try_reserve_exact(values.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+        Error::rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::NativeIdentifierAllocation,
         ))
     })?;
@@ -156,13 +156,14 @@ impl Module {
     /// Query complete current module information through one `C_GetInfo`.
     /// This does not replace `info()` or change the selected function-table ABI.
     pub fn library_info(&self) -> Result<NativeLibraryInfo> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let raw = observe(
             self,
             None,
             crate::native::output::info(),
             "C_GetInfo",
             |native, out| {
-                let call = native.table.C_GetInfo.ok_or(Error::Rejected(
+                let call = native.table.C_GetInfo.ok_or(Error::rejected(
                     crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::CGetInfoUnavailable,
                     ),
@@ -188,8 +189,9 @@ impl Module {
     /// A list may change between sizing and filling; only a size-change refusal
     /// permits another bounded attempt. The result is not a selection snapshot.
     pub fn slot_ids(&self, token_present: bool) -> Result<Vec<u64>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let state = self.inner.read()?;
-        let call = state.native.table.C_GetSlotList.ok_or(Error::Rejected(
+        let call = state.native.table.C_GetSlotList.ok_or(Error::rejected(
             crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::CGetSlotListUnavailable,
             ),
@@ -213,6 +215,7 @@ impl Module {
     /// Read all slot fields through one `C_GetSlotInfo`, even for an empty slot.
     /// Slot existence and native errors are decided by the module.
     pub fn slot_info(&self, slot: u64) -> Result<NativeSlotInfo> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let slot = slot_id(slot)?;
         let raw = observe(
             self,
@@ -220,7 +223,7 @@ impl Module {
             crate::native::output::slot_info(),
             "C_GetSlotInfo",
             |native, out| {
-                let call = native.table.C_GetSlotInfo.ok_or(Error::Rejected(
+                let call = native.table.C_GetSlotInfo.ok_or(Error::rejected(
                     crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::CGetSlotInfoUnavailable,
                     ),
@@ -243,6 +246,7 @@ impl Module {
     /// Read all token fields through one `C_GetTokenInfo`. No discovery,
     /// mechanism query, session opening or cached-authority update is performed.
     pub fn token_info(&self, slot: u64) -> Result<NativeTokenInfo> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let slot = slot_id(slot)?;
         let raw = observe(
             self,
@@ -250,7 +254,7 @@ impl Module {
             crate::native::output::token_info(),
             "C_GetTokenInfo",
             |native, out| {
-                let call = native.table.C_GetTokenInfo.ok_or(Error::Rejected(
+                let call = native.table.C_GetTokenInfo.ok_or(Error::rejected(
                     crate::RejectionReason::TokenAdministration(
                         crate::TokenAdministrationRejection::CGetTokenInfoUnavailable,
                     ),
@@ -287,6 +291,7 @@ impl Module {
     /// filtering them through a Fe11 catalog. The caller's mechanism-count and
     /// discovery-attempt limits apply; order and repeated identifiers are kept.
     pub fn mechanism_ids(&self, slot: u64) -> Result<Vec<u64>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let slot = slot_id(slot)?;
         let observed;
         let state = self.inner.read()?;
@@ -295,7 +300,7 @@ impl Module {
             .native
             .table
             .C_GetMechanismList
-            .ok_or(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::CGetMechanismListUnavailable,
             )))?;
         let result = list(
@@ -319,9 +324,10 @@ impl Module {
     /// No prior discovery or membership check is required. Returned properties
     /// remain observations, not evidence that an operation will succeed.
     pub fn mechanism_info(&self, slot: u64, mechanism: u64) -> Result<MechanismInfo> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let slot = slot_id(slot)?;
         let mechanism = CK_MECHANISM_TYPE::try_from(mechanism).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::MechanismIdentifierConversion,
             ))
         })?;
@@ -331,7 +337,7 @@ impl Module {
             crate::native::output::mechanism_info(),
             "C_GetMechanismInfo",
             |native, out| {
-                let call = native.table.C_GetMechanismInfo.ok_or(Error::Rejected(
+                let call = native.table.C_GetMechanismInfo.ok_or(Error::rejected(
                     crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::CGetMechanismInfoUnavailable,
                     ),

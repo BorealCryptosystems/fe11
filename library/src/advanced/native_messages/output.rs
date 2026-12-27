@@ -9,7 +9,7 @@ impl NativeMessageOperation {
         &self,
         capacity: usize,
     ) -> Result<SignatureBufferRequest> {
-        let request = self.buffer_request().ok_or(Error::Rejected(
+        let request = self.buffer_request().ok_or(Error::rejected(
             crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageIsNotWaitingForOutput,
             ),
@@ -30,7 +30,7 @@ impl NativeMessageOperation {
     ) -> Result<Option<Buffer>> {
         self.output_preparation(capacity)?;
         if output.capacity() != self.output_storage_bytes(capacity)? {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessagePreparedOutputWidth,
             )));
         }
@@ -43,12 +43,12 @@ impl NativeMessageOperation {
         let MessageOutput::Sign(Some(target)) = &mut self
             .messages
             .get_mut(call.message)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageOutputRowAbsent,
             )))?
             .output
         else {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageSigningOutputAbsent,
             )));
         };

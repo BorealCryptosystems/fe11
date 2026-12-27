@@ -117,7 +117,7 @@ impl MechanismExtension {
         operation: ExtensionOperation,
     ) -> Result<()> {
         if !Weak::ptr_eq(&self.owner, &Arc::downgrade(inner)) || self.operation != operation {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::MechanismExtensionModuleFunctionMismatch,
                 ),
@@ -209,8 +209,9 @@ impl crate::Module {
         operation: ExtensionOperation,
         mutates_key: bool,
     ) -> Result<MechanismExtension> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mechanism = CK_MECHANISM_TYPE::try_from(mechanism).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MechanismExtensions(
+            Error::rejected(crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::ExtensionMechanismAbiWidth,
             ))
         })?;
@@ -219,7 +220,7 @@ impl crate::Module {
             ExtensionOperation::Digest | ExtensionOperation::DigestMultipart
         ) && mutates_key
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::DigestExtensionHasNoKey,
                 ),
@@ -236,7 +237,7 @@ impl crate::Module {
                     ExtensionOperation::Decrypt | ExtensionOperation::UnwrapKey
                 ))
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::RatchetMechanismFunctionMismatch,
                 ),
@@ -565,16 +566,18 @@ impl crate::Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.execute_extension_with_diagnostics(
+        (self.execute_extension_with_diagnostics(
             request,
             input,
             limits,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -609,16 +612,18 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.execute_extension_with_diagnostics(
+        (self.session.execute_extension_with_diagnostics(
             request,
             input,
             limits,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -657,3 +662,7 @@ impl ExtensionParameterOutputs {
         self.provenance
     }
 }
+
+crate::owners::identify_by!(ExtensionResult, bytes);
+
+crate::owners::delivers!(ExtensionResult, bytes);

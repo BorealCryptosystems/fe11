@@ -23,6 +23,8 @@ mod kem_coefficient_support;
 mod kem_coefficients;
 #[path = "local/kem_parameters.rs"]
 mod kem_parameters;
+#[path = "local/key_binding.rs"]
+mod key_binding;
 #[path = "local/montgomery_spki.rs"]
 mod montgomery_spki;
 #[path = "local/pqc_parameters.rs"]
@@ -31,6 +33,8 @@ mod pqc_parameters;
 mod prepared_digests;
 #[path = "local/representation_guards.rs"]
 mod representation_guards;
+#[path = "local/resource_owners.rs"]
+mod resource_owners;
 #[path = "local/spki_parameters.rs"]
 mod spki_parameters;
 

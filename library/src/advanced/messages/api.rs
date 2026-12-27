@@ -17,6 +17,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(pss_profile())?;
         self.start_pss_messages(
@@ -43,6 +44,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(pss_profile())?;
         self.start_pss_messages(
@@ -70,6 +72,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(parameters)?;
         self.start_pss_messages(
@@ -97,6 +100,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let bits = key.message_pss_bits(parameters)?;
         self.start_pss_messages(
@@ -170,6 +174,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_mac_messages(key, messages, None, route, limits)
     }
@@ -188,6 +193,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_mac_messages(key, messages, Some(expected), route, limits)
     }
@@ -210,7 +216,7 @@ impl AdvancedSession {
             limits,
             self.session.inner.crypto_options.limits,
         )?;
-        let output_length = key.algorithm.mac_length().ok_or(Error::Rejected(
+        let output_length = key.algorithm.mac_length().ok_or(Error::rejected(
             crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageHmacKeyRequired,
             ),
@@ -247,7 +253,7 @@ impl AdvancedSession {
             state
                 .native
                 .messages
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::MessageInterfaceUnavailable,
                 )))?;
         let available = if verify {
@@ -266,7 +272,7 @@ impl AdvancedSession {
                 }
         };
         if !available {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageFunctionsUnavailable,
             )));
         }
@@ -289,7 +295,7 @@ impl AdvancedSession {
         crate::session::SessionAccess<'_>,
         [Option<crate::registry::ReadPermit>; 1],
     )> {
-        let maximum = messages.len().checked_add(1).ok_or(Error::Rejected(
+        let maximum = messages.len().checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ValidationReportLength,
             ),
@@ -304,7 +310,7 @@ impl AdvancedSession {
             .request_bytes()?
             .checked_add(preparation::Shell::allocation_bytes())
             .and_then(|n| n.checked_add(validation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageOperationStorageSize,
             )))?;
         let ((body, cancel, validation), access, readers) =
@@ -324,7 +330,7 @@ impl AdvancedSession {
                     .allocated_bytes()?
                     .checked_add(validation_actual)
                     .and_then(|n| n.checked_add(preparation::Shell::allocation_bytes()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::MessageOperationStorageSize,
                     )))?;
                 if actual > total {
@@ -358,7 +364,7 @@ impl AdvancedSession {
     ) -> Result<OperationTicket> {
         let s = admission.access();
         if !s.owns_session(&self.session) {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::ForeignOperationLeaseAdmission,
             )));
         }

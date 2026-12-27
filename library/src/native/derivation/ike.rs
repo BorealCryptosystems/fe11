@@ -127,7 +127,7 @@ impl<'a> IkeStorage<'a> {
             .1
             .allocated_bytes()?
             .checked_add(self.second.1.allocated_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::IkeParameterAccounting,
             )))
     }
@@ -168,7 +168,7 @@ impl Ike {
         bounds::ck_length(b)?;
         a.checked_add(b)
             .and_then(|n| n.checked_mul(2))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::IkeParameterAccounting,
             )))
     }

@@ -212,6 +212,7 @@ pub(super) fn execute<W: Write>(
                                 RejectionReason::ObjectCreation(
                                     ObjectCreationRejection::CreatingSessionClosed,
                                 ),
+                                _,
                             ))) => (),
                             Err(error) => return Err(error),
                             Ok(()) => return Err(Failure::Oracle("data_alias_survived_creator")),

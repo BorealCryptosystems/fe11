@@ -48,7 +48,7 @@ impl PublicDerStorage {
     pub(crate) fn allocate(length: usize) -> Result<Self> {
         let mut bytes = Vec::new();
         bytes.try_reserve_exact(length).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerAllocation,
             ))
         })?;
@@ -67,28 +67,28 @@ impl PublicDerStorage {
         credit: crate::symmetric::memory::Credit,
     ) -> Result<PublicDer> {
         let length = usize::try_from(value.encoded_len().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerLength,
             ))
         })?)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerWidth,
             ))
         })?;
         if length > self.bytes.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerAllocation,
             )));
         }
         self.bytes.resize(length, 0);
         let encoded = value.encode_to_slice(&mut self.bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerEncoding,
             ))
         })?;
         if encoded.len() != length {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerLength,
             )));
         }
@@ -104,7 +104,7 @@ impl PublicDerStorage {
         prepaid: &mut crate::symmetric::memory::Credit,
     ) -> Result<PublicDer> {
         if source.len() > self.bytes.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerAllocation,
             )));
         }
@@ -168,7 +168,7 @@ impl PublicDerCandidate {
         let mut bytes = need
             .length
             .checked_mul(if need.transport { 3 } else { 1 })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerWidth,
             )))?;
         loop {
@@ -198,7 +198,7 @@ impl PublicDerCandidate {
                 actual = actual
                     .checked_add(public.allocated())
                     .and_then(|n| n.checked_add(private.allocated()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::PublicDerWidth,
                     )))?;
             }
@@ -221,17 +221,17 @@ impl PublicDerCandidate {
 
     pub(crate) fn encode(self, value: &impl Encode) -> Result<PublicDerSet> {
         let length = usize::try_from(value.encoded_len().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerLength,
             ))
         })?)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerWidth,
             ))
         })?;
         if length != self.need.length {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionPreparationChanged,
             )));
         }
@@ -301,63 +301,63 @@ pub(crate) fn bit_length(bytes: &[u8]) -> Result<usize> {
         .len()
         .checked_mul(8)
         .and_then(|bits| bits.checked_sub(bytes[0].leading_zeros() as usize))
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::UnsignedIntegerBitLength,
         )))
 }
 /// Decode canonical public material without imposing a mathematical key policy.
 pub(crate) fn rsa_der(spki_der: &[u8]) -> Result<RsaPublic<'_>> {
     if spki_der.is_empty() {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::SpkiSize,
             ),
         ));
     }
     let spki = SubjectPublicKeyInfoRef::from_der(spki_der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::RsaSpkiDer,
         ))
     })?;
     if !super::canonical::matches(&spki, spki_der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::RsaSpkiEncoding,
         ))
     })? {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::NoncanonicalRsaSpki,
         )));
     }
     if spki.algorithm.oid != ObjectIdentifier::new_unwrap("1.2.840.113549.1.1.1") {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::RsaSpkiAlgorithm,
         )));
     }
     spki.algorithm
         .parameters
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::RsaNullParametersRequired,
         )))?
         .decode_as::<Null>()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::RsaParameters,
             ))
         })?;
-    let raw = spki.subject_public_key.as_bytes().ok_or(Error::Rejected(
+    let raw = spki.subject_public_key.as_bytes().ok_or(Error::rejected(
         crate::RejectionReason::KeyEncoding(crate::KeyEncodingRejection::RsaUnusedBits),
     ))?;
     let key = RsaDer::from_der(raw).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::RsaPublicDer,
         ))
     })?;
     if !super::canonical::matches(&key, raw).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::RsaPublicEncoding,
         ))
     })? {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::NoncanonicalRsaPublicKey,
         )));
     }

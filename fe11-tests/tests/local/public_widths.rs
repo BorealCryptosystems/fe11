@@ -30,9 +30,10 @@ fn secret_bytes_reject_the_first_unrepresentable_allocation() {
     let length = isize::MAX as usize + 1;
     assert!(matches!(
         SecretBytes::new(length),
-        Err(Error::Rejected(RejectionReason::RandomGeneration(
-            RandomGenerationRejection::SecretBufferAllocation
-        )))
+        Err(Error::Rejected(
+            RejectionReason::RandomGeneration(RandomGenerationRejection::SecretBufferAllocation),
+            _
+        ))
     ));
 }
 
@@ -49,6 +50,6 @@ fn plaintext_rejects_the_first_unrepresentable_length() {
         RejectionReason::KeyTransport(KeyTransportRejection::OaepPlaintextAllocation)
     };
     assert!(
-        matches!(SecretPlaintext::new(length), Err(Error::Rejected(actual)) if actual == expected)
+        matches!(SecretPlaintext::new(length), Err(Error::Rejected(actual, _)) if actual == expected)
     );
 }

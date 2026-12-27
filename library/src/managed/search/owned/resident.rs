@@ -64,7 +64,7 @@ impl Storage {
                     .checked_mul(size_of::<CK_OBJECT_HANDLE>())
                     .and_then(|batch| n.checked_add(batch))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStorageSize,
             )))
     }
@@ -77,7 +77,7 @@ impl Storage {
         batch
             .try_reserve_exact(plan.batch_size.get())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchBatchAllocation,
                 ))
             })?;
@@ -100,7 +100,7 @@ impl Storage {
                     .checked_mul(size_of::<CK_OBJECT_HANDLE>())
                     .and_then(|batch| n.checked_add(batch))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStorageSize,
             )))
     }
@@ -126,7 +126,7 @@ impl Storage {
         let storage =
             candidate
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchPreparationAlreadyConsumed,
                 )))?;
         let call_bytes = (size_of::<SearchCall>() - size_of::<OwnedTemplate>()
@@ -136,11 +136,11 @@ impl Storage {
                 .batch
                 .capacity()
                 .checked_mul(size_of::<CK_OBJECT_HANDLE>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchStorageSize,
                 )))?,
         )
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::SearchStorageSize,
         )))?;
         let template_bytes = storage.template.allocated_bytes()?;
@@ -175,7 +175,7 @@ impl NativeStorage {
         bounds::ck_length(plan.batch_size.get())?;
         Self::bytes(plan.batch_size.get())?
             .checked_add(template)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStorageSize,
             )))
     }
@@ -188,7 +188,7 @@ impl NativeStorage {
                         + crate::error::CompletionStorage::allocation_bytes(),
                 )
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStorageSize,
             )))
     }
@@ -197,7 +197,7 @@ impl NativeStorage {
         batch
             .try_reserve_exact(plan.batch_size.get())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::NativeSearchBatchAllocation,
                 ))
             })?;
@@ -258,7 +258,7 @@ impl SearchOwner {
     }
     pub(crate) fn attach(&mut self, candidate: super::super::SearchCandidate) -> Result<()> {
         if self.need()? != Some(candidate.need()) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchContinuationChanged,
             )));
         }
@@ -266,7 +266,7 @@ impl SearchOwner {
     }
     pub(crate) fn into_collection(self) -> Result<SearchCollection> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchIncomplete,
             )));
         }
@@ -275,7 +275,7 @@ impl SearchOwner {
     /// Read metadata only while preparing publication of the resident results.
     pub(crate) fn completed_len(&self) -> Result<usize> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchIncomplete,
             )));
         }
@@ -284,7 +284,7 @@ impl SearchOwner {
     /// Inspect a completed selection while the collection remains resident.
     pub(crate) fn selected(&self, index: usize) -> Result<Option<CK_OBJECT_HANDLE>> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchIncomplete,
             )));
         }
@@ -292,7 +292,7 @@ impl SearchOwner {
     }
     fn context(&self, session: &Session, access: &SessionAccess<'_>) -> Result<()> {
         if !access.owns_session(session) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchAccessOwner,
             )));
         }
@@ -311,17 +311,17 @@ impl SearchOwner {
     }
     pub(crate) fn check_functions(access: &SessionAccess<'_>) -> Result<()> {
         if access.native.table.C_FindObjectsInit.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CFindObjectsInitUnavailable,
             )));
         }
         if access.native.table.C_FindObjects.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CFindObjectsUnavailable,
             )));
         }
         if access.native.table.C_FindObjectsFinal.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CFindObjectsFinalUnavailable,
             )));
         }
@@ -351,7 +351,7 @@ impl SearchOwner {
             Phase::Find => "C_FindObjects",
             Phase::Final => "C_FindObjectsFinal",
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchDispatchPhase,
                 )))
             }
@@ -414,7 +414,7 @@ impl SearchOwner {
                 name,
                 crate::native_return::effect_uncertain(rv),
             )
-            .and(Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .and(Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchOutcomeUncertain,
             ))));
         }
@@ -439,7 +439,7 @@ impl SearchOwner {
                 .bind(name)
                 .boundary_failure(
                     rv,
-                    Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::SearchTemplateOrCapacityChanged,
                     )),
                 ));
@@ -518,7 +518,7 @@ impl SearchOwner {
     ) -> Result<()> {
         self.context(session, access)?;
         if !matches!(self.phase, Phase::Init) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamAlreadyInitialized,
             )));
         }
@@ -542,7 +542,7 @@ impl SearchOwner {
     pub(crate) fn stream_batch_len(&self) -> Result<usize> {
         match self.phase {
             Phase::Batch(count) => Ok(count),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamBatchUnavailable,
             ))),
         }
@@ -551,13 +551,13 @@ impl SearchOwner {
     pub(crate) fn stream_handle(&self, index: usize) -> Result<CK_OBJECT_HANDLE> {
         let count = self.stream_batch_len()?;
         if index >= count {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamIndexOutsideBatch,
             )));
         }
         let handle = self.call.batch[index];
         if handle == CK_INVALID_HANDLE {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InvalidSearchResultHandle,
             )));
         }
@@ -568,7 +568,7 @@ impl SearchOwner {
     /// published. A zero batch must go through finish, never another Find.
     pub(crate) fn acknowledge_stream_batch(&mut self) -> Result<()> {
         if self.stream_batch_len()? == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::EmptySearchBatchRequiresFinalization,
             )));
         }
@@ -596,7 +596,7 @@ impl SearchOwner {
                 }
                 Phase::Complete => return Ok(()),
                 Phase::InFlight | Phase::Uncertain => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::SearchOutcomeUncertain,
                     )))
                 }
@@ -609,7 +609,7 @@ impl SearchOwner {
         match self.phase {
             Phase::Init | Phase::Complete => Ok(()),
             Phase::InFlight | Phase::Uncertain => {
-                Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchOutcomeUncertain,
                 )))
             }
@@ -632,7 +632,7 @@ impl SearchOwner {
 }
 fn collection_error(error: CollectionError) -> Error {
     match error {
-        CollectionError::Malformed => Error::Rejected(crate::RejectionReason::KeyAdmission(
+        CollectionError::Malformed => Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::InvalidOrRepeatedObjectHandle,
         )),
         CollectionError::Local(error) => error,

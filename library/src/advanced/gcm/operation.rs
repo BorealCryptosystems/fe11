@@ -39,7 +39,7 @@ impl AeadMessageOperation {
             (false, AeadStep::Finish) => "C_MessageEncryptFinal",
             (true, AeadStep::Finish) => "C_MessageDecryptFinal",
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageNotActive,
                 )))
             }

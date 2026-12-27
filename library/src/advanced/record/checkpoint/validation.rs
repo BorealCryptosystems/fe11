@@ -13,7 +13,7 @@ impl Descriptor {
         limits: Limits,
     ) -> Result<Option<usize>> {
         if self.family == Family::NativeMessages {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::GenericMessageAsynchronousModeUnavailable,
                 ),
@@ -21,19 +21,19 @@ impl Descriptor {
         }
         messages.require_typed()?;
         if self.family.is_cipher() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::NativeBlockCipherAsynchronousModeUnavailable,
             )));
         }
         if self.family.is_recover() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
                 ),
             ));
         }
         if self.family == Family::MessageEncrypt {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::GcmMessageEncryptionDetachmentDeferred,
                 ),
@@ -46,7 +46,7 @@ impl Descriptor {
                     messages
                         .iter()
                         .last()
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::DetachedActiveMessageAbsent,
                         )))??
                         .expected,
@@ -73,7 +73,7 @@ impl Descriptor {
                             Err(e) => Some(Err(e)),
                             _ => None,
                         })
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::DetachedActiveMessageAbsent,
                         )))??;
                     Some(
@@ -83,7 +83,7 @@ impl Descriptor {
                             m.expected.max(1)
                         })
                         .checked_sub(m.produced)
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::CheckpointFormat(
                                 crate::CheckpointFormatRejection::DetachedOutputProgression,
                             ),
@@ -104,7 +104,7 @@ impl Descriptor {
                             Err(error) => Some(Err(error)),
                             _ => None,
                         })
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::DetachedActiveMessageAbsent,
                         )))??;
                     let terminal = phase == "C_SignMessage"
@@ -120,7 +120,7 @@ impl Descriptor {
             | Family::DecryptDigest
             | Family::SignEncrypt
             | Family::DecryptVerify => {
-                let m = messages.iter().next().ok_or(Error::Rejected(
+                let m = messages.iter().next().ok_or(Error::rejected(
                     crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::DetachedMessageAbsent,
                     ),
@@ -133,7 +133,7 @@ impl Descriptor {
                 };
                 if matches!(phase_kind, PhaseKind::Update | PhaseKind::CipherFinal) {
                     let input = m.fragments.iter().try_fold(0usize, |n, b| {
-                        n.checked_add(b?.len()).ok_or(Error::Rejected(
+                        n.checked_add(b?.len()).ok_or(Error::rejected(
                             crate::RejectionReason::CheckpointFormat(
                                 crate::CheckpointFormatRejection::DetachedInputLength,
                             ),
@@ -143,7 +143,7 @@ impl Descriptor {
                         input
                             .checked_add(32)
                             .and_then(|n| n.checked_sub(m.produced))
-                            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                            .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                                 crate::CheckpointFormatRejection::DetachedOutputCapacity,
                             )))?,
                     )
@@ -161,14 +161,14 @@ impl Descriptor {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::DetachedCryptographicFamily,
                 )))
             }
         };
         if let Some(n) = capacity {
             if n > limits.bytes {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::DetachedOutputCeiling,
                 )));
             }
@@ -187,7 +187,7 @@ impl Descriptor {
         if let Some(state) = messages.aead_batch() {
             state.validate(self, messages, false)?;
             if state.output.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecoveryCannotRetainANativeCapacityCall,
                 )));
             }
@@ -196,7 +196,7 @@ impl Descriptor {
             || messages.output().is_some()
             || messages.stream().is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecoveryFamilyOrOutputContinuation,
             )));
         }
@@ -206,12 +206,12 @@ impl Descriptor {
             let m = m?;
             self.message(&m, limits, messages.aead_row_layout(index)?)?;
             if m.state == MessageState::Engaged {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecoveryUnauthenticatedProgression,
                 )));
             }
             if route.is_some_and(|prior| prior != m.route) {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecoveryMixedRoutes,
                 )));
             }
@@ -246,7 +246,7 @@ impl Descriptor {
             || self.input.progress.key_inputs != 0
             || self.input.progress.delivered_bytes != 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordBufferedMessageInputState,
             )));
         }
@@ -270,7 +270,7 @@ impl Descriptor {
             for fragment in message.fragments.iter().take(accepted_fragments) {
                 bytes = bytes
                     .checked_add(fragment?.len() as u128)
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordMessageByteCounter,
                     )))?;
             }
@@ -280,23 +280,23 @@ impl Descriptor {
                 (MessageRoute::Multipart, MessageState::Finished) => message.fragments.len().max(1),
                 (MessageRoute::Multipart, MessageState::Engaged) => message.next_fragment,
                 (MessageRoute::Single, MessageState::Engaged) => {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordSingleMessageProgress,
                     )))
                 }
             };
             submissions = submissions
                 .checked_add(u64::try_from(completed).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordMessageSubmissionWidth,
                     ))
                 })?)
-                .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordMessageSubmissionCounter,
                 )))?;
             output = output
                 .checked_add(message.produced as u128)
-                .ok_or(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                .ok_or(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordMessageOutputCounter,
                 )))?;
         }
@@ -310,12 +310,12 @@ impl Descriptor {
         // validate_mode checked the output continuation's family and phase.
         let retained_data = detached_data || messages.output().is_some();
         if self.input.retained_submission != retained_data {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordRetainedMessageSubmission,
             )));
         }
         if retained_data {
-            submissions = submissions.checked_add(1).ok_or(Error::Rejected(
+            submissions = submissions.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordMessageSubmissionCounter,
                 ),
@@ -325,7 +325,7 @@ impl Descriptor {
             || self.input.progress.input_bytes != bytes
             || self.input.progress.output_bytes != output
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordMessageProgressMismatch,
             )));
         }
@@ -342,7 +342,7 @@ impl Descriptor {
     ) -> Result<()> {
         if self.family == Family::NativeMessages {
             if detached {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::GenericMessageAsynchronousModeUnavailable,
                     ),
@@ -350,14 +350,14 @@ impl Descriptor {
             }
             return messages
                 .native()
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::GenericMessageArchiveBodyAbsent,
                 )))?
                 .validate_sections(self, keys, validation);
         }
         if let Some(aead) = messages.aead() {
             if detached {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::CallerFedAeadAsynchronousModeUnavailable,
                 )));
             }
@@ -376,19 +376,19 @@ impl Descriptor {
         for message in messages.iter() {
             let message = message?;
             if self.family != Family::Digest && message.params.digest_output.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::DigestOutputOnAnotherFamily,
                 )));
             }
             if !self.family.is_cipher() && message.params.cipher_extension.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::CipherGraphOnAnotherRecordFamily,
                 )));
             }
         }
         if self.family == Family::Signature {
             if detached {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::SignatureAsynchronousModeUnavailable,
                     ),
@@ -398,7 +398,7 @@ impl Descriptor {
         }
         for message in messages.iter() {
             if message?.params.signature.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::SignatureParametersOnAnotherFamily,
                 )));
             }
@@ -406,18 +406,18 @@ impl Descriptor {
         if self.digest_bits.is_some()
             && (self.family != Family::Digest || self.cipher_options.is_some())
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::DigestParametersOnAnotherRecordFamily,
             )));
         }
         if !self.family.is_cipher() && self.cipher_options.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::CipherOptionsOnAnotherRecordFamily,
             )));
         }
         if self.family.is_cipher() {
             if detached {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::NativeBlockCipherAsynchronousModeUnavailable,
                 )));
             }
@@ -427,7 +427,7 @@ impl Descriptor {
         }
         if self.family.is_recover() {
             if detached {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
                     ),
@@ -447,11 +447,11 @@ impl Descriptor {
         if self.carried_messages > messages.len()
             || self.carried_messages != 0 && self.family != Family::MessageDecrypt
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordCarriedPrefix,
             )));
         }
-        let first = messages.iter().next().ok_or(Error::Rejected(
+        let first = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordEmptyOperation,
             ),
@@ -470,7 +470,7 @@ impl Descriptor {
             Family::CipherEncrypt => "C_EncryptInit",
             Family::CipherDecrypt => "C_DecryptInit",
             Family::Signature | Family::NativeMessages => {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::NativeSignatureValidationDispatch,
                 )));
             }
@@ -484,7 +484,7 @@ impl Descriptor {
             self.validate_message_progress(messages, detached, None)?;
         }
         if (self.family == Family::Digest || self.dual()) && messages.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordClassicBatch,
             )));
         }
@@ -493,13 +493,13 @@ impl Descriptor {
         for (index, message) in messages.iter().enumerate() {
             let m = message?;
             if index < self.carried_messages && m.state != MessageState::Finished {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordCarriedMessageUnfinished,
                 )));
             }
             self.message(&m, limits, messages.aead_row_layout(index)?)?;
             if m.route != first.route {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordMixedRoutes,
                 )));
             }
@@ -511,7 +511,7 @@ impl Descriptor {
                     || m.residual_start != 0
                     || m.residual_length != 0)
             {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordInitialProgression,
                 )));
             }
@@ -523,25 +523,25 @@ impl Descriptor {
                         MessageState::Engaged
                     }
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordInactiveClassicOperation,
                     )));
                 }
                 match phase {
                     PhaseKind::SingleOrBegin if m.next_fragment != 0 || m.produced != 0 => {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordSingleDigestProgression,
                         )))
                     }
                     PhaseKind::Update
                         if m.next_fragment >= m.fragments.len().max(usize::from(self.dual())) =>
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordUpdateProgression,
                         )))
                     }
                     PhaseKind::CipherInit if m.next_fragment != 0 || m.produced != 0 => {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordCipherInitProgression,
                         )))
                     }
@@ -551,7 +551,7 @@ impl Descriptor {
                     | PhaseKind::AuthenticationFinal
                         if m.next_fragment != m.fragments.len() =>
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordFinalProgression,
                         )))
                     }
@@ -583,13 +583,13 @@ impl Descriptor {
                             PhaseKind::Update | PhaseKind::CipherInit | PhaseKind::CipherFinal
                         ) && (m.residual_start != 0 || m.residual_length != 0)
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordDualActiveState,
                         )));
                     }
                     if matches!(phase, PhaseKind::Residual | PhaseKind::AuthenticationFinal) {
                         let input = m.fragments.iter().try_fold(0usize, |n, b| {
-                            n.checked_add(b?.len()).ok_or(Error::Rejected(
+                            n.checked_add(b?.len()).ok_or(Error::rejected(
                                 crate::RejectionReason::CheckpointFormat(
                                     crate::CheckpointFormatRejection::RecordInputLength,
                                 ),
@@ -605,7 +605,7 @@ impl Descriptor {
                             || m.produced > max
                             || m.residual_start.checked_add(m.residual_length) != Some(m.produced)
                         {
-                            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                                 crate::CheckpointFormatRejection::RecordFinalizedCipherLength,
                             )));
                         }
@@ -621,7 +621,7 @@ impl Descriptor {
                         && (m.state != MessageState::Engaged
                             || m.next_fragment >= m.fragments.len().max(1))
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordActiveMessagePhase,
                     )));
                 }
@@ -634,12 +634,12 @@ impl Descriptor {
                 && self.family == Family::MessageDecrypt
                 && self.carried_messages == messages.len())
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordBatchFinalPhase,
             )));
         }
         if self.validation_requested && validation.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordRequiredValidationAbsent,
             )));
         }
@@ -649,27 +649,27 @@ impl Descriptor {
             } else if self.dual() {
                 2
             } else {
-                messages.len().checked_add(1).ok_or(Error::Rejected(
+                messages.len().checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordValidationCapacity,
                     ),
                 ))?
             };
             if v.maximum() != maximum {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordValidationOwnerCapacity,
                 )));
             }
             let mut observations = v.iter();
             if self.dual() && matches!(phase, PhaseKind::Residual | PhaseKind::AuthenticationFinal)
             {
-                let o = observations.next().ok_or(Error::Rejected(
+                let o = observations.next().ok_or(Error::rejected(
                     crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordMissingCipherObservation,
                     ),
                 ))??;
                 if o.function != self.cipher_final() || o.message_index.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordCipherObservationAssociation,
                     )));
                 }
@@ -686,20 +686,20 @@ impl Descriptor {
                     _ => unreachable!(),
                 };
                 for i in self.carried_messages..finished {
-                    let o = observations.next().ok_or(Error::Rejected(
+                    let o = observations.next().ok_or(Error::rejected(
                         crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordMissingMessageObservation,
                         ),
                     ))??;
                     if o.function != name || o.message_index != Some(i) {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordMessageObservationAssociation,
                         )));
                     }
                 }
             }
             if observations.next().is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordUnexpectedValidationObservation,
                 )));
             }

@@ -57,9 +57,12 @@ fn check(owner: &RuntimeOwner, config: &Configuration) -> std::result::Result<()
         });
     }
     match second {
-        Err(Error::Rejected(RejectionReason::ExternalExecution(
-            ExternalExecutionRejection::ForeignEventAlreadyIssued,
-        ))) => Ok(()),
+        Err(Error::Rejected(
+            RejectionReason::ExternalExecution(
+                ExternalExecutionRejection::ForeignEventAlreadyIssued,
+            ),
+            _,
+        )) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("foreign_event_second_dispatch_accepted")),
     }

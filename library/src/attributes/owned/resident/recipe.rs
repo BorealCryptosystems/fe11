@@ -94,7 +94,7 @@ impl Recipe<'_> {
         if matches!(self, Self::Controls(_) | Self::Required { .. }) {
             for index in 0..count {
                 if (0..index).any(|previous| self.field(previous) == self.field(index)) {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::DuplicateAttribute,
                     )));
                 }

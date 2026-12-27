@@ -36,7 +36,7 @@ impl Store {
     pub(crate) fn including(additional: usize) -> Result<usize> {
         additional
             .checked_add(Self::allocation_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionLifecycleStorageAccounting,
             )))
     }
@@ -87,7 +87,7 @@ impl Store {
                         Ok(false) => Attempt::Acquired(LoanClaim {
                             entry: entry.clone(),
                         }),
-                        _ => Attempt::Occupied(crate::BusyReason::SessionLifecycle(
+                        _ => Attempt::occupied(crate::BusyReason::SessionLifecycle(
                             crate::SessionLifecycleBusy::SessionLifecycleDiagnostic,
                         )),
                     },
@@ -137,7 +137,7 @@ impl Loan {
             .primary
             .take()
             .map(|storage| storage.bind(function))
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::LifecycleDiagnosticAlreadyConsumed,
             )))
     }
@@ -147,7 +147,7 @@ impl Loan {
         function: &'static str,
     ) -> Result<(CompletionDiagnostic, CompletionDiagnostic)> {
         let primary = self.completion(function)?;
-        let secondary = self.slots.secondary.take().ok_or(Error::Rejected(
+        let secondary = self.slots.secondary.take().ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::LifecycleSecondaryDiagnosticAlreadyConsumed,
             ),

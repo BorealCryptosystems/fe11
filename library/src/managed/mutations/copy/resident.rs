@@ -173,7 +173,7 @@ impl CopyOwner {
         destination: crate::DestinationReport,
         mutation: crate::ObjectMutationReport,
     ) -> Result<Phase> {
-        let initial = self.future.admission.take().ok_or(Error::Rejected(
+        let initial = self.future.admission.take().ok_or(Error::rejected(
             crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyAdmissionPreparationAbsent,
             ),
@@ -181,7 +181,7 @@ impl CopyOwner {
         let permit =
             self.permit
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyPublicationQuotaTransferred,
                 )))?;
         let content = std::mem::replace(&mut self.content, crate::ContentObservation::NotRequested);
@@ -200,7 +200,7 @@ impl CopyOwner {
         let read = read.retain_native(
             self.publication
                 .identity()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyNativeLifetimeAbsent,
                 )))?
                 .clone(),
@@ -243,7 +243,7 @@ impl CopyOwner {
                 }
                 Phase::Class { read, .. } | Phase::After { read, .. } => {
                     let NativeCopy::Created(created) = &self.native else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                             crate::ObjectCopyRejection::CopyOutputAbsent,
                         )));
                     };
@@ -258,7 +258,7 @@ impl CopyOwner {
                 }
                 Phase::NeedDestination(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                         crate::ObjectCopyRejection::CopyStopped,
                     )))
                 }
@@ -334,7 +334,7 @@ impl CopyOwner {
                     self.admit(destination, before.finish_observed(values)?)?
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                         crate::ObjectCopyRejection::CopyCompletionPhase,
                     )))
                 }
@@ -344,7 +344,7 @@ impl CopyOwner {
     fn created(&self) -> Result<CK_OBJECT_HANDLE> {
         match &self.native {
             NativeCopy::Created(created) => Ok(created.handle),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyOutputAbsent,
             ))),
         }
@@ -378,7 +378,7 @@ impl CopyOwner {
         let NativeCopy::Prepared { call, mut creation } =
             std::mem::replace(&mut self.native, NativeCopy::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyAlreadyDispatched,
             )));
         };
@@ -401,7 +401,7 @@ impl CopyOwner {
             self.created()?,
             self.permit
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyPublicationQuotaAbsent,
                 )))?,
         )
@@ -449,7 +449,7 @@ impl CopyOwner {
             read,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyIncomplete,
             )));
         };

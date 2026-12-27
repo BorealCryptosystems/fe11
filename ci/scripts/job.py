@@ -72,7 +72,7 @@ def build(job):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("build", "native-kit"))
-    parser.add_argument("--rust", choices=("1.87.0", "1.100.0"), required=True)
+    parser.add_argument("--rust", choices=("1.87.0", "1.100.0", "1.101.0"), required=True)
     parser.add_argument("--root", type=Path, required=True)
     args = parser.parse_args()
     if not args.root.is_absolute():

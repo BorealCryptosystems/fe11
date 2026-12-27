@@ -46,7 +46,7 @@ impl Session {
         // Both stable allocation payloads are counted; allocator overhead is not.
         let bytes = size_of::<SizeOutput>()
             .checked_add(SessionFrame::<'_, SizeOutput>::allocation_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ObjectSizeMetadataAccountingOverflow,
             )))?;
         let epoch = self.snapshot.authentication_stamp();
@@ -60,7 +60,7 @@ impl Session {
                 let total = bytes
                     .checked_add(overhead)
                     .and_then(|n| n.checked_add(CompletionStorage::allocation_bytes()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::ObjectSizeAggregateAccountingOverflow,
                     )))?;
                 let mut credit =
@@ -77,7 +77,7 @@ impl Session {
         )?;
         let object_handle = self.managed_handle(&access, object)?;
         let session_handle = self.entry(&access)?.handle;
-        let call = access.native.table.C_GetObjectSize.ok_or(Error::Rejected(
+        let call = access.native.table.C_GetObjectSize.ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::CGetObjectSizeUnavailable,
             ),
@@ -117,6 +117,7 @@ impl crate::AdvancedSession {
     /// change local pacing, or complete another tracked operation. Native native asynchronous mode
     /// remains outside the implemented scope. See Session::managed_object_size.
     pub fn managed_object_size(&self, object: &NativeObjectRef) -> Result<u64> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
         self.session
             .managed_object_size_prepared(object, &mut diagnostic)

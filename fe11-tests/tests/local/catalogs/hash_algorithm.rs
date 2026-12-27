@@ -17,17 +17,32 @@ fn members_and_native_identifiers() {
     assert_eq!(HashAlgorithm::ALL.len(), expected.len());
     for (member, identifier) in expected {
         assert_eq!(member.mechanism_number(), identifier);
-        assert_eq!(HashAlgorithm::ALL.iter().filter(|value| **value == member).count(),
-            expected.iter().filter(|(value, _)| *value == member).count());
+        assert_eq!(
+            HashAlgorithm::ALL
+                .iter()
+                .filter(|value| **value == member)
+                .count(),
+            expected
+                .iter()
+                .filter(|(value, _)| *value == member)
+                .count()
+        );
     }
 }
 
 #[test]
 fn hash_catalogue_keeps_its_documented_family_order() {
-    assert_eq!(HashAlgorithm::ALL, [
-        HashAlgorithm::Sha224, HashAlgorithm::Sha256,
-        HashAlgorithm::Sha384, HashAlgorithm::Sha512,
-        HashAlgorithm::Sha3_224, HashAlgorithm::Sha3_256,
-        HashAlgorithm::Sha3_384, HashAlgorithm::Sha3_512,
-    ]);
+    assert_eq!(
+        HashAlgorithm::ALL,
+        [
+            HashAlgorithm::Sha224,
+            HashAlgorithm::Sha256,
+            HashAlgorithm::Sha384,
+            HashAlgorithm::Sha512,
+            HashAlgorithm::Sha3_224,
+            HashAlgorithm::Sha3_256,
+            HashAlgorithm::Sha3_384,
+            HashAlgorithm::Sha3_512,
+        ]
+    );
 }

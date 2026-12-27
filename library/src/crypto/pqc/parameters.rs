@@ -15,7 +15,7 @@ pub(super) fn validate_message(
     limits.validate(module, &[])?;
     crate::bounds::ck_length(length)?;
     if limits.maximum_parts < 1 || length > limits.maximum_total_bytes {
-        return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+        return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
             crate::PostQuantumKeysRejection::PqcMessageCeiling,
         )));
     }
@@ -77,7 +77,7 @@ impl PqcSignatureParameters {
     /// mechanisms remain selectable, subject to the module's capabilities.
     pub fn new(mode: PqcSignatureMode, context: &[u8], hedging: PqcHedging) -> Result<Self> {
         if context.len() > 255 {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcContextLength,
             )));
         }
@@ -119,7 +119,7 @@ impl PqcSignatureParameters {
     pub(super) fn validate_input(&self, length: usize) -> Result<()> {
         if let PqcSignatureMode::Prehashed(hash) = self.mode {
             if length != hash.output_length() {
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcPrehashLength,
                 )));
             }
@@ -168,7 +168,7 @@ impl NativeParameters {
         };
         descriptor
             .checked_add(parameters.context().len())
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcNativeParameterStorage,
             )))
     }
@@ -183,7 +183,7 @@ impl NativeParameters {
         };
         descriptor
             .checked_add(self._context.allocated_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcNativeParameterStorage,
             )))
     }
@@ -316,3 +316,5 @@ impl NativeParameters {
         })
     }
 }
+
+crate::owners::identify_by!(PqcSignatureParameters, context);

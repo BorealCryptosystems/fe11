@@ -112,11 +112,12 @@ impl Session {
         key: &ManagedObjectRef,
         observation: HistoryObservationPlan,
     ) -> Result<KeyHistory> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if !matches!(
             key.class(),
             ManagedClass::PrivateKey | ManagedClass::SecretKey
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::KeyHistoryClass,
             )));
         }
@@ -141,6 +142,7 @@ impl Session {
         spec: AgreementKeySpec,
         admission: HistoryObservationPlan,
     ) -> Result<AgreementKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::DerivationBasePlan::new(
             DerivationBaseRequest::Agreement(spec),
@@ -151,7 +153,7 @@ impl Session {
             .and_then(|outcome| outcome.observation)?
         {
             DerivationBaseResult::Agreement(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FindAgreementKeyResultOwnerMismatch,
             ))),
         }
@@ -163,6 +165,7 @@ impl Session {
         spec: MontgomeryKeySpec,
         admission: HistoryObservationPlan,
     ) -> Result<MontgomeryKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::DerivationBasePlan::new(
             DerivationBaseRequest::Montgomery(spec),
@@ -173,7 +176,7 @@ impl Session {
             .and_then(|outcome| outcome.observation)?
         {
             DerivationBaseResult::Montgomery(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FindMontgomeryKeyResultOwnerMismatch,
             ))),
         }
@@ -184,6 +187,7 @@ impl Session {
         spec: HkdfKeySpec,
         admission: HistoryObservationPlan,
     ) -> Result<HkdfKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::DerivationBasePlan::new(
             DerivationBaseRequest::Hkdf(spec),
@@ -194,7 +198,7 @@ impl Session {
             .and_then(|outcome| outcome.observation)?
         {
             DerivationBaseResult::Hkdf(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FindHkdfKeyResultOwnerMismatch,
             ))),
         }
@@ -206,6 +210,7 @@ impl Session {
         current: CurrentKeyProtection,
         admission: HistoryObservationPlan,
     ) -> Result<crate::CreatedObjects<HkdfKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::DerivationBasePlan::new(
             DerivationBaseRequest::Hkdf(spec),
@@ -216,7 +221,7 @@ impl Session {
             crate::advanced::derivation_base_synchronous(self, prepared, true, &mut diagnostics)?
                 .try_map(|result| match result {
                     DerivationBaseResult::Hkdf(key) => Ok(key),
-                    _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::GenerateHkdfKeyResultOwnerMismatch,
                     ))),
                 }),
@@ -230,6 +235,7 @@ impl Session {
         current: CurrentKeyProtection,
         admission: HistoryObservationPlan,
     ) -> Result<crate::CreatedObjects<AgreementKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::AgreementPairPlan::new(
             AgreementRequest::Weierstrass(spec),
@@ -240,7 +246,7 @@ impl Session {
             crate::advanced::agreement_pair_synchronous(self, prepared, &mut diagnostics)?.try_map(
                 |result| match result {
                     AgreementPairResult::Weierstrass(pair) => Ok(pair),
-                    _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::WeierstrassGenerationResultOwnerMismatch,
                     ))),
                 },
@@ -255,6 +261,7 @@ impl Session {
         current: CurrentKeyProtection,
         admission: HistoryObservationPlan,
     ) -> Result<crate::CreatedObjects<MontgomeryKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::AgreementPairPlan::new(
             AgreementRequest::Montgomery(spec),
@@ -265,7 +272,7 @@ impl Session {
             crate::advanced::agreement_pair_synchronous(self, prepared, &mut diagnostics)?.try_map(
                 |result| match result {
                     AgreementPairResult::Montgomery(pair) => Ok(pair),
-                    _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::MontgomeryGenerationResultOwnerMismatch,
                     ))),
                 },

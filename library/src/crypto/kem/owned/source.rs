@@ -57,7 +57,7 @@ impl Source {
         match self {
             Self::Generate { request, .. } => Ok(request),
             Self::Existing { .. } => {
-                Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::ExistingMlKemPairHasNoGenerationRequest,
                 )))
             }
@@ -76,12 +76,10 @@ impl Source {
                 *visibility,
             )),
             Self::Existing { .. } => {
-                Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::ExistingMlKemPairHasNoCreationTemplates,
                 )))
             }
         }
     }
 }
-
-

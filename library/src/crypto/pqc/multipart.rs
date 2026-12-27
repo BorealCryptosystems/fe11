@@ -42,9 +42,11 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PqcSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = super::frame::SigningDiagnostics::default();
-        self.sign_pqc_multipart_selected(key, parameters, parts, limits, None, &mut diagnostics)
+        (self.sign_pqc_multipart_selected(key, parameters, parts, limits, None, &mut diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Sign fragments after one contextual login following Init and before
@@ -61,16 +63,18 @@ impl Session {
         authentication: crate::ContextAuthentication,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PqcSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = super::frame::SigningDiagnostics::default();
-        self.sign_pqc_multipart_selected(
+        (self.sign_pqc_multipart_selected(
             key,
             parameters,
             parts,
             limits,
             Some(authentication),
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     fn sign_pqc_multipart_selected(
@@ -156,12 +160,13 @@ impl Session {
         signature: &PqcSignature,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         multipart_mode(parameters.mode(), true)?;
         let parts = nonempty_parts(parts);
         limits.validate(self.inner.crypto_options.limits, parts)?;
         if signature.algorithm() != key.algorithm {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcSignatureAlgorithmMismatch,
             )));
         }

@@ -7,6 +7,7 @@ impl Session {
     /// Interleave digest_update and digest_key, then call finish_digest. The
     /// ticket reserves this session until completion or explicit session close.
     pub fn begin_digest(&self, algorithm: crate::HashAlgorithm) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
         synchronous(self)?;
         super::super::start_open(
@@ -34,6 +35,7 @@ impl Session {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         let mut diagnostics = None;
@@ -54,6 +56,7 @@ impl Session {
         ticket: &mut OperationTicket,
         key: &crate::NativeObjectRef,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
         let mut diagnostics = None;
         inject(
@@ -67,10 +70,11 @@ impl Session {
     /// Complete the native digest once and consume its ticket on publication.
     /// An uncertain native return retains ownership and is never retried here.
     pub fn finish_digest(&self, ticket: &mut OperationTicket) -> Result<crate::PreparedDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
         match finish(self, ticket, ResultContract::Prehash, &mut retired_owner)? {
             OperationProgress::Digest(digest) => Ok(digest),
-            _ => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::CallerDrivenDigestResultOwner,
             ))),
         }
@@ -81,31 +85,36 @@ impl AdvancedSession {
     /// Explicitly close a caller-driven typed digest and publish its result.
     /// Polling while the input is open never implies end of input.
     pub fn finish_digest(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
-        finish(
+        (finish(
             &self.session,
             ticket,
             ResultContract::Prehash,
             &mut retired_owner,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Explicitly close a caller-driven native digest, including GOST, and
     /// publish its native-width result through the same operation owner.
     pub fn finish_native_digest(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
-        finish(
+        (finish(
             &self.session,
             ticket,
             ResultContract::Native,
             &mut retired_owner,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Initialize a digest and return before Final, independently of pacing.
     /// Interleave digest_update/digest_key, then explicitly finish the digest.
     /// This caller-driven interface uses a synchronous native session.
     pub fn begin_digest(&self, algorithm: crate::HashAlgorithm) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
         synchronous(&self.session)?;
         let capture = self.validation_capture == ValidationCaptureMode::Capture;
@@ -134,6 +143,7 @@ impl AdvancedSession {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         let mut diagnostics = None;
@@ -153,6 +163,7 @@ impl AdvancedSession {
         ticket: &mut OperationTicket,
         key: &crate::NativeObjectRef,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
         let mut diagnostics = None;
         inject(
@@ -173,6 +184,7 @@ impl Session {
         &self,
         algorithm: crate::NativeDigestAlgorithm,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
         synchronous(self)?;
         super::super::start_open(
@@ -201,11 +213,12 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::NativeDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         let mut retired_owner = None;
         synchronous(self)?;
-        super::super::batch::native(
+        (super::super::batch::native(
             self,
             parts,
             limits,
@@ -213,7 +226,8 @@ impl Session {
             None,
             &mut retired_owner,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Finalize and publish the native result once. A different digest result
@@ -222,13 +236,15 @@ impl Session {
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<crate::NativeDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
-        match finish(self, ticket, ResultContract::Native, &mut retired_owner)? {
+        (match finish(self, ticket, ResultContract::Native, &mut retired_owner)? {
             OperationProgress::NativeDigest(digest) => Ok(digest),
-            _ => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::NativeDigestResultOwner,
             ))),
-        }
+        })
+        .map(crate::owners::deliver)
     }
 }
 
@@ -239,6 +255,7 @@ impl AdvancedSession {
         &self,
         algorithm: crate::NativeDigestAlgorithm,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
         synchronous(&self.session)?;
         let capture = self.validation_capture == ValidationCaptureMode::Capture;
@@ -269,6 +286,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -291,6 +309,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -316,11 +335,12 @@ impl Session {
         input: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::NativeDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         let mut retired_owner = None;
         synchronous(self)?;
-        super::super::batch::native(
+        (super::super::batch::native(
             self,
             &[input],
             limits,
@@ -328,7 +348,8 @@ impl Session {
             None,
             &mut retired_owner,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -345,6 +366,7 @@ impl AdvancedSession {
         input: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -365,6 +387,7 @@ impl AdvancedSession {
         input: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -407,11 +430,12 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::NativeDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         let mut retired_owner = None;
         synchronous(self)?;
-        super::super::batch::native(
+        (super::super::batch::native(
             self,
             parts,
             limits,
@@ -419,11 +443,13 @@ impl Session {
             oid,
             &mut retired_owner,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Start multipart GOST; digest_update/digest_key and finish_native_digest
     /// use the common continuation owner, retaining this exact OID.
     pub fn begin_gost_digest(&self, oid: Option<&[u8]>) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
         synchronous(self)?;
         super::super::start_open_with_oid(
@@ -457,6 +483,7 @@ impl AdvancedSession {
         validation_requested: bool,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         super::super::start_with_oid(
@@ -473,6 +500,7 @@ impl AdvancedSession {
     }
     /// Begin multipart GOST without finalization, for caller-driven injections.
     pub fn begin_gost_digest(&self, oid: Option<&[u8]>) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
         synchronous(&self.session)?;
         super::super::start_open_with_oid(
@@ -530,7 +558,7 @@ impl OperationTicket {
     /// without retrying or reading any provider-owned pending memory.
     pub fn digest_output_requirement(&self) -> Result<Option<usize>> {
         if self.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::ConsumedDigestTicket,
             )));
         }
@@ -544,12 +572,12 @@ impl OperationTicket {
         )?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleDigestTicket,
             )));
         }
         let OperationBody::Digest(body) = &operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::DigestTicketRequired,
             )));
         };
@@ -569,18 +597,19 @@ impl Session {
     /// Retrieve once the continuation retained by a complete-input digest error.
     /// This transfers its ticket without replaying, finalizing or cancelling it.
     pub fn take_digest_ticket(&self) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let access = self.advanced_access()?;
         let held = access.operations.parked_cell(self.uid, |operation| matches!(
             &operation.body, OperationBody::Digest(body) if body.observer == super::super::Observer::Session
         ))?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         let OperationBody::Digest(body) = &mut operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::DigestTicketRequired,
             )));
         };
         if body.observer != super::super::Observer::Session {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestContinuationTicketUnavailable,
             )));
         }
@@ -612,6 +641,7 @@ impl Session {
         request: crate::ExtensionRequest<'_>,
         output_capacity: usize,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
         begin_extension(self, request, output_capacity, false, &mut retired_owner)
     }
@@ -623,6 +653,7 @@ impl Session {
         ticket: &OperationTicket,
         capacity: usize,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         crate::advanced::output_preparation::replace(
             self,
             ticket,
@@ -644,13 +675,15 @@ impl Session {
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<crate::ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
-        match finish(self, ticket, ResultContract::Extension, &mut retired_owner)? {
+        (match finish(self, ticket, ResultContract::Extension, &mut retired_owner)? {
             OperationProgress::ExtensionDigest(result) => Ok(result),
-            _ => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::ExtensionDigestResultOwner,
             ))),
-        }
+        })
+        .map(crate::owners::deliver)
     }
 }
 
@@ -662,6 +695,7 @@ impl AdvancedSession {
         request: crate::ExtensionRequest<'_>,
         output_capacity: usize,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
         begin_extension(
             &self.session,
@@ -694,12 +728,14 @@ impl AdvancedSession {
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
-        finish(
+        (finish(
             &self.session,
             ticket,
             ResultContract::Extension,
             &mut retired_owner,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }

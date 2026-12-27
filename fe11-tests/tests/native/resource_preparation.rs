@@ -54,9 +54,12 @@ pub(super) fn execute<W: Write>(config: &Configuration, report: Report<W>) -> io
                 ..fe11::ResourceOverrides::default()
             }),
         ) {
-            Err(Error::Rejected(RejectionReason::ClassicalSignatures(
-                ClassicalSignaturesRejection::CryptoTotalCeiling,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::ClassicalSignatures(
+                    ClassicalSignaturesRejection::CryptoTotalCeiling,
+                ),
+                _,
+            )) => (),
             Err(e) => return Err(e.into()),
             Ok(_) => return Err(Failure::Oracle("preparation_ceiling_accepted")),
         }

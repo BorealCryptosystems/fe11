@@ -74,7 +74,7 @@ struct Need {
 
 fn ticket_owner(session: &Session, ticket: &OperationTicket) -> Result<()> {
     if !Arc::ptr_eq(&session.inner, &ticket.owner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::ForeignOrConsumedAeadStreamTicket,
         )));
     }
@@ -87,7 +87,7 @@ fn check_owner<'a>(
     id: u64,
 ) -> Result<&'a AeadMessageOperation> {
     if operation.id != id {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::StaleAeadStreamTicket,
         )));
     }
@@ -96,7 +96,7 @@ fn check_owner<'a>(
         capture.snapshot_capacity()?;
     }
     let OperationBody::AeadMessages(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::AeadMessageTicketRequired,
         )));
     };
@@ -104,7 +104,7 @@ fn check_owner<'a>(
     let input =
         body.input
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadCallerFedStreamRequired,
             )))?;
     if !input.state.is_open()
@@ -115,18 +115,18 @@ fn check_owner<'a>(
         || !matches!(body.outcome, AeadOutcome::Nominal)
         || !matches!(body.step, AeadStep::Ready | AeadStep::Receive(_))
     {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadStreamIsNotAwaitingInput,
         )));
     }
     let outputs =
         body.outputs
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadOutputAlreadyPublished,
             )))?;
     if body.frames.len() != outputs.entries.len() {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadStreamRowShape,
         )));
     }
@@ -149,7 +149,7 @@ fn need(
         _ => false,
     };
     if !matches {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadSubmissionRoute,
         )));
     }
@@ -170,7 +170,7 @@ fn need(
                 .expected_tag
                 .is_some_and(|tag| message.origin.tag_bytes().ok() != Some(tag.len()))
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageSelectionTagRepresentation,
             )));
         }
@@ -189,7 +189,7 @@ fn need(
             || (body.decrypt && expected_tag.is_none() && frame.expected_tag.is_none())
             || expected_tag.is_some_and(|tag| frame.origin.tag_bytes().ok() != Some(tag.len()))
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadFinalTagRepresentation,
             )));
         }
@@ -197,14 +197,14 @@ fn need(
     let rows = body.frames.len();
     let next_rows = rows
         .checked_add(usize::from(submission.message().is_some()))
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadRowCountOverflow,
         )))?;
     let outputs = &body.outputs.as_ref().expect("checked AEAD outputs").entries;
     let grow = (next_rows > body.frames.capacity() || next_rows > outputs.capacity())
         .then(|| next_rows.checked_next_power_of_two().unwrap_or(next_rows));
     let report = if submission.message().is_some() {
-        let maximum = next_rows.checked_add(1).ok_or(Error::Rejected(
+        let maximum = next_rows.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadReportCountOverflow,
             ),
@@ -256,14 +256,14 @@ pub(super) fn submit(
     .flatten()
     {
         bounds::ck_length(data.len())?;
-        total = total.checked_add(data.len()).ok_or(Error::Rejected(
+        total = total.checked_add(data.len()).ok_or(Error::rejected(
             crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadInputSizeOverflow,
             ),
         ))?;
     }
     if total > limits.maximum_total_bytes {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadInputCeiling,
         )));
     }
@@ -373,7 +373,7 @@ pub(super) fn submit(
             || {
                 crate::advanced::preparation::context(session)?;
                 if waiting.changed() {
-                    return Err(Error::Busy(crate::BusyReason::AeadMessages(
+                    return Err(Error::busy(crate::BusyReason::AeadMessages(
                         crate::AeadMessagesBusy::AeadControlChanged,
                     )));
                 }
@@ -408,7 +408,7 @@ pub(super) fn finish(
         )?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         if check_owner(&operation, session, ticket.id)?.step != AeadStep::Ready {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::FinishAeadMessageBeforeItsParent,
             )));
         }

@@ -174,6 +174,7 @@ impl Session {
         template: &'input [AttributeInput<'input>],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectIterator<'session>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let batch_size =
@@ -190,6 +191,7 @@ impl NativeObjectIterator<'_> {
     /// error leaves storage in session recovery until native close is proven.
     /// Calling finish on an already finished iterator performs no native call.
     pub fn finish(&mut self) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let Some(cursor) = &self.cursor else {
             return Ok(());
         };
@@ -231,6 +233,7 @@ impl Iterator for NativeObjectIterator<'_> {
     type Item = Result<NativeObjectRef>;
 
     fn next(&mut self) -> Option<Self::Item> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let cursor = self.cursor.as_ref()?;
         if let Err(error) = cursor.waiter.check() {
             let mut diagnostics = self
@@ -262,10 +265,13 @@ impl Iterator for NativeObjectIterator<'_> {
                 None
             }
             Err(
-                error @ Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::AdvancedOperation
-                    | crate::OperationOwnershipBusy::NativeOperationCallPending,
-                )),
+                error @ Error::Busy(
+                    crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::AdvancedOperation
+                        | crate::OperationOwnershipBusy::NativeOperationCallPending,
+                    ),
+                    _,
+                ),
             ) => Some(Err(error)),
             Err(error) => {
                 let mut diagnostics = self
@@ -310,7 +316,7 @@ fn finish_cursor(cursor: &Cursor<'_>, nonwaiting: bool) -> (Result<()>, Result<(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStreamOwnerAbsent,
             )))?
             .native_search_stream_mut()?;
@@ -323,7 +329,7 @@ fn finish_cursor(cursor: &Cursor<'_>, nonwaiting: bool) -> (Result<()>, Result<(
         if retired {
             Ok(())
         } else {
-            Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamStillPending,
             )))
         }
@@ -341,5 +347,14 @@ fn finish_result(
         (Err(error), Err(cleanup)) => Err(diagnostic.take(error).finish_sequence(Some(cleanup))),
         (Err(error), Ok(())) | (Ok(()), Err(error)) => Err(error),
         (Ok(()), Ok(())) => Ok(()),
+    }
+}
+
+impl crate::owners::sealed::Sealed for NativeObjectIterator<'_> {}
+impl crate::ResourceIdentity for NativeObjectIterator<'_> {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(
+            self.cursor.as_ref()?.waiter.coordination.as_ref(),
+        )
     }
 }

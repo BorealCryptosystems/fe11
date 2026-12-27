@@ -69,7 +69,7 @@ impl<'a> TokenAccess<'a> {
                 .advanced_count_invalid
                 .load(Ordering::Acquire)
             {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                 )));
             }
@@ -117,9 +117,12 @@ impl<'a> TokenAccess<'a> {
                     };
                     let close_pending = match sweep {
                         Ok(()) => false,
-                        Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
-                            crate::ModuleLifecycleBusy::SessionClosePending,
-                        ))) if !immediate => true,
+                        Err(Error::Busy(
+                            crate::BusyReason::ModuleLifecycle(
+                                crate::ModuleLifecycleBusy::SessionClosePending,
+                            ),
+                            _,
+                        )) if !immediate => true,
                         Err(error) => return Err(error),
                     };
                     if !immediate
@@ -196,12 +199,12 @@ impl<'a> TokenAccess<'a> {
             });
             match attempt {
                 Ok(access) => return Ok((candidate, access)),
-                Err(Error::Busy(reason)) => {
+                Err(Error::Busy(reason, _)) => {
                     drop(candidate);
                     if matches!(admission, crate::ResourceAdmission::Immediate)
                         || crate::notify::in_callback()
                     {
-                        return Err(Error::Busy(reason));
+                        return Err(Error::busy(reason));
                     }
                 }
                 Err(error) => return Err(error),
@@ -293,12 +296,12 @@ impl<'a> TokenAccess<'a> {
                         _inner: inner.clone(),
                     });
                 }
-                Err(Error::Busy(reason)) => {
+                Err(Error::Busy(reason, _)) => {
                     drop(state);
                     if matches!(admission, crate::ResourceAdmission::Immediate)
                         || crate::notify::in_callback()
                     {
-                        return Err(Error::Busy(reason));
+                        return Err(Error::busy(reason));
                     }
                 }
                 Err(error) => return Err(error),
@@ -391,12 +394,12 @@ impl Inner {
 
     pub(super) fn validate_open(state: &State) -> Result<()> {
         if state.closed || state.native.finalization_succeeded() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ModuleClosed,
             )));
         }
         if state.native.finalization_incomplete() {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::ModuleFinalizationCompletionUnproven,
             )));
         }
@@ -435,13 +438,13 @@ impl Inner {
             .iter()
             .any(|token| std::ptr::eq(token.as_ref(), snapshot))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::TokenContextRetired,
             )));
         }
         drop(registry);
         if state.native.has_unscoped_pending() {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::NativeCallCompletionUnproven,
             )));
         }

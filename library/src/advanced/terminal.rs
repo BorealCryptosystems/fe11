@@ -14,7 +14,7 @@ pub(super) fn write(
     limits: record::Limits,
 ) -> Result<()> {
     if !body.complete() || body.pending() {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::TerminalCryptoNotComplete,
         )));
     }
@@ -44,5 +44,3 @@ pub(super) fn write(
     record::ValidationRecord::write(writer, Some((maximum, observations)), limits)?;
     writer.u8(u8::from(valid))
 }
-
-

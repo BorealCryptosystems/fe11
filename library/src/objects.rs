@@ -101,6 +101,7 @@ pub struct ObjectSelector {
 pub struct PublicKeyFingerprint(pub [u8; 32]);
 /// Opaque revocable resource reference. No handle or serialization is exposed.
 pub struct ObjectRef {
+    signing_route: bool,
     destination_report: Option<crate::DestinationReport>,
     pair_search: Option<[crate::ObjectSearchReport; 2]>,
     pub(crate) inner: Arc<Inner>,
@@ -109,6 +110,21 @@ pub struct ObjectRef {
     pub(crate) identity: Arc<ObjectIdentity>,
 }
 impl ObjectRef {
+    /// Origin of the public companion and the attributes on this side only.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        let origin = if self.pair_search.is_some() {
+            crate::KeyOrigin::Selected
+        } else {
+            crate::KeyOrigin::GeneratedTogether
+        };
+        crate::KeyEvidence::admission(
+            origin,
+            crate::PublicMaterialOrigin::ObservedPublic,
+            false,
+            self.identity.class == ObjectClass::PrivateKey,
+            self.signing_route,
+        )
+    }
     /// Borrow this object's native lifetime without requiring another observation.
     pub fn native_object(&self) -> crate::NativeObjectRef {
         crate::NativeObjectRef {
@@ -146,6 +162,7 @@ impl ObjectRef {
     }
 }
 pub(crate) struct ObjectIdentity {
+    pub(crate) birth: Option<crate::OwnerId>,
     pub(crate) native: Arc<crate::managed::NativeIdentity>,
     pub class: ObjectClass,
     pub id: Vec<u8>,
@@ -174,13 +191,39 @@ impl ObjectIdentity {
 /// Generated RSA pair with requested observation reports and no exported private material.
 pub struct KeyPair {
     /// Public key reference bound to the generating session.
-    pub public: ObjectRef,
+    pub(crate) public: ObjectRef,
     /// Private key reference bound to the generating session.
-    pub private: ObjectRef,
+    pub(crate) private: ObjectRef,
     /// Expected identity to store independently of the token.
-    pub fingerprint: PublicKeyFingerprint,
+    pub(crate) fingerprint: PublicKeyFingerprint,
     /// DER SubjectPublicKeyInfo for independent verification.
-    pub public_der: Vec<u8>,
+    pub(crate) public_der: Vec<u8>,
+}
+impl KeyPair {
+    /// Borrow the public object.
+    pub fn public(&self) -> &ObjectRef {
+        &self.public
+    }
+    /// Borrow the private object.
+    pub fn private(&self) -> &ObjectRef {
+        &self.private
+    }
+    /// Digest of the reconstructed public SPKI.
+    pub fn fingerprint(&self) -> PublicKeyFingerprint {
+        self.fingerprint
+    }
+    /// Canonical SPKI. Check its provenance with evidence().
+    pub fn public_der(&self) -> &[u8] {
+        &self.public_der
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().pair(self.public.evidence())
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (ObjectRef, ObjectRef, PublicKeyFingerprint, Vec<u8>) {
+        (self.public, self.private, self.fingerprint, self.public_der)
+    }
 }
 impl Session {
     pub(crate) fn object(
@@ -196,7 +239,7 @@ impl Session {
             || o.handle != o.identity.handle
             || o.identity.revoked.load(Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::ForeignOrStaleObject,
             )));
         }
@@ -206,7 +249,7 @@ impl Session {
             || entry.generation != o.identity.generation
             || class.is_some_and(|c| c != o.identity.class)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectObservation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::ObjectContextOrClass,
             )));
         }
@@ -230,6 +273,7 @@ impl Session {
         &self,
         spec: OaepKeySpec,
     ) -> Result<crate::CreatedObjects<KeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.generate_pair(
             KeySpec {
@@ -248,6 +292,12 @@ impl Session {
             },
             &mut diagnostics,
         )
+        .map(|created| {
+            created.map(|mut pair| {
+                pair.private.signing_route = false;
+                pair
+            })
+        })
     }
     fn generate_pair(
         &self,
@@ -266,7 +316,10 @@ impl Session {
     /// admission and observed SPKI fingerprint. This follows the same
     /// selection path as `find_exact`; no OAEP-only usage policy is added.
     pub fn find_oaep_exact(&self, selector: ObjectSelector) -> Result<ObjectRef> {
-        self.find_profile(selector)
+        self.find_profile(selector).map(|mut key| {
+            key.signing_route = false;
+            key
+        })
     }
     fn find_profile(&self, selector: ObjectSelector) -> Result<ObjectRef> {
         resident::find(self, selector)
@@ -306,6 +359,7 @@ impl Session {
             permits,
         )?;
         let identity = Arc::new(ObjectIdentity {
+            birth: crate::OwnerId::new(),
             native,
             class,
             id: id.to_vec(),
@@ -327,6 +381,7 @@ impl Session {
         fields: &[crate::Attribute],
         plan: crate::AttributeReadPlan,
     ) -> Result<Vec<crate::AttributeValue>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         attributes::owned::resident::observe(
             self,
             attributes::owned::resident::Source::Object(object),
@@ -340,6 +395,7 @@ impl Session {
     /// OperationCompleted means native destruction succeeded but local completion failed;
     /// its cause is retained, destruction is not undone, and aliases remain revoked.
     pub fn destroy(&self, object: &ObjectRef) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let class = if object.identity.class == ObjectClass::PublicKey {
             crate::ManagedClass::PublicKey
         } else {
@@ -350,7 +406,7 @@ impl Session {
         {
             let access = self.access_progress_at_epoch(&admission_progress, epoch)?;
             self.object(&access, object, None)?;
-            access.native.table.C_DestroyObject.ok_or(Error::Rejected(
+            access.native.table.C_DestroyObject.ok_or(Error::rejected(
                 crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::CDestroyObjectUnavailable,
                 ),
@@ -411,4 +467,16 @@ fn template<T: attributes::TemplateSink>(spec: &KeySpec, class: ObjectClass) -> 
         }
     }
     t
+}
+
+impl crate::owners::sealed::Sealed for ObjectRef {}
+impl crate::ResourceIdentity for ObjectRef {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.identity
+            .native
+            ._reference_lifetime
+            .diagnostic
+            .get()?
+            .id()
+    }
 }

@@ -55,7 +55,7 @@ fn validate(table: &api::Interface, identity: usize) -> Result<()> {
         || (table.verify.is_some() && table.probe.is_none())
         || (table.digest.is_some() && table.release.is_none())
     {
-        return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineInterfaceShape,
         )));
     }
@@ -75,11 +75,11 @@ fn retain(candidate: Arc<Image>) -> Result<Arc<Image>> {
             if existing.source_identity == candidate.source_identity
                 && existing.source_sha256 != candidate.source_sha256
             {
-                Err(Error::Rejected(
+                Err(Error::rejected(
                     crate::RejectionReason::VerificationEngine(crate::VerificationEngineRejection::VerificationEngineSourceChangedProcessRestartRequired),
                 ))
             } else if addresses(&existing.table) != addresses(&candidate.table) {
-                Err(Error::Rejected(
+                Err(Error::rejected(
                     crate::RejectionReason::VerificationEngine(crate::VerificationEngineRejection::VerificationEngineInterfaceChangedInPinnedImage),
                 ))
             } else {
@@ -104,7 +104,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
     files::dependency_search_flags(builder.windows_dependency_search)?;
     files::validate_observations(builder.windows_loader_observations)?;
     if !builder.path.is_absolute() {
-        return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::AbsoluteVerificationEnginePathRequired,
         )));
     }
@@ -114,13 +114,13 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
         .file
         .metadata()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineMetadata,
             ))
         })?
         .is_file()
     {
-        return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineIsNotARegularFile,
         )));
     }
@@ -128,7 +128,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
     let mut chunk = [0u8; 65536];
     loop {
         let length = source.file.read(&mut chunk).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineRead,
             ))
         })?;
@@ -155,7 +155,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
     // SAFETY: the selected Fe11 component supplies the published C getter ABI.
     // It writes only the exact provided table and does not initialize OpenSSL.
     let getter = *unsafe { library.get::<api::GetInterface>(api::ENTRY_POINT) }.map_err(|_| {
-        Error::Rejected(crate::RejectionReason::VerificationEngine(
+        Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineInterfaceExport,
         ))
     })?;
@@ -184,7 +184,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
         _library: library,
         _source: Arc::clone(&source),
     }))?;
-    let information = image.table.information.ok_or(Error::Rejected(
+    let information = image.table.information.ok_or(Error::rejected(
         crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineInformationUnavailable,
         ),
@@ -201,7 +201,7 @@ pub(super) fn open(builder: VerifyEngineBuilder) -> Result<VerifyEngine> {
     if version.abi_version != api::ABI_VERSION
         || version.structure_size as usize != size_of::<api::Information>()
     {
-        return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineInformationShape,
         )));
     }

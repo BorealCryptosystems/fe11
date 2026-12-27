@@ -156,7 +156,7 @@ fn expect_refusal<T, W: Write>(
     report: &mut Report<W>,
 ) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(RejectionReason::KeyEncoding(cause))) if cause == expected => {
+        Err(Error::Rejected(RejectionReason::KeyEncoding(cause), _)) if cause == expected => {
             report
                 .observation(
                     Phase::Body,

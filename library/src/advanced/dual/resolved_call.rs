@@ -81,7 +81,7 @@ impl Call {
                 }
             },
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualNotActive,
                 )))
             }

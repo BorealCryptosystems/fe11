@@ -228,9 +228,10 @@ pub fn execute<W: Write>(
                     }) => {
                         let expected = matches!(
                             &*cause,
-                            Error::Rejected(RejectionReason::InputBounds(
-                                InputBoundsRejection::LengthBound
-                            ))
+                            Error::Rejected(
+                                RejectionReason::InputBounds(InputBoundsRejection::LengthBound),
+                                _
+                            )
                         );
                         let error = Error::OperationCompleted {
                             function: "C_GenerateKey",

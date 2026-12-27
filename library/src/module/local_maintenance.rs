@@ -16,10 +16,10 @@ fn check_admission(admission: &ResourceAdmission) -> Result<()> {
     } = admission
     {
         if cancellation.is_cancelled() {
-            return Err(Error::AdmissionCancelled);
+            return Err(Error::AdmissionCancelled(None));
         }
         if std::time::Instant::now() >= *deadline {
-            return Err(Error::AdmissionDeadline);
+            return Err(Error::AdmissionDeadline(None));
         }
     }
     Ok(())
@@ -71,7 +71,7 @@ impl TokenSnapshot {
             self.check()?;
         }
         if self.domain.advanced_count_invalid.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -81,7 +81,7 @@ impl TokenSnapshot {
     fn local_preconditions(&self, permit: bool, require_current: bool) -> Result<()> {
         self.local_context(permit, require_current)?;
         if self.domain.closing_active.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionClosePending,
             )));
         }
@@ -147,7 +147,7 @@ impl TokenSnapshot {
                     if !retain_operations
                         && self.domain.advanced_active.load(Ordering::Acquire) != 0
                     {
-                        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                             crate::ModuleLifecycleBusy::AdvancedTokenActivity,
                         )));
                     }
@@ -329,7 +329,7 @@ impl TokenSnapshot {
             },
         ) {
             Ok(reader) => reader,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 self.local_preconditions(permit, require_current)?;
                 return Ok(());
             }

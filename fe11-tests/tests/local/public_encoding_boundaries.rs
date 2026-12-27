@@ -18,7 +18,7 @@ fn valid_public_control() {
 }
 fn rejected<T>(value: Result<T>, reason: PostQuantumKeysRejection) {
     match value {
-        Err(Error::Rejected(RejectionReason::PostQuantumKeys(actual))) => {
+        Err(Error::Rejected(RejectionReason::PostQuantumKeys(actual), _)) => {
             assert_eq!(actual, reason)
         }
         Err(error) => panic!("unexpected public encoding error: {error}"),
@@ -99,9 +99,10 @@ fn sha256_digest_length() {
     let input = include_bytes!("../vectors/public-encoding/sha256_digest_length.bin");
     assert!(matches!(
         Digest32::from_bytes(input),
-        Err(Error::Rejected(RejectionReason::SessionLifecycle(
-            SessionLifecycleRejection::Sha256DigestLength
-        )))
+        Err(Error::Rejected(
+            RejectionReason::SessionLifecycle(SessionLifecycleRejection::Sha256DigestLength),
+            _
+        ))
     ));
     assert!(Digest32::from_bytes(&[0; 32]).is_ok());
 }

@@ -33,7 +33,7 @@ pub(crate) struct PreparedVerification {
 fn copy<T: Clone>(source: &[T]) -> Result<Vec<T>> {
     let mut result = Vec::new();
     result.try_reserve_exact(source.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::PublicVerification(
+        Error::rejected(crate::RejectionReason::PublicVerification(
             crate::PublicVerificationRejection::PublicVerificationInputAllocation,
         ))
     })?;
@@ -68,7 +68,7 @@ fn verification_bytes(id: usize, publication: usize) -> Result<usize> {
     [std::mem::size_of::<PreparedVerification>(), id, publication]
         .into_iter()
         .try_fold(0usize, |total, bytes| {
-            total.checked_add(bytes).ok_or(Error::Rejected(
+            total.checked_add(bytes).ok_or(Error::rejected(
                 crate::RejectionReason::PublicVerification(
                     crate::PublicVerificationRejection::PublicVerificationOwnerSize,
                 ),
@@ -143,12 +143,12 @@ impl VerificationPlan<'_> {
         prepared: &mut Option<VerificationOwnerStorage>,
     ) -> Result<PreparedVerification> {
         if plan.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyInputPlanAbsent,
             )));
         }
         if prepared.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyOwnerStorageAbsent,
             )));
         }
@@ -232,7 +232,7 @@ impl PreparedVerification {
         observed: &attributes::RequiredAttributes,
     ) -> Result<()> {
         if self.observation != ObservationStage::AwaitingIdentity {
-            return Err(Error::Rejected(crate::RejectionReason::PublicVerification(
+            return Err(Error::rejected(crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::VerificationIdentityAlreadyObserved,
             )));
         }
@@ -252,7 +252,7 @@ impl PreparedVerification {
         observed: &attributes::RequiredAttributes,
     ) -> Result<()> {
         if self.observation != ObservationStage::ReadPermitted {
-            return Err(Error::Rejected(crate::RejectionReason::PublicVerification(
+            return Err(Error::rejected(crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::VerificationMaterialRequiresPublicIdentity,
             )));
         }
@@ -277,17 +277,18 @@ impl PreparedVerification {
         mechanism_report: crate::MechanismObservationReport,
     ) -> Result<VerificationKey> {
         let ObservationStage::Observed { edwards_encoding } = self.observation else {
-            return Err(Error::Rejected(crate::RejectionReason::PublicVerification(
+            return Err(Error::rejected(crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::VerificationPublicObservationIncomplete,
             )));
         };
-        let publication = self.publication.take().ok_or(Error::Rejected(
+        let publication = self.publication.take().ok_or(Error::rejected(
             crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::VerificationPublicationAlreadyTransferred,
             ),
         ))?;
         let mut key = publication.finish(managed, mechanism_report);
         key.edwards_encoding = edwards_encoding;
+        key.evidence = crate::KeyEvidence::classical(false, edwards_encoding.is_some(), false);
         Ok(key)
     }
 }

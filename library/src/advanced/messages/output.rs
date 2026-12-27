@@ -32,7 +32,7 @@ impl Pending {
             MessageStep::Next(message, part) => Call::Next { message, part },
             MessageStep::StreamLast(message) => Call::StreamLast { message },
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageOutputCallAbsent,
                 )))
             }
@@ -106,7 +106,7 @@ impl MacOperation {
         &self,
         capacity: usize,
     ) -> Result<SignatureBufferRequest> {
-        let request = self.buffer_request().ok_or(Error::Rejected(
+        let request = self.buffer_request().ok_or(Error::rejected(
             crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSignatureIsNotWaitingForStorage,
             ),
@@ -123,7 +123,7 @@ impl MacOperation {
     ) -> Result<Option<Buffer>> {
         self.output_preparation(capacity)?;
         if output.capacity() != capacity {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessagePreparedOutputWidth,
             )));
         }
@@ -136,7 +136,7 @@ impl MacOperation {
             .signatures
             .as_mut()
             .and_then(|signatures| signatures.bytes.get_mut(message))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSignatureStorageAbsent,
             )))?;
         output.set_length(0)?;

@@ -55,7 +55,7 @@ impl CipherFrame {
             || self.aad.as_slice().len() != aad.len()
             || self.expected_aad.as_slice().len() != aad.len()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CipherSnapshotParameterShapeChanged,
                 ),
@@ -72,7 +72,7 @@ impl CipherFrame {
             || self.iv.as_slice().len() != selection.iv_bytes().len()
             || self.expected_iv.as_slice().len() != selection.iv_bytes().len()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CipherSnapshotParameterShapeChanged,
                 ),
@@ -104,7 +104,7 @@ impl CipherFrame {
             .and_then(|n| n.checked_add(self.aad.capacity()))
             .and_then(|n| n.checked_add(self.expected_aad.capacity()))
             .and_then(|n| n.checked_add(additional))
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherSnapshotAccounting,
             )))
     }
@@ -126,7 +126,7 @@ impl CipherFrame {
             Parameters::Stream(_) => match self.block_request()? {
                 CipherParameters::Stream(selection) => ParameterShape::Stream(selection),
                 _ => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::StreamSnapshotSelection,
                         ),
@@ -156,7 +156,7 @@ impl CipherFrame {
     pub(crate) fn fill_snapshot(&mut self, source: &Self) -> Result<()> {
         // A copy must not turn changed native input into a new witness.
         if source.aad.as_slice() != source.expected_aad.as_slice() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CipherParameterIdentity,
                 ),
@@ -168,7 +168,7 @@ impl CipherFrame {
             || self.aad.capacity() != source.aad.capacity()
             || self.expected_aad.capacity() != source.expected_aad.capacity()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CipherSnapshotParameterShapeChanged,
                 ),
@@ -190,14 +190,14 @@ impl CipherFrame {
         match &mut self.parameters {
             Parameters::Ctr { native, .. } => {
                 native.cb = self.expected_iv.as_slice().try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CtrCounterBlockWidth,
                     ))
                 })?;
             }
             Parameters::CamelliaCtr { native, .. } => {
                 native.cb = self.expected_iv.as_slice().try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CamelliaCounterBlockWidth,
                     ))
                 })?;
@@ -223,7 +223,7 @@ impl Snapshot {
             DualCipher::Gcm { nonce, aad } => {
                 nonce.validate_gcm(aad.len())?;
                 if nonce.generated() || nonce.fixed_bits() != 0 {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::ClassicGcmDoesNotGenerateAnIv,
                         ),
@@ -247,7 +247,7 @@ impl Snapshot {
     }
     pub(crate) fn for_block(selection: CipherParameters<'_>, prepaid: &mut Credit) -> Result<Self> {
         let kind = CK_MECHANISM_TYPE::try_from(selection.mechanism_number()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::BlockCipherNativeIdentifierWidth,
             ))
         })?;
@@ -257,7 +257,7 @@ impl Snapshot {
             | CipherParameters::AesKeyWrap { .. }
             | CipherParameters::AesKeyWrapKwp { .. }
             | CipherParameters::AesKeyWrapPkcs7 { .. } => {
-                let mut contract = FixedContract::from_native(kind).ok_or(Error::Rejected(
+                let mut contract = FixedContract::from_native(kind).ok_or(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::AesKeyWrapContractAbsent,
                     ),
@@ -284,7 +284,7 @@ impl Snapshot {
                 ParameterShape::Ctr(counter_bits)
             }
             CipherParameters::Aes(_) => ParameterShape::Classic(ClassicMode::from_native(kind)?),
-            _ => ParameterShape::Fixed(FixedContract::from_native(kind).ok_or(Error::Rejected(
+            _ => ParameterShape::Fixed(FixedContract::from_native(kind).ok_or(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::FixedBlockCipherContractAbsent,
                 ),
@@ -317,7 +317,7 @@ impl Snapshot {
                     pAAD: aad.as_mut().as_mut_ptr(),
                     ulAADLen: bounds::ck_length(self.aad)?,
                     ulTagBits: CK_ULONG::try_from(selection.tag_bits()).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                        Error::rejected(crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::GcmTagAbiWidth,
                         ))
                     })?,
@@ -333,7 +333,7 @@ impl Snapshot {
             ParameterShape::Stream(selection) => Parameters::Stream(StreamFrame::from_counter(
                 selection,
                 iv_pointer,
-                counter.take().ok_or(Error::Rejected(
+                counter.take().ok_or(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamSnapshotCounterAbsent,
                     ),
@@ -464,7 +464,7 @@ impl Storage {
         ]
         .into_iter()
         .try_fold(retained, |n, size| n.checked_add(size))
-        .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherSnapshotAccounting,
         )))
     }

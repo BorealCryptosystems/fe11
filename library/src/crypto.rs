@@ -47,13 +47,13 @@ pub(crate) trait KeyAdmissionDescription {
                         .destination
                         .retained_bytes()?
                         .checked_mul(2)
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::ClassicalSignatures(
                                 crate::ClassicalSignaturesRejection::DestinationSelectionSize,
                             ),
                         ))?,
                 )
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::DestinationSelectionSize,
                     ),
@@ -63,7 +63,7 @@ pub(crate) trait KeyAdmissionDescription {
                 .retained_bytes()?
                 .checked_mul(3)
                 .and_then(|selection| controls.checked_add(selection))
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::ObjectControlByteCount,
                     ),
@@ -72,7 +72,7 @@ pub(crate) trait KeyAdmissionDescription {
         if self.is_pair() {
             bytes(self.object_observation(false))?
                 .checked_add(bytes(self.object_observation(true))?)
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::PairObjectControlByteCount,
                     ),
@@ -121,6 +121,7 @@ pub(crate) mod integer_key;
 pub(crate) mod private_material;
 mod public_binding;
 pub use public_binding::PrivateEncodingReport;
+pub(crate) mod binding;
 mod public_verifier;
 pub use historical::{
     DsaVerificationDigest, DsaVerificationHash, HistoricalClassification, HistoricalDigest,
@@ -134,7 +135,7 @@ pub use ecdsa::{HashProvenance, VerificationResult};
 pub use eddsa::{EdDsaParameters, EdDsaVariant};
 pub use integer_key::RsaExponentClass;
 pub use signing::{
-    ClassicalKeyAlgorithm, ClassicalKeyPair, ClassicalKeySpec, ClassicalSignature,
+    ClassicalKeyAlgorithm, ClassicalKeySpec, ClassicalSignature, DescribedClassicalKeyPair,
     RsaSignatureProfile, SignatureHashProvenance, SignatureProfile, SigningKey, SigningRequest,
 };
 pub mod pqc;
@@ -278,7 +279,7 @@ impl InputLimits {
             || self.maximum_total_bytes > module.maximum_total_bytes
             || count > self.maximum_parts
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::CryptoInputCeilings,
                 ),
@@ -289,7 +290,7 @@ impl InputLimits {
         for length in lengths {
             let length = length?;
             if observed == count {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CryptoInputCountChanged,
                     ),
@@ -297,13 +298,13 @@ impl InputLimits {
             }
             observed += 1;
             bounds::ck_length(length)?;
-            total = total.checked_add(length).ok_or(Error::Rejected(
+            total = total.checked_add(length).ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::CryptoTotalOverflow,
                 ),
             ))?;
             if total > self.maximum_total_bytes {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CryptoTotalCeiling,
                     ),
@@ -311,7 +312,7 @@ impl InputLimits {
             }
         }
         if observed != count {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::CryptoInputCountChanged,
                 ),
@@ -374,7 +375,7 @@ impl PreparedDigest {
         bytes: &mut crate::symmetric::memory::Buffer,
     ) -> Result<Self> {
         if bytes.as_slice().len() != algorithm.output_length() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::DigestOutputLength,
                 ),
@@ -388,7 +389,7 @@ impl PreparedDigest {
     /// Accept exact digest length. This does not attest how the caller computed it.
     pub fn from_bytes(algorithm: HashAlgorithm, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != algorithm.output_length() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::DigestLength,
                 ),
@@ -459,6 +460,7 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PreparedDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -476,6 +478,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<PreparedDigest> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -541,7 +544,7 @@ impl Session {
         } = prepared;
         let diagnostic = diagnostics.prehash.insert(diagnostic).cell();
         if !multipart && parts.len() != 1 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::SinglePartDigestRequiresOneInput,
                 ),
@@ -550,7 +553,7 @@ impl Session {
         let handle = self.entry(state)?.handle;
         let kind = algorithm.mechanism();
         let capacity = algorithm.output_length();
-        let init = state.native.table.C_DigestInit.ok_or(Error::Rejected(
+        let init = state.native.table.C_DigestInit.ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::CDigestInitUnavailable,
             ),
@@ -559,12 +562,12 @@ impl Session {
         // the selected tuple or turn a later Update/Final into an absent entry.
         let route = if multipart {
             crate::crypto::native_route::Route::Multipart {
-                update: state.native.table.C_DigestUpdate.ok_or(Error::Rejected(
+                update: state.native.table.C_DigestUpdate.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CDigestUpdateUnavailable,
                     ),
                 ))?,
-                finish: state.native.table.C_DigestFinal.ok_or(Error::Rejected(
+                finish: state.native.table.C_DigestFinal.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CDigestFinalUnavailable,
                     ),
@@ -572,7 +575,7 @@ impl Session {
             }
         } else {
             crate::crypto::native_route::Route::Single(state.native.table.C_Digest.ok_or(
-                Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                Error::rejected(crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::CDigestUnavailable,
                 )),
             )?)
@@ -589,7 +592,7 @@ impl Session {
             || prepared.output.len() != capacity
             || prepared.length != bounds::ck_length(capacity)?
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NativeDigestPreparationChanged,
                 ),
@@ -611,7 +614,7 @@ impl Session {
                 crate::native_return::protocol::SequencePhase::Initialize,
                 || {
                     if !call.mechanism_unchanged(kind) {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::ClassicalSignatures(
                                 crate::ClassicalSignaturesRejection::DigestMechanismChanged,
                             ),
@@ -651,7 +654,7 @@ impl Session {
                                         .iter()
                                         .any(|byte| *byte != 0)
                                 {
-                                    return Err(Error::Rejected(
+                                    return Err(Error::rejected(
                                         crate::RejectionReason::ClassicalSignatures(
                                             crate::ClassicalSignaturesRejection::DigestInputChanged,
                                         ),
@@ -690,7 +693,7 @@ impl Session {
                                     .iter()
                                     .any(|byte| *byte != 0)
                             {
-                                return Err(Error::Rejected(
+                                return Err(Error::rejected(
                                     crate::RejectionReason::ClassicalSignatures(
                                         crate::ClassicalSignaturesRejection::DigestMechanismChanged,
                                     ),
@@ -698,7 +701,7 @@ impl Session {
                             }
                             if rv == fe11_sys::CKR_OK {
                                 bounds::final_length(call.length, capacity).map_err(|_| {
-                                    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                                    Error::rejected(crate::RejectionReason::ClassicalSignatures(
                                         crate::ClassicalSignaturesRejection::NativeDigestCapacity,
                                     ))
                                 })?;
@@ -735,7 +738,7 @@ impl Session {
                         || {
                             if !call.mechanism_unchanged(kind) || call.input.as_slice() != pieces[0]
                             {
-                                return Err(Error::Rejected(
+                                return Err(Error::rejected(
                                     crate::RejectionReason::ClassicalSignatures(
                                         crate::ClassicalSignaturesRejection::DigestInputChanged,
                                     ),
@@ -743,7 +746,7 @@ impl Session {
                             }
                             if rv == fe11_sys::CKR_OK {
                                 bounds::final_length(call.length, capacity).map_err(|_| {
-                                    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                                    Error::rejected(crate::RejectionReason::ClassicalSignatures(
                                         crate::ClassicalSignaturesRejection::NativeDigestCapacity,
                                     ))
                                 })?;

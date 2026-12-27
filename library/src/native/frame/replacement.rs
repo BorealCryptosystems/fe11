@@ -39,7 +39,7 @@ impl<'a> FrameReturn<'a> {
             || kind.function() != function
             || native.is_uncertain()
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeFrameCompletionUnproven,
             )));
         }

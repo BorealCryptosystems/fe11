@@ -14,14 +14,14 @@ pub(crate) mod snapshot;
 pub(crate) fn counter_width(bits: u64) -> Result<CK_ULONG> {
     // PKCS#11 3.2 §6.11.2 defines the meaningful low-order bit count.
     if !(1..=128).contains(&bits) {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::AesCtrCounterWidth,
             ),
         ));
     }
     CK_ULONG::try_from(bits).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+        Error::rejected(crate::RejectionReason::SymmetricParameters(
             crate::SymmetricParametersRejection::AesCtrCounterAbiWidth,
         ))
     })
@@ -90,7 +90,7 @@ pub(crate) fn output_bounds(
     tag_bytes: usize,
 ) -> Result<(usize, usize)> {
     let kind = CK_MECHANISM_TYPE::try_from(mechanism).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+        Error::rejected(crate::RejectionReason::SymmetricParameters(
             crate::SymmetricParametersRejection::AesCipherMechanismWidth,
         ))
     })?;
@@ -102,7 +102,7 @@ pub(crate) fn output_bounds(
             return Err(if decrypt {
                 Error::InvalidCiphertext
             } else {
-                Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                Error::rejected(crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AesInputIsNotBlockAligned,
                 ))
             });
@@ -119,7 +119,7 @@ pub(crate) fn output_bounds(
         CKM_AES_GCM => true,
         CKM_AES_CBC_PAD => false,
         _ => {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AesCipherMechanism,
                 ),
@@ -141,7 +141,7 @@ pub(crate) fn output_bounds(
         } else {
             (input / 16).checked_add(1).and_then(|n| n.checked_mul(16))
         }
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::AesOutputOverflow,
             ),
@@ -170,7 +170,7 @@ impl ClassicMode {
             CKM_AES_CFB8 => Ok(Self::Cfb8),
             CKM_AES_CFB64 => Ok(Self::Cfb64),
             CKM_AES_CFB128 => Ok(Self::Cfb128),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::ClassicAesMechanism,
                 ),
@@ -293,7 +293,7 @@ impl CipherFrame {
             DualCipher::Gcm { nonce, aad } => {
                 nonce.validate_gcm(aad.len())?;
                 if nonce.generated() || nonce.fixed_bits() != 0 {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::ClassicGcmDoesNotGenerateAnIv,
                         ),
@@ -301,7 +301,7 @@ impl CipherFrame {
                 }
                 bounds::ck_length(nonce.iv().len())?;
                 CK_ULONG::try_from(nonce.tag_bits()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::GcmTagAbiWidth,
                     ))
                 })?;
@@ -324,7 +324,7 @@ impl CipherFrame {
         iv.checked_mul(2)
             .and_then(|n| aad.checked_mul(2).and_then(|aad| n.checked_add(aad)))
             .and_then(|n| n.checked_add(selection))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::DualCipherStorageSize,
                 ),
@@ -350,13 +350,13 @@ impl CipherFrame {
         options: Option<CipherOptions>,
     ) -> Result<CipherParameters<'a>> {
         let native_kind = CK_MECHANISM_TYPE::try_from(kind).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::BlockCipherMechanismWidth,
             ))
         })?;
         if let Some(options) = options {
             if counter_bits.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CtrBitsOnStructuredCipherParameters,
                     ),
@@ -364,13 +364,13 @@ impl CipherFrame {
             }
             return match options {
                 CipherOptions::TokenIv { generated } => {
-                    let cipher = TokenIvCipher::from_native(native_kind).ok_or(Error::Rejected(
+                    let cipher = TokenIvCipher::from_native(native_kind).ok_or(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::TokenIvRecordMechanism,
                         ),
                     ))?;
                     let observed: [u8; 24] = iv.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                        Error::rejected(crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::TokenIvRecordWidth,
                         ))
                     })?;
@@ -393,7 +393,7 @@ impl CipherFrame {
         }
         if native_kind == CKM_GOST28147 {
             if counter_bits.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CounterWidthOnGostParameters,
                     ),
@@ -404,7 +404,7 @@ impl CipherFrame {
                     None
                 } else {
                     Some(iv.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                        Error::rejected(crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::GostIvWidth,
                         ))
                     })?)
@@ -412,7 +412,7 @@ impl CipherFrame {
             });
         }
         if native_kind == CKM_CAMELLIA_CTR {
-            let bits = counter_bits.ok_or(Error::Rejected(
+            let bits = counter_bits.ok_or(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CamelliaCtrWidthAbsent,
                 ),
@@ -421,7 +421,7 @@ impl CipherFrame {
             return Ok(CipherParameters::CamelliaCtr {
                 counter_bits: bits,
                 counter_block: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CamelliaCounterBlockWidth,
                     ))
                 })?,
@@ -429,7 +429,7 @@ impl CipherFrame {
         }
         if FixedContract::from_native(native_kind).is_some() {
             if counter_bits.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CounterWidthOnFixedBlockCipher,
                     ),
@@ -514,7 +514,7 @@ impl CipherFrame {
         counter_bits: Option<u64>,
     ) -> Result<DualCipher<'static>> {
         if kind == CKM_AES_CTR as u64 {
-            let counter_bits = counter_bits.ok_or(Error::Rejected(
+            let counter_bits = counter_bits.ok_or(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CtrCounterWidthAbsent,
                 ),
@@ -523,14 +523,14 @@ impl CipherFrame {
             Ok(DualCipher::Ctr {
                 counter_bits,
                 counter_block: block.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CtrCounterBlockWidth,
                     ))
                 })?,
             })
         } else {
             if counter_bits.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CounterWidthOnNonCtrCipher,
                     ),
@@ -544,7 +544,7 @@ impl CipherFrame {
             return if iv.is_empty() {
                 Ok(DualCipher::Ecb)
             } else {
-                Err(Error::Rejected(
+                Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::EcbDoesNotHaveIvParameters,
                     ),
@@ -552,12 +552,12 @@ impl CipherFrame {
             };
         }
         let iv = iv.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::ClassicAesIvWidth,
             ))
         })?;
         let kind = CK_MECHANISM_TYPE::try_from(kind).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::AesMechanismWidth,
             ))
         })?;
@@ -568,7 +568,7 @@ impl CipherFrame {
             CKM_AES_CFB8 => Ok(DualCipher::Cfb8 { iv }),
             CKM_AES_CFB64 => Ok(DualCipher::Cfb64 { iv }),
             CKM_AES_CFB128 => Ok(DualCipher::Cfb128 { iv }),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::ClassicAesMechanism,
                 ),
@@ -587,7 +587,7 @@ impl CipherFrame {
         ) {
             if observed.len() != 24 || self.iv.capacity() != 24 || self.expected_iv.capacity() != 24
             {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::RestoredTokenIvWidth,
                     ),
@@ -609,7 +609,7 @@ impl CipherFrame {
         ) {
             Ok(Some(self.expected_iv.as_slice().try_into().map_err(
                 |_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CompletedTokenIvWidth,
                     ))
                 },
@@ -745,7 +745,7 @@ impl CipherFrame {
             || !output_iv && self.iv.as_slice() != self.expected_iv.as_slice()
             || self.aad.as_slice() != self.expected_aad.as_slice()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CipherParameterIdentity,
                 ),

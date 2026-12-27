@@ -58,12 +58,12 @@ impl Grant {
     ) -> Result<CipherLease> {
         match self {
             Self::Writer(roles) => {
-                let reference = reference(&key).ok_or(Error::Rejected(
+                let reference = reference(&key).ok_or(Error::rejected(
                     crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::NativeWriterKeyAbsent,
                     ),
                 ))?;
-                revocation.as_ref().ok_or(Error::Rejected(
+                revocation.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::NativeWriterRevocationAbsent,
                     ),
@@ -80,7 +80,7 @@ impl Grant {
             }
             Self::Readers(permits) => {
                 if revocation.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::RevocationWithoutNativeWriter,
                     )));
                 }

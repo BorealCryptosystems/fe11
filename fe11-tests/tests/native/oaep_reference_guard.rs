@@ -89,9 +89,9 @@ pub fn execute<W: Write>(
         }
         .ok_or(Failure::Input("oaep_reference_receiver"))?;
         let key = if *foreign {
-            &pair.public
+            pair.public()
         } else {
-            &pair.private
+            pair.private()
         };
         let mut plaintext = SecretPlaintext::new(3)?;
         plaintext.as_mut_slice().copy_from_slice(b"abc");
@@ -110,7 +110,7 @@ pub fn execute<W: Write>(
                 label: &[],
             },
         ) {
-            Err(Error::Rejected(RejectionReason::ObjectObservation(reason)))
+            Err(Error::Rejected(RejectionReason::ObjectObservation(reason), _))
                 if reason == expected =>
             {
                 ()
@@ -127,8 +127,8 @@ pub fn execute<W: Write>(
             .as_ref()
             .ok_or(Failure::Input("oaep_reference_source"))?;
         for (object, class) in [
-            (&pair.public, fe11_sys::CKO_PUBLIC_KEY),
-            (&pair.private, fe11_sys::CKO_PRIVATE_KEY),
+            (pair.public(), fe11_sys::CKO_PUBLIC_KEY),
+            (pair.private(), fe11_sys::CKO_PRIVATE_KEY),
         ] {
             let values = owner.attributes(
                 object,

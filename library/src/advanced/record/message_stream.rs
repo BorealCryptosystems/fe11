@@ -77,7 +77,7 @@ impl StreamBoundary {
             6 => Self::Last,
             7 => Self::Finish,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageStreamBoundary,
                 )))
             }
@@ -114,7 +114,7 @@ impl<'a> MessageStream<'a> {
                 0 => MessageRoute::Single,
                 1 => MessageRoute::Multipart,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::RecordMessageStreamRoute,
                     )))
                 }
@@ -152,7 +152,7 @@ impl<'a> MessageStream<'a> {
             || descriptor.digest_bits.is_some()
             || descriptor.phase != Function::from_name(self.boundary.function(verify))?
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageStreamAssociation,
             )));
         }
@@ -170,13 +170,13 @@ impl<'a> MessageStream<'a> {
             || descriptor.input.is_open() != (self.boundary != Finish)
             || self.invalid && !verify
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageStreamDisposition,
             )));
         }
         if let Some(output) = messages.output() {
             if !self.boundary.terminal_message() || terminal.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageStreamOutputPhase,
                 )));
             }
@@ -186,7 +186,7 @@ impl<'a> MessageStream<'a> {
         let completed = messages
             .len()
             .checked_sub(usize::from(active))
-            .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageStreamRowAbsent,
             )))?;
         let mut output_bytes = 0u128;
@@ -196,7 +196,7 @@ impl<'a> MessageStream<'a> {
         for (index, message) in messages.iter().enumerate() {
             let message = message?;
             let finished = index < completed;
-            let rejection = refusals.next().ok_or(Error::Rejected(
+            let rejection = refusals.next().ok_or(Error::rejected(
                 crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::MessageRefusalRowAbsent,
                 ),
@@ -213,7 +213,7 @@ impl<'a> MessageStream<'a> {
                     }
                 };
                 let code = fe11_sys::CK_RV::try_from(rejection.code).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::MessageRecord(
+                    Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::MessageRefusalCodeWidth,
                     ))
                 })?;
@@ -235,17 +235,17 @@ impl<'a> MessageStream<'a> {
                     || message.produced != 0
                     || !message.result.is_empty()
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::MessageRefusalDisposition,
                     )));
                 }
-                refused_rows = refused_rows.checked_add(1).ok_or(Error::Rejected(
+                refused_rows = refused_rows.checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::MessageRefusalCount,
                     ),
                 ))?;
                 if Some(rejection.function) == begin {
-                    refused_begin = refused_begin.checked_add(1).ok_or(Error::Rejected(
+                    refused_begin = refused_begin.checked_add(1).ok_or(Error::rejected(
                         crate::RejectionReason::MessageRecord(
                             crate::MessageRecordRejection::MessageRefusalCount,
                         ),
@@ -273,7 +273,7 @@ impl<'a> MessageStream<'a> {
                 || message.residual_length != 0
                 || !finished && message.produced != 0
             {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageStreamRow,
                 )));
             }
@@ -287,7 +287,7 @@ impl<'a> MessageStream<'a> {
                     || message.produced != 0
                     || message.tag_or_signature.is_some() != needs_signature
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::RecordMessageStreamVerificationInput,
                     )));
                 }
@@ -297,20 +297,20 @@ impl<'a> MessageStream<'a> {
             } else if (finished && message.tag_or_signature != Some(message.result))
                 || (!finished && message.tag_or_signature.is_some())
             {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageStreamSignatureResult,
                 )));
             }
             output_bytes =
                 output_bytes
                     .checked_add(message.produced as u128)
-                    .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::RecordMessageStreamOutputCounter,
                     )))?;
         }
         let retained = detached && self.boundary.has_fragment() || messages.output().is_some();
         let progress = descriptor.input.progress;
-        let completed_data = completed.checked_sub(refused_begin).ok_or(Error::Rejected(
+        let completed_data = completed.checked_sub(refused_begin).ok_or(Error::rejected(
             crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::MessageRefusalCount,
             ),
@@ -318,7 +318,7 @@ impl<'a> MessageStream<'a> {
         let minimum = u64::try_from(completed_data)
             .ok()
             .and_then(|n| n.checked_add(u64::from(retained)))
-            .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageStreamSubmissionWidth,
             )))?;
         if descriptor.input.retained_submission != retained
@@ -334,13 +334,13 @@ impl<'a> MessageStream<'a> {
                 && completed == refused_rows
                 && progress.input_bytes != 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageStreamProgress,
             )));
         }
         if let Some(report) = report {
             if messages.len().checked_add(1) != Some(report.maximum()) {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageStreamReportCapacity,
                 )));
             }
@@ -354,31 +354,31 @@ impl<'a> MessageStream<'a> {
             for index in 0..completed {
                 if refusals
                     .next()
-                    .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::MessageRefusalRowAbsent,
                     )))??
                     .is_some()
                 {
                     continue;
                 }
-                let observation = observations.next().ok_or(Error::Rejected(
+                let observation = observations.next().ok_or(Error::rejected(
                     crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::RecordMessageStreamObservationAbsent,
                     ),
                 ))??;
                 if observation.function != function || observation.message_index != Some(index) {
-                    return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::RecordMessageStreamObservationAssociation,
                     )));
                 }
             }
             if observations.next().is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageStreamUnexpectedObservation,
                 )));
             }
         } else if terminal.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::TerminalMessageStreamReportAbsent,
             )));
         }

@@ -40,7 +40,7 @@ fn metadata(
     let mut required =
         ReadStorage::requested(recipe)?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryStorageSize,
             )))?;
     loop {
@@ -49,7 +49,7 @@ fn metadata(
         let actual = storage
             .allocated_bytes()?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryStorageSize,
             )))?;
         if actual > required {
@@ -118,7 +118,7 @@ pub(crate) fn prepare(
         }
         Need::Fingerprint(need) => {
             let Some(ContentReadPlan::PublicFingerprintV1 { read }) = content else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoveryFingerprintSelection,
                 )));
             };
@@ -138,7 +138,7 @@ impl SelectedInitial {
     ) -> Result<usize> {
         ReadStorage::requested(required_recipe(class, admission))?
             .checked_add(std::mem::size_of::<DiscoveryOwner>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SelectedAdmissionStorageSize,
             )))
     }
@@ -152,7 +152,7 @@ impl SelectedInitial {
         self.0
             .allocated_bytes()?
             .checked_add(std::mem::size_of::<DiscoveryOwner>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SelectedAdmissionStorageSize,
             )))
     }
@@ -169,7 +169,7 @@ impl SelectedInitial {
         prepaid: &mut Credit,
     ) -> Result<DiscoveryOwner> {
         if matches!(class, ManagedClass::Other(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedClassUnsupported,
             )));
         }

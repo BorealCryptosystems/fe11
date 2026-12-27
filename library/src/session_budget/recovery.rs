@@ -28,14 +28,14 @@ impl SessionLedger {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         Self::validate_metadata(&state)?;
         if entries.len() != state.records.len() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::FinalizationPopulationChanged,
             )));
         }
         for (&uid, record) in &state.records {
             let entry = record
                 .entry()
-                .ok_or(Error::Busy(crate::BusyReason::SessionAccounting(
+                .ok_or(Error::busy(crate::BusyReason::SessionAccounting(
                     crate::SessionAccountingBusy::UnpublishedNativeSession,
                 )))?;
             if !entries
@@ -44,7 +44,7 @@ impl SessionLedger {
                 || matches!(record.phase(), Some(Phase::Reserved | Phase::Opening))
                 || record.recovery_active()
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::FinalizationOwnershipChanged,
                 )));
             }
@@ -59,7 +59,7 @@ impl SessionLedger {
                 .records
                 .remove(&uid)
                 .expect("validated finalization owner");
-            let record = match record {
+            let mut record = match record {
                 Record::Live {
                     identity,
                     entry: Some(entry),
@@ -71,6 +71,11 @@ impl SessionLedger {
                 },
                 record => record,
             };
+            let record_is_charged =
+                record.identity().proof.terminal.load(Ordering::Acquire) == QUOTA_UNSETTLED;
+            if let Some(owner) = &mut record.identity_mut().owner {
+                owner.set(crate::OwnerState::TerminationUnproven, record_is_charged);
+            }
             state.records.insert(uid, record);
         }
         drop(state);
@@ -101,7 +106,7 @@ impl SessionLedger {
             })
         };
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
-        let ticket = state.next_ticket.checked_add(1).ok_or(Error::Rejected(
+        let ticket = state.next_ticket.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::RecoveryTicketExhausted,
             ),
@@ -116,12 +121,12 @@ impl SessionLedger {
         let mut items = Vec::new();
         let mut removed = Vec::new();
         items.try_reserve(n).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoverySnapshotAllocation,
             ))
         })?;
         removed.try_reserve(n).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoverySnapshotAllocation,
             ))
         })?;
@@ -131,7 +136,7 @@ impl SessionLedger {
                 && r.identity().token.slot == identity.slot
                 && r.identity().token != *identity
             {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryTokenIdentityChanged,
                 )));
             }
@@ -157,7 +162,7 @@ impl SessionLedger {
     pub fn start_recovery(&self, batch: &mut RecoveryBatch) -> Result<()> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if batch.started {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::RecoveryAlreadyStarted,
             )));
         }
@@ -165,18 +170,18 @@ impl SessionLedger {
             if item.proof.terminal.load(Ordering::Acquire) == RECORD_REMOVED {
                 continue;
             }
-            let record = state.records.get(&item.uid).ok_or(Error::Rejected(
+            let record = state.records.get(&item.uid).ok_or(Error::rejected(
                 crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::RecoveryOwnerAbsent,
                 ),
             ))?;
             if record.recovering(record.identity().proof.ticket.load(Ordering::Acquire)) {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::RecoveryStateMismatch,
                 )));
             }
             if !Arc::ptr_eq(&record.identity().proof, &item.proof) {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                 )));
             }
@@ -190,7 +195,7 @@ impl SessionLedger {
                 .get_mut(&item.uid)
                 .expect("checked recovery owner");
             match record {
-                Record::Live { phase, .. } => *phase = Phase::Recovering,
+                Record::Live { .. } => record.change_phase(Phase::Recovering),
                 Record::RetainedWithoutHandle { recovery, .. }
                 | Record::RetainedReturned { recovery, .. } => {
                     *recovery = RetentionRecovery::Recovering {
@@ -229,7 +234,7 @@ impl SessionLedger {
     ) -> Result<()> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if !batch.active {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::StaleRecoveryCompletion,
             )));
         }
@@ -244,7 +249,7 @@ impl SessionLedger {
                     CloseAttempt::Collective { ticket, completion: prior }
                     if ticket == batch.ticket && (prior == RecoveryCompletion::Unproven || prior == completion)));
             if !valid {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::RecoveryStateMismatch,
                 )));
             }
@@ -278,7 +283,7 @@ impl SessionLedger {
         self.record_recovery_completion(batch, completion)?;
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if !batch.active {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::StaleRecoveryCompletion,
             )));
         }
@@ -287,11 +292,11 @@ impl SessionLedger {
                 continue;
             }
             if item.proof.ticket.load(Ordering::Acquire) != batch.ticket {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::RecoveryTicketMismatch,
                 )));
             }
-            let record = state.records.get(&item.uid).ok_or(Error::Rejected(
+            let record = state.records.get(&item.uid).ok_or(Error::rejected(
                 crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::RecoveryOwnerAbsent,
                 ),
@@ -299,7 +304,7 @@ impl SessionLedger {
             if !Arc::ptr_eq(&record.identity().proof, &item.proof)
                 || !record.recovering(batch.ticket)
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::RecoveryStateMismatch,
                 )));
             }
@@ -325,7 +330,7 @@ impl SessionLedger {
                     completion,
                 };
                 match record {
-                    Record::Live { phase, .. } => *phase = Phase::Quarantined,
+                    Record::Live { .. } => record.change_phase(Phase::Quarantined),
                     Record::RetainedWithoutHandle { recovery, .. }
                     | Record::RetainedReturned { recovery, .. } => {
                         *recovery = RetentionRecovery::AwaitingProof

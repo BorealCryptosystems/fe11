@@ -38,7 +38,7 @@ fn reserve_file(identity: FileIdentity) -> Result<()> {
         .lock()
         .map_err(|_| Error::Poisoned)?;
     owners.try_reserve(1).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeExecution(
+        Error::rejected(crate::RejectionReason::NativeExecution(
             crate::NativeExecutionRejection::FileReservationAllocation,
         ))
     })?;
@@ -47,7 +47,7 @@ fn reserve_file(identity: FileIdentity) -> Result<()> {
         .copied()
         .unwrap_or(0)
         .checked_add(1)
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
             crate::NativeExecutionRejection::FileReservationCountExhausted,
         )))?;
     owners.insert(identity, count);
@@ -170,17 +170,17 @@ impl Uncertainty {
         match self.lifecycle.load(std::sync::atomic::Ordering::Acquire) {
             value if value == AdmissionLifecycle::Open as u8 => {}
             value if value == AdmissionLifecycle::Finalizing as u8 => {
-                return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                     crate::ModuleLifecycleBusy::ModuleFinalizationCompletionUnproven,
                 )));
             }
             value if value == AdmissionLifecycle::Closed as u8 => {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::ModuleClosed,
                 )));
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NativeAdmissionLifecycle,
                 )))
             }
@@ -189,12 +189,12 @@ impl Uncertainty {
             .owner_withdrawn
             .load(std::sync::atomic::Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::RuntimeOwnerWithdrawn,
             )));
         }
         if self.initialization_lost() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeInitializationRetired,
             )));
         }
@@ -204,7 +204,7 @@ impl Uncertainty {
     pub(crate) fn check_available(&self) -> Result<()> {
         self.check_native_authority()?;
         if self.is_uncertain() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
@@ -240,7 +240,7 @@ impl Uncertainty {
         wake: &Arc<crate::admission_wait::ContextWakes>,
     ) -> Result<()> {
         self.admission.set(Arc::downgrade(wake)).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeAdmissionAlreadyBound,
             ))
         })
@@ -306,7 +306,7 @@ struct CallCounters {
 impl CallCounters {
     fn snapshot(&self) -> Result<BTreeMap<&'static str, u64>> {
         if self.incomplete {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeCallCountersIncomplete,
             )));
         }
@@ -378,7 +378,7 @@ impl LoadingOutcome {
     fn initialized(self) -> Result<(Native, crate::WindowsLoaderReport)> {
         match self {
             Self::Initialized(native, report) => Ok((native, report)),
-            Self::Observed(_) => Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            Self::Observed(_) => Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::InitializationOutcomeExpected,
             ))),
         }
@@ -387,7 +387,7 @@ impl LoadingOutcome {
         match self {
             Self::Observed(catalog) => Ok(catalog),
             Self::Initialized(_, _) => {
-                Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::TableObservationExpected,
                 )))
             }
@@ -454,7 +454,7 @@ impl Native {
     }
     pub(crate) fn successor_ready(&self) -> Result<()> {
         if !self.finalization_succeeded() && !self.uncertainty_flag().initialization_lost() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::RuntimeRetirementNotEstablished,
             )));
         }
@@ -462,7 +462,7 @@ impl Native {
             || self.has_unscoped_pending()
             || !self.notifications.quiescent()
         {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::RuntimeNativeCompletionUnproven,
             )));
         }
@@ -472,7 +472,7 @@ impl Native {
                 .async_execution_unproven
                 .load(std::sync::atomic::Ordering::Acquire)
         {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::RuntimeNativeCompletionUnproven,
             )));
         }
@@ -519,7 +519,7 @@ impl Native {
         let n = calls.values.entry(name).or_default();
         *n = n
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeInterfaces(
                 crate::NativeInterfacesRejection::CounterExhausted,
             )))?;
         Ok(())
@@ -590,7 +590,7 @@ impl Native {
     /// callers use this while publishing their retained resource ledgers.
     pub(crate) fn repair_finalization(&mut self) -> Result<()> {
         if !self.finalization_succeeded() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeFinalizationSuccessAbsent,
             )));
         }
@@ -621,17 +621,17 @@ impl Native {
         // Refuse a reused destination before any native effect: replacing it
         // could destroy application captures while the module writer is held.
         if !retired.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NotificationRetirementOwnerOccupied,
             )));
         }
         if self.uncertainty_flag().initialization_lost() && !self.finalization_succeeded() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::RetiredRuntimeHasNoFinalizeAuthority,
             )));
         }
         if matches!(self.finalization, Finalization::Published(CKR_OK)) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ModuleClosed,
             )));
         }
@@ -643,22 +643,22 @@ impl Native {
             return Ok(());
         }
         if self.finalization_incomplete() {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::ModuleFinalizationCompletionUnproven,
             )));
         }
         if self.execution_unproven() {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::NativeCallCompletionUnproven,
             )));
         }
         if self.is_uncertain() && !recovery {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )));
         }
         if !self.notifications.quiescent() {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::NotificationCallback,
             )));
         }
@@ -730,7 +730,7 @@ fn qualified_table_version(version: CK_VERSION, expected: (u8, u8)) -> Result<()
     if !matches!(expected, (2, 20) | (2, 30) | (2, 40))
         || (version.major, version.minor) != expected
     {
-        return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+        return Err(Error::rejected(crate::RejectionReason::NativeExecution(
             crate::NativeExecutionRejection::UnqualifiedInterfaceVersion,
         )));
     }

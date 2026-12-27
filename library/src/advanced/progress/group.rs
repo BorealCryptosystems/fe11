@@ -31,7 +31,7 @@ impl Progress {
 
     fn required(&self, ticket: u64) -> Result<&Leaf> {
         self.find(ticket)
-            .ok_or(Error::Rejected(RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(RejectionReason::OperationOwnership(
                 OperationOwnershipRejection::StaleOperationTicket,
             )))
     }
@@ -51,7 +51,7 @@ impl Progress {
             .filter(|leaf| leaf.lifecycle.load(Ordering::Acquire) == Lifecycle::Live as u8)
             .enumerate()
         {
-            let slot = snapshot.get_mut(index).ok_or(Error::Rejected(
+            let slot = snapshot.get_mut(index).ok_or(Error::rejected(
                 RejectionReason::OperationOwnership(
                     OperationOwnershipRejection::FinalizationOperationPopulation,
                 ),
@@ -142,7 +142,7 @@ impl Progress {
                 current
                     .next
                     .get()
-                    .ok_or(Error::Rejected(RejectionReason::OperationOwnership(
+                    .ok_or(Error::rejected(RejectionReason::OperationOwnership(
                         OperationOwnershipRejection::OperationPublicationStorageSize,
                     )))?;
         }

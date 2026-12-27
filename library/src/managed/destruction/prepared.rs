@@ -56,12 +56,12 @@ impl PreparedRevocations {
     // A later operand's refusal therefore cannot destroy earlier snapshots.
     pub(super) fn populate(&mut self, state: &crate::session::SessionAccess<'_>) -> Result<bool> {
         let resource = self.resource.native();
-        let targets = self.targets.as_mut().ok_or(Error::Rejected(
+        let targets = self.targets.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationPreparationAlreadyConsumed,
             ),
         ))?;
-        let rejected = self.rejected.as_mut().ok_or(Error::Rejected(
+        let rejected = self.rejected.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationRetentionAlreadyConsumed,
             ),
@@ -104,7 +104,7 @@ fn bytes(objects: usize, managed: usize) -> Result<usize> {
     objects
         .checked_add(managed)
         .and_then(|n| n.checked_mul(std::mem::size_of::<Arc<NativeIdentity>>()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::RevocationReferenceStorageAccounting,
         )))
 }
@@ -130,7 +130,7 @@ impl RevocationShape {
         bytes(self.objects, self.managed)?
             .checked_mul(2)
             .and_then(|n| n.checked_add(std::mem::size_of::<RevocationRetention>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationRetentionAccounting,
             )))
     }
@@ -138,12 +138,12 @@ impl RevocationShape {
         let mut objects = Vec::new();
         let mut managed = Vec::new();
         objects.try_reserve_exact(self.objects).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectReferences(
+            Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationReferenceAllocation,
             ))
         })?;
         managed.try_reserve_exact(self.managed).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectReferences(
+            Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationReferenceAllocation,
             ))
         })?;
@@ -157,7 +157,7 @@ impl RevocationShape {
             .objects
             .try_reserve_exact(self.objects)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectReferences(
+                Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::RevocationRetentionAllocation,
                 ))
             })?;
@@ -165,7 +165,7 @@ impl RevocationShape {
             .managed
             .try_reserve_exact(self.managed)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectReferences(
+                Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::RevocationRetentionAllocation,
                 ))
             })?;
@@ -185,7 +185,7 @@ impl RevocationStorage {
                 self.rejected.managed.capacity(),
             )?)
             .and_then(|n| n.checked_add(std::mem::size_of::<RevocationRetention>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationRetentionAccounting,
             )))
     }

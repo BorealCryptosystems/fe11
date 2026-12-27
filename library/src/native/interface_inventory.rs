@@ -61,7 +61,7 @@ fn observe(
         ) -> fe11_sys::CK_RV>(b"C_GetInterfaceList\0")
     }
     .map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::InterfaceListExport,
         ))
     })?;

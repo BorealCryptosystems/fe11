@@ -33,7 +33,7 @@ pub(crate) struct Storage {
     requests: Vec<FlatAttributeRequest>,
 }
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::AttributeValues(
+    Error::rejected(crate::RejectionReason::AttributeValues(
         crate::AttributeValuesRejection::AttributeObservationOwnerAccounting,
     ))
 }
@@ -70,7 +70,7 @@ impl<'a> Plan<'a> {
         requests
             .try_reserve_exact(self.requests.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::AttributeValues(
+                Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeRequestMetadataAllocation,
                 ))
             })?;

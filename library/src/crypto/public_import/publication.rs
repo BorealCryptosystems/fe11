@@ -61,7 +61,7 @@ impl Plan<'_> {
                 Prepared::Verification(plan.bind(storage, credit)?)
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PublicPublicationPreparationPairing,
                 )))
             }

@@ -62,7 +62,7 @@ impl Session {
         diagnostics: &mut crate::error::ObjectCreationDiagnostics,
     ) -> Result<crate::CreatedObjects<IntroducedDerivedSymmetricKey>> {
         if base.spec.key.curve != peer.curve {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementCurveMismatch,
             )));
         }
@@ -84,12 +84,12 @@ impl Session {
             diagnostics,
             |managed, output, evidence| {
                 let Output::Symmetric(spec) = output else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::IntroducedAgreementDestination,
                     )));
                 };
                 let resident::Provenance::Introduced(provenance) = evidence.provenance else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::IntroducedDerivationProvenanceKind,
                     )));
                 };
@@ -98,7 +98,7 @@ impl Session {
                     mechanisms,
                 } = evidence.output
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::IntroducedDerivationEvidenceKind,
                     )));
                 };
@@ -126,6 +126,7 @@ impl Session {
         output: SymmetricKeySpec,
         child_observations: HistoryObservationPlan,
     ) -> Result<crate::CreatedObjects<IntroducedDerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.derive_introduced_parts(
             &base.inner,

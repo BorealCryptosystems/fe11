@@ -180,7 +180,7 @@ fn validate_descriptors(actual: &[CK_ATTRIBUTE], expected: &[CK_ATTRIBUTE]) -> R
                 || value.ulValueLen != original.ulValueLen
         })
     {
-        return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+        return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
             crate::PostQuantumKeysRejection::PqcPrivateAttributeDescriptorOrLength,
         )));
     }
@@ -194,7 +194,7 @@ fn validate_exportable(attributes: &RequiredAttributes) -> Result<PqcPrivateKeyA
     let integer = |kind| -> Result<CK_ULONG> {
         Ok(CK_ULONG::from_ne_bytes(
             attributes.bytes(kind)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcPrivateIdentityEncoding,
                 ))
             })?,

@@ -128,11 +128,13 @@ impl ResourceOverrides {
 impl crate::Module {
     /// Read immutable resource preferences without querying the native module.
     pub fn resource_defaults(&self) -> &ResourceDefaults {
+        let _origin = crate::owners::enter(self.owner_origin());
         &self.inner.resources
     }
 
     /// Read the input preference derived from this module's crypto ceilings.
     pub fn input_defaults(&self) -> InputLimits {
+        let _origin = crate::owners::enter(self.owner_origin());
         module_input(self.inner.crypto_options.limits)
     }
 }
@@ -140,11 +142,13 @@ impl crate::Module {
 impl crate::Session {
     /// Read the resource preferences of this session's module.
     pub fn resource_defaults(&self) -> &ResourceDefaults {
+        let _origin = crate::owners::enter(self.owner_origin());
         &self.inner.resources
     }
 
     /// Read the input preference derived from this session's module ceilings.
     pub fn input_defaults(&self) -> InputLimits {
+        let _origin = crate::owners::enter(self.owner_origin());
         module_input(self.inner.crypto_options.limits)
     }
 }

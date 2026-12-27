@@ -46,7 +46,7 @@ impl Prf {
             .and_then(|n| n.checked_mul(2))
             .and_then(|n| n.checked_add(request.output_bytes))
             .and_then(|n| n.checked_add(size_of::<Self>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::TlsPrfStorageAccounting,
             )))
     }
@@ -166,13 +166,13 @@ fn prepare<'a>(
     let enclosing = size_of::<ProtectedPrf>()
         .checked_sub(size_of::<Prf>())
         .and_then(|bytes| bytes.checked_add(SessionFrame::<'_, ProtectedPrf>::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::TlsPrfFrameAccounting,
         )))?;
     let bytes = Prf::allocation_bytes(request)?
         .checked_add(enclosing)
         .and_then(|bytes| bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::TlsPrfStorageAccounting,
         )))?;
     let progress = crate::session::AdmissionProgress::default();
@@ -218,11 +218,11 @@ fn prepare<'a>(
                 ));
             }
             Ok(_) => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::TlsPrfSourcePermissionAbsent,
                 )))
             }
-            Err(error @ Error::Busy(_)) => {
+            Err(error @ Error::Busy(_, _)) => {
                 drop(prf);
                 drop(diagnostic);
                 drop(prepaid);
@@ -256,7 +256,7 @@ pub(crate) fn derive(
     let diagnostic_owner = diagnostic_root.insert(prepared_diagnostic);
     session.entry(&state)?;
     let handle = session.managed_handle(&state, base)?;
-    let native = state.native.table.C_DeriveKey.ok_or(Error::Rejected(
+    let native = state.native.table.C_DeriveKey.ok_or(Error::rejected(
         crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::CDeriveKeyUnavailable,
         ),
@@ -305,7 +305,7 @@ pub(crate) fn derive(
             returned.quarantine(&access.native);
             return Err(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeDerivation(
+                Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::TlsPrfNativeInputMutation,
                 )),
             ));
@@ -316,7 +316,7 @@ pub(crate) fn derive(
             returned.quarantine(&access.native);
             return Err(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeDerivation(
+                Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::TlsPrfOutputLengthChanged,
                 )),
             ));
@@ -327,7 +327,7 @@ pub(crate) fn derive(
             !inspection.no_objects(crate::native_return::protocol::CreationContract::NoObjects),
         )?;
         if data.length != data.expected {
-            return diagnostic.finish(Err(Error::Rejected(
+            return diagnostic.finish(Err(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::TlsPrfOutputLengthChanged,
                 ),

@@ -53,14 +53,14 @@ impl Description {
 fn add(bytes: usize, extra: Option<usize>) -> Result<usize> {
     extra
         .and_then(|extra| bytes.checked_add(extra))
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::PublicImportObservationStorageSize,
         )))
 }
 fn copy<T: Clone>(source: &[T]) -> Result<Vec<T>> {
     let mut target = Vec::new();
     target.try_reserve_exact(source.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::PublicImportObservationAllocation,
         ))
     })?;
@@ -121,7 +121,7 @@ impl Initial {
         };
         description.identity_recipe().validate()?;
         if description.identity.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicImportObservationFieldsAbsent,
             )));
         }
@@ -215,7 +215,7 @@ impl Owner {
     ) -> Result<()> {
         match &mut self.phase {
             Phase::Identity(read) | Phase::Mechanisms(read) => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicImportObservationPhase,
             ))),
         }
@@ -231,7 +231,7 @@ impl Owner {
                 }
                 Phase::Complete(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::PublicImportObservationStopped,
                     )))
                 }
@@ -244,7 +244,7 @@ impl Owner {
                     }
                     if let Some(read) = self.mechanisms.take() {
                         let recipe = mechanism_recipe(&self.description.mechanisms).ok_or(
-                            Error::Rejected(crate::RejectionReason::KeyEncoding(
+                            Error::rejected(crate::RejectionReason::KeyEncoding(
                                 crate::KeyEncodingRejection::PublicImportMechanismRecipeAbsent,
                             )),
                         )?;
@@ -269,7 +269,7 @@ impl Owner {
                         .record_owned(read.precise_result(session, access)?)?,
                 ),
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::PublicImportObservationCompletionPhase,
                     )))
                 }
@@ -279,7 +279,7 @@ impl Owner {
     pub(crate) fn result(self) -> Result<MechanismObservationReport> {
         match self.phase {
             Phase::Complete(report) => Ok(report),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicImportObservationIncomplete,
             ))),
         }

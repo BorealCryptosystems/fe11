@@ -114,7 +114,9 @@ fn check(key: &VerificationKey, vector: &Vector) -> std::result::Result<(), Fail
         }
     };
     match actual {
-        Err(Error::Rejected(RejectionReason::ClassicalSignatures(cause))) if cause == expected => {
+        Err(Error::Rejected(RejectionReason::ClassicalSignatures(cause), _))
+            if cause == expected =>
+        {
             Ok(())
         }
         Err(error) => Err(error.into()),

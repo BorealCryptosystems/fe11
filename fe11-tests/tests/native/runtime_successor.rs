@@ -204,9 +204,12 @@ pub fn execute<W: Write>(
         let next = new.as_ref().ok_or(Failure::Input("successor_new_module"))?;
         let before = next.call_counts()?;
         match module.successor(config.builder(&Budgets::ordinary())) {
-            Err(Error::Rejected(RejectionReason::NativeExecution(
-                NativeExecutionRejection::RuntimeSuccessorAlreadyPublished,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::NativeExecution(
+                    NativeExecutionRejection::RuntimeSuccessorAlreadyPublished,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(unexpected) => {
                 if let Err(error) = unexpected.close() {
@@ -228,9 +231,12 @@ pub fn execute<W: Write>(
         let before = next.call_counts()?;
         for object in &objects {
             match read_value(session, object) {
-                Err(Failure::Product(Error::Rejected(RejectionReason::ObjectReferences(
-                    ObjectReferencesRejection::ForeignNativeObject,
-                )))) => (),
+                Err(Failure::Product(Error::Rejected(
+                    RejectionReason::ObjectReferences(
+                        ObjectReferencesRejection::ForeignNativeObject,
+                    ),
+                    _,
+                ))) => (),
                 Err(error) => return Err(error),
                 Ok(_) => return Err(Failure::Oracle("successor_old_reference_rebound")),
             }

@@ -34,11 +34,11 @@ impl ObjectSearchSelection {
         handles: &[CK_OBJECT_HANDLE],
     ) -> Result<(CK_OBJECT_HANDLE, ObjectSearchReport)> {
         let count = u64::try_from(handles.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectSearch(
+            Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchCardinalityWidth,
             ))
         })?;
-        let handle = handles.get(self.index).copied().ok_or(Error::Rejected(
+        let handle = handles.get(self.index).copied().ok_or(Error::rejected(
             crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SelectedSearchResultAbsent,
             ),

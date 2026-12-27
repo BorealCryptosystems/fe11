@@ -95,7 +95,7 @@ impl PairGeneration {
             .native
             .table
             .C_GenerateKeyPair
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::CGenerateKeyPairUnavailable,
             )))?;
         self.parameters
@@ -176,7 +176,7 @@ impl PairGeneration {
         if !unchanged {
             return Err(mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeExecution(
+                Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::KeyPairGenerationInputChanged,
                 )),
             )));
@@ -258,7 +258,7 @@ impl KeyGeneration {
         Result<crate::NativeGenerationOutput>,
     )> {
         let call = MutationCall::GenerateKey;
-        let generate = access.native.table.C_GenerateKey.ok_or(Error::Rejected(
+        let generate = access.native.table.C_GenerateKey.ok_or(Error::rejected(
             crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::CGenerateKeyUnavailable,
             ),
@@ -329,7 +329,7 @@ impl KeyGeneration {
         if !unchanged {
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeExecution(
+                Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::KeyGenerationInputChanged,
                 )),
             )));

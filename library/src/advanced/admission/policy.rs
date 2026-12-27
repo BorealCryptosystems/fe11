@@ -84,7 +84,7 @@ impl crate::crypto::KeyGenerationDescription for KeyPolicy {
             },
             Self::Pair(pair) => pair.prepared.generation_identity()?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::CreationDestinationOwner,
                 )))
             }
@@ -98,7 +98,7 @@ impl crate::crypto::KeyGenerationDescription for KeyPolicy {
                 .generation_template_as::<crate::attributes::TemplateSize>()
                 .map(|(kind, _)| kind),
             Self::Pair(pair) => pair.prepared.generation_mechanism(),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPolicy,
             ))),
         }
@@ -114,7 +114,7 @@ impl crate::crypto::KeyGenerationDescription for KeyPolicy {
                 let (public, private) = pair.prepared.generation_templates_as()?;
                 Ok((public, Some(private)))
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPolicy,
             ))),
         }

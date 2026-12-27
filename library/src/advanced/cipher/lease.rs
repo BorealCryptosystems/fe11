@@ -85,7 +85,7 @@ impl CipherLease {
         match (key, profile) {
             (None, 0) => Ok(()),
             (Some(key), 1..=4) if key.checkpoint_profile()? == profile => Ok(()),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherDestinationKeyPresenceProfile,
             ))),
         }

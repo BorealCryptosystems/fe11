@@ -26,7 +26,7 @@ fn open_scope(selection: Option<crate::InterfaceSelection>) -> Result<ProcessIma
     #[cfg(windows)]
     let library: Library = libloading::os::windows::Library::this()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::CurrentProcessImageUnavailable,
             ))
         })?
@@ -61,12 +61,12 @@ fn open_scope(selection: Option<crate::InterfaceSelection>) -> Result<ProcessIma
             _ => &[b"C_GetFunctionList\0"],
         };
         providers.try_reserve_exact(names.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ProcessImageOwnerAllocation,
             ))
         })?;
         exports.try_reserve_exact(names.len() + 1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ProcessExportAllocation,
             ))
         })?;
@@ -85,12 +85,12 @@ fn open_scope(selection: Option<crate::InterfaceSelection>) -> Result<ProcessIma
                 // SAFETY: provider retains the image and name is a known terminated
                 // function name. The address is compared, never called through this type.
                 unsafe { provider.get::<unsafe extern "C" fn()>(name) }.map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::NativeLoading(
+                    Error::rejected(crate::RejectionReason::NativeLoading(
                         crate::NativeLoadingRejection::RetainedProcessExportUnavailable,
                     ))
                 })?;
             if *retained as usize != address {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ProcessExportMappingChanged,
                 )));
             }
@@ -117,7 +117,7 @@ pub(super) fn retain(address: usize) -> Result<Library> {
     // UNCHANGED_REFCOUNT the successful call transfers one owned reference.
     let found = unsafe { GetModuleHandleExW(0x4, address as *const u16, &mut handle) };
     if found == 0 || handle.is_null() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ProcessExportImageUnavailable,
         )));
     }
@@ -165,7 +165,7 @@ pub(super) fn retain(address: usize) -> Result<Library> {
         let main = query.first;
         query.first = false;
         if size < std::mem::size_of::<Info>() || info.is_null() {
-            query.found = Some(Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            query.found = Some(Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ProcessLoaderMetadataWidth,
             ))));
             return 1;
@@ -205,7 +205,7 @@ pub(super) fn retain(address: usize) -> Result<Library> {
             let bytes = unsafe { CStr::from_ptr(info.name) }.to_bytes();
             let mut name = Vec::new();
             if name.try_reserve_exact(bytes.len()).is_err() {
-                query.found = Some(Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                query.found = Some(Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ProcessImageNameAllocation,
                 ))));
             } else {
@@ -232,7 +232,7 @@ pub(super) fn retain(address: usize) -> Result<Library> {
     unsafe { dl_iterate_phdr(visit, (&mut query as *mut Query).cast()) };
     let name = query
         .found
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeLoading(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ProcessExportMappingUnavailable,
         )))??;
     match name {
@@ -250,7 +250,7 @@ pub(super) fn retain(address: usize) -> Result<Library> {
                 )
             }
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ProcessImageNoLongerLoaded,
                 ))
             })?;

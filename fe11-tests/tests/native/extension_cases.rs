@@ -6,30 +6,26 @@ use super::{
 };
 use fe11::Module;
 use std::io::{self, Write};
-#[path = "hkdf_widths.rs"]
-mod hkdf_widths;
-#[path = "session_widths.rs"]
-mod session_widths;
-#[path = "attribute_probe_object.rs"]
-mod attribute_probe_object;
-#[path = "attribute_creation_change.rs"]
-mod attribute_creation_change;
-#[path = "attribute_mixed_fields.rs"]
-mod attribute_mixed_fields;
-#[path = "attribute_value_partitions.rs"]
-mod attribute_value_partitions;
 #[path = "absent_object_attributes.rs"]
 mod absent_attributes;
 #[path = "aes_transport_classes.rs"]
 mod aes_transport_classes;
-#[path = "result_metadata.rs"]
-mod result_metadata;
+#[path = "attribute_creation_change.rs"]
+mod attribute_creation_change;
+#[path = "attribute_mixed_fields.rs"]
+mod attribute_mixed_fields;
+#[path = "attribute_probe_object.rs"]
+mod attribute_probe_object;
+#[path = "attribute_value_partitions.rs"]
+mod attribute_value_partitions;
 #[path = "extension_cipher.rs"]
 mod cipher;
 #[path = "extension_gcm.rs"]
 mod gcm;
 #[path = "extension_generation.rs"]
 mod generation;
+#[path = "hkdf_widths.rs"]
+mod hkdf_widths;
 #[path = "kem_wrong_key.rs"]
 mod kem_wrong_key;
 #[path = "extension_oaep.rs"]
@@ -38,10 +34,14 @@ mod oaep;
 mod objects;
 #[path = "extension_pair.rs"]
 mod pair;
-#[path = "extension_signature.rs"]
-mod signature;
+#[path = "result_metadata.rs"]
+mod result_metadata;
 #[path = "rsa_private_transport.rs"]
 mod rsa_private_transport;
+#[path = "session_widths.rs"]
+mod session_widths;
+#[path = "extension_signature.rs"]
+mod signature;
 #[path = "trusted_wrap.rs"]
 mod trusted_wrap;
 
@@ -85,32 +85,54 @@ pub fn execute<W: Write>(
     report: Report<W>,
 ) -> io::Result<bool> {
     match args.mode.as_str() {
-        "rsa-aes-private-unwrap" | "rsa-aes-private-wrap" => rsa_private_transport::execute(module, args, pins, report),
+        "rsa-aes-private-unwrap" | "rsa-aes-private-wrap" => {
+            rsa_private_transport::execute(module, args, pins, report)
+        }
         "hkdf-hash-widths" => hkdf_widths::execute(module, args, report),
         "session-abi-widths" => single_key_case::execute::<session_widths::Case, _>(
-            module, &args.config, &args.vector, report,
+            module,
+            &args.config,
+            &args.vector,
+            report,
         ),
-        "optional-rsa-crt-import" => single_key_case::execute::<attribute_creation_change::Case<true>, _>(
-            module, &args.config, &args.vector, report,
-        ),
-        "attribute-creation-change" => single_key_case::execute::<attribute_creation_change::Case, _>(
-            module, &args.config, &args.vector, report,
-        ),
-        "attribute-mixed-values" => single_key_case::execute::<attribute_value_partitions::Case<true>, _>(
-            module, &args.config, &args.vector, report,
-        ),
-        "attribute-value-partitions" => single_key_case::execute::<attribute_value_partitions::Case, _>(
-            module, &args.config, &args.vector, report,
-        ),
+        "optional-rsa-crt-import" => single_key_case::execute::<
+            attribute_creation_change::Case<true>,
+            _,
+        >(module, &args.config, &args.vector, report),
+        "attribute-creation-change" => {
+            single_key_case::execute::<attribute_creation_change::Case, _>(
+                module,
+                &args.config,
+                &args.vector,
+                report,
+            )
+        }
+        "attribute-mixed-values" => single_key_case::execute::<
+            attribute_value_partitions::Case<true>,
+            _,
+        >(module, &args.config, &args.vector, report),
+        "attribute-value-partitions" => single_key_case::execute::<
+            attribute_value_partitions::Case,
+            _,
+        >(module, &args.config, &args.vector, report),
         "absent-object-attributes" => single_key_case::execute::<absent_attributes::Case, _>(
-            module, &args.config, &args.vector, report,
+            module,
+            &args.config,
+            &args.vector,
+            report,
         ),
         "aes-transport-class" => aes_transport_classes::execute(module, args, pins, report),
         "gcm-result-metadata" => single_key_case::execute::<result_metadata::Gcm, _>(
-            module, &args.config, &args.vector, report,
+            module,
+            &args.config,
+            &args.vector,
+            report,
         ),
         "signature-result-metadata" => single_key_case::execute::<result_metadata::Signature, _>(
-            module, &args.config, &args.vector, report,
+            module,
+            &args.config,
+            &args.vector,
+            report,
         ),
         "kem-wrong-key" => kem_wrong_key::execute(module, args, report),
         "trusted-wrap-session" | "trusted-wrap-advanced" => {

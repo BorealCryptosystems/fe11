@@ -127,27 +127,27 @@ impl NativeMessageOperation {
         // Completed owned output remains evidence of that call, even if
         // the key or context was withdrawn before local publication.
         if !self.complete() || !self.native_inactive() || self.initialization.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageResultNotAvailable,
             )));
         }
         for message in self.messages.iter().filter(|row| row.rejection.is_none()) {
             match &message.output {
                 MessageOutput::Sign(Some(output)) if !self.verify => {
-                    let produced = output.produced.ok_or(Error::Rejected(
+                    let produced = output.produced.ok_or(Error::rejected(
                         crate::RejectionReason::NativeMessages(
                             crate::NativeMessagesRejection::MessageSignatureNotCompleted,
                         ),
                     ))?;
                     if produced > output.capacity()? {
-                        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                             crate::NativeMessagesRejection::MessageSignatureResultExtent,
                         )));
                     }
                 }
                 MessageOutput::Verify { verdict: Some(_) } if self.verify => {}
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                    return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                         crate::NativeMessagesRejection::GenericMessageResultShape,
                     )))
                 }
@@ -176,7 +176,7 @@ impl NativeMessageOperation {
             .and_then(|bytes| {
                 bytes.checked_add(size_of::<Initialization>() - size_of::<OwnedGraph>())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericResultAccounting,
             )))?;
         let metadata = self._metadata.split(metadata_bytes)?;
@@ -201,3 +201,7 @@ impl NativeMessageOperation {
         ))
     }
 }
+
+crate::owners::identify_by!(NativeMessageResults, _metadata);
+
+crate::owners::delivers!(NativeMessageResults, _metadata);

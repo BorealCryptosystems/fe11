@@ -14,10 +14,10 @@ use std::{
     path::Path,
 };
 
-#[path = "typed_wrap_contract.rs"]
-mod typed_wrap_contract;
 #[path = "transport_layout_identity.rs"]
 mod transport_layout_identity;
+#[path = "typed_wrap_contract.rs"]
+mod typed_wrap_contract;
 
 fn retain<T>(
     value: CreatedObjects<T>,
@@ -38,7 +38,7 @@ fn rejected<T>(
     function: &'static str,
 ) -> std::result::Result<(), Failure> {
     match value {
-        Err(Error::Rejected(RejectionReason::KeyTransport(reason)))
+        Err(Error::Rejected(RejectionReason::KeyTransport(reason), _))
             if !native && reason == expected =>
         {
             Ok(())
@@ -87,10 +87,19 @@ pub fn open<W: Write>(
         Ok(values) => values,
         Err(error) => {
             outcome::record(&mut report, Phase::Setup, &error)?;
-            return report.finish(PhaseResult::Failed, PhaseResult::NotExecuted, PhaseResult::NotExecuted);
+            return report.finish(
+                PhaseResult::Failed,
+                PhaseResult::NotExecuted,
+                PhaseResult::NotExecuted,
+            );
         }
     };
-    report.observation(Phase::Setup, "module_opened", Producer::Fe11Local, Observation::Boolean(true))?;
+    report.observation(
+        Phase::Setup,
+        "module_opened",
+        Producer::Fe11Local,
+        Observation::Boolean(true),
+    )?;
     execute(module, config, &action, report)
 }
 
@@ -148,7 +157,8 @@ fn execute<W: Write>(
                 &mut objects,
             )?);
         }
-        if layout_check.is_none() && !standard_wrap
+        if layout_check.is_none()
+            && !standard_wrap
             && action.starts_with("native-")
                 != matches!(config.interface, InterfaceSelection::Standard { .. })
         {

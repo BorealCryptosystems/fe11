@@ -17,10 +17,11 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
+        (self.symmetric_aead(
             key.view(),
             parameters,
             &[message],
@@ -29,7 +30,8 @@ impl Session {
             false,
             &mut retirement,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Encrypt one native GCM message with an explicitly selected Init layout.
     /// Init, message and Final form one sequence. The same owned IV/tag targets
@@ -46,10 +48,11 @@ impl Session {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead_route(
+        (self.symmetric_aead_route(
             key.view(),
             parameters,
             &[message],
@@ -59,7 +62,8 @@ impl Session {
             Some(init),
             &mut retirement,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Native Update/Final encryption of already available fragments.
     /// # Resources read
@@ -72,10 +76,11 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
+        (self.symmetric_aead(
             key.view(),
             parameters,
             parts,
@@ -84,7 +89,8 @@ impl Session {
             false,
             &mut retirement,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Native authenticated decryption. A bad tag returns no plaintext.
     /// # Resources read
@@ -97,20 +103,23 @@ impl Session {
         ciphertext: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
-            key.view(),
-            parameters,
-            &[ciphertext],
-            limits,
-            false,
-            true,
-            &mut retirement,
-            &mut message_diagnostics,
-        )
-        .map(AeadCiphertext::into_plaintext)
+        (self
+            .symmetric_aead(
+                key.view(),
+                parameters,
+                &[ciphertext],
+                limits,
+                false,
+                true,
+                &mut retirement,
+                &mut message_diagnostics,
+            )
+            .map(AeadCiphertext::into_plaintext))
+        .map(crate::owners::deliver)
     }
     /// Real native Update/Final; intermediate plaintext remains internal and erasable.
     /// # Resources read
@@ -123,20 +132,23 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
-            key.view(),
-            parameters,
-            parts,
-            limits,
-            true,
-            true,
-            &mut retirement,
-            &mut message_diagnostics,
-        )
-        .map(AeadCiphertext::into_plaintext)
+        (self
+            .symmetric_aead(
+                key.view(),
+                parameters,
+                parts,
+                limits,
+                true,
+                true,
+                &mut retirement,
+                &mut message_diagnostics,
+            )
+            .map(AeadCiphertext::into_plaintext))
+        .map(crate::owners::deliver)
     }
     pub(crate) fn symmetric_aead(
         &self,
@@ -202,7 +214,7 @@ impl Session {
         message_diagnostics: &mut Option<crate::advanced::AeadMessageDiagnostics>,
     ) -> Result<StreamAeadEncrypted> {
         if key.identity.class != crate::ManagedClass::SecretKey || key.identity.key_type.is_none() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AeadRequiresAnAdmittedSecretKey,
                 ),
@@ -250,14 +262,14 @@ impl Session {
             return Err(Error::InvalidCiphertext);
         }
         if message_init.is_some() && (decrypt || multipart || !selection.gcm_message_capable()) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmMessageEncryptionRouteRequired,
                 ),
             ));
         }
         if generated && (decrypt || multipart || !selection.gcm_message_capable()) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::NativeNonceRoute,
                 ),
@@ -273,7 +285,7 @@ impl Session {
                     nonce,
                 } => {
                     let nonce: [u8; 12] = nonce.iv().try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                        Error::rejected(crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::IetfAeadNonceWidth,
                         ))
                     })?;
@@ -295,7 +307,7 @@ impl Session {
             };
             let retained = std::mem::size_of::<OwnedAeadSelection>()
                 .checked_add(selection.retained_bytes())
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::AeadRetainedSelectionAccounting,
                     ),
@@ -334,7 +346,7 @@ impl Session {
         let nonce = match &selection {
             OwnedAeadSelection::Legacy { nonce, .. } => nonce.clone(),
             OwnedAeadSelection::Stream(_) => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::GcmMessageSelectionRequired,
                     ),
@@ -343,7 +355,7 @@ impl Session {
         };
         let retained = std::mem::size_of::<OwnedAeadSelection>()
             .checked_add(selection.retained_bytes())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AeadRetainedSelectionAccounting,
                 ),
@@ -377,24 +389,27 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<MessageAuthenticationCode> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.symmetric_mac(
-            key.view(),
-            &[message],
-            limits,
-            false,
-            None,
-            &mut extension_diagnostics,
-        )
-        .and_then(|r| {
-            r.0.ok_or(Error::Rejected(
-                crate::RejectionReason::SymmetricParameters(
-                    crate::SymmetricParametersRejection::MacOutputUnavailable,
-                ),
-            ))
-        })
+        (self
+            .symmetric_mac(
+                key.view(),
+                &[message],
+                limits,
+                false,
+                None,
+                &mut extension_diagnostics,
+            )
+            .and_then(|r| {
+                r.0.ok_or(Error::rejected(
+                    crate::RejectionReason::SymmetricParameters(
+                        crate::SymmetricParametersRejection::MacOutputUnavailable,
+                    ),
+                ))
+            }))
+        .map(crate::owners::deliver)
     }
     /// Compute HMAC through real native Update/Final calls.
     /// # Resources read
@@ -406,24 +421,27 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<MessageAuthenticationCode> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.symmetric_mac(
-            key.view(),
-            parts,
-            limits,
-            true,
-            None,
-            &mut extension_diagnostics,
-        )
-        .and_then(|r| {
-            r.0.ok_or(Error::Rejected(
-                crate::RejectionReason::SymmetricParameters(
-                    crate::SymmetricParametersRejection::MacOutputUnavailable,
-                ),
-            ))
-        })
+        (self
+            .symmetric_mac(
+                key.view(),
+                parts,
+                limits,
+                true,
+                None,
+                &mut extension_diagnostics,
+            )
+            .and_then(|r| {
+                r.0.ok_or(Error::rejected(
+                    crate::RejectionReason::SymmetricParameters(
+                        crate::SymmetricParametersRejection::MacOutputUnavailable,
+                    ),
+                ))
+            }))
+        .map(crate::owners::deliver)
     }
     /// Native HMAC verification; native signature/length refusals become Invalid.
     /// # Resources read
@@ -436,6 +454,7 @@ impl Session {
         mac: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -460,6 +479,7 @@ impl Session {
         mac: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -487,14 +507,14 @@ impl Session {
             SymmetricAlgorithm::HmacSha384 { .. } => crate::NativeMacAlgorithm::SHA384_HMAC,
             SymmetricAlgorithm::HmacSha512 { .. } => crate::NativeMacAlgorithm::SHA512_HMAC,
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::AeadKeyUsedForMac,
                     ),
                 ))
             }
         };
-        let output_length = key.algorithm.mac_length().ok_or(Error::Rejected(
+        let output_length = key.algorithm.mac_length().ok_or(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::AeadKeyUsedForMac,
             ),

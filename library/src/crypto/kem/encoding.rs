@@ -71,7 +71,7 @@ impl KemPublicKey {
         let mut raw = Vec::new();
         raw.try_reserve_exact(parameter_set.public_key_length())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemPublicAllocation,
                 ))
             })?;
@@ -97,7 +97,7 @@ impl KemPublicKey {
 
     pub(crate) fn validate_raw(parameter_set: MlKemParameterSet, bytes: &[u8]) -> Result<()> {
         if bytes.len() != parameter_set.public_key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemPublicKeyLength,
             )));
         }
@@ -107,7 +107,7 @@ impl KemPublicKey {
             let first = u16::from(triple[0]) | (u16::from(triple[1] & 15) << 8);
             let second = u16::from(triple[1] >> 4) | (u16::from(triple[2]) << 4);
             if first >= 3329 || second >= 3329 {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemPublicCoefficientEncoding,
                 )));
             }
@@ -118,7 +118,7 @@ impl KemPublicKey {
     pub(super) fn copy_validated(parameter_set: MlKemParameterSet, bytes: &[u8]) -> Result<Self> {
         let mut raw = Vec::new();
         raw.try_reserve_exact(bytes.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemPublicAllocation,
             ))
         })?;
@@ -134,39 +134,39 @@ impl KemPublicKey {
 
     pub(super) fn borrow_spki(bytes: &[u8]) -> Result<(MlKemParameterSet, &[u8])> {
         if bytes.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiLength,
             )));
         }
         let spki = SubjectPublicKeyInfoRef::from_der(bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiDer,
             ))
         })?;
         if spki.algorithm.parameters.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiParametersMustBeAbsent,
             )));
         }
         let parameter_set = MlKemParameterSet::ALL
             .into_iter()
             .find(|value| value.oid() == spki.algorithm.oid)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiAlgorithm,
             )))?;
-        let raw = spki.subject_public_key.as_bytes().ok_or(Error::Rejected(
+        let raw = spki.subject_public_key.as_bytes().ok_or(Error::rejected(
             crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiUnusedBits,
             ),
         ))?;
         Self::validate_raw(parameter_set, raw)?;
         if spki.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiEncoding,
             ))
         })? != bytes
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemNoncanonicalSpki,
             )));
         }
@@ -176,7 +176,7 @@ impl KemPublicKey {
     /// Encode canonical RFC9935 SPKI. AlgorithmIdentifier parameters are absent.
     pub fn to_spki(&self) -> Result<Vec<u8>> {
         self.spki()?.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiEncoding,
             ))
         })
@@ -195,7 +195,7 @@ impl KemPublicKey {
         }
         let mut fingerprint = Fingerprint(sha2::Sha256::new());
         self.spki()?.encode(&mut fingerprint).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemSpkiEncoding,
             ))
         })?;
@@ -209,7 +209,7 @@ impl KemPublicKey {
                 parameters: None,
             },
             subject_public_key: BitStringRef::from_bytes(&self.raw).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemPublicBitString,
                 ))
             })?,
@@ -242,7 +242,7 @@ impl KemCiphertext {
     /// Accept an exact-width public input without testing secret-dependent validity.
     pub fn from_bytes(parameter_set: MlKemParameterSet, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != parameter_set.ciphertext_length() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemCiphertextLength,
             )));
         }

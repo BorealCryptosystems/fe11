@@ -61,10 +61,10 @@ impl ResourceAdmission {
         } = self
         {
             if cancellation.is_cancelled() {
-                return Err(Error::AdmissionCancelled);
+                return Err(Error::AdmissionCancelled(None));
             }
             if Instant::now() >= *deadline {
-                return Err(Error::AdmissionDeadline);
+                return Err(Error::AdmissionDeadline(None));
             }
         }
         Ok(())
@@ -153,11 +153,11 @@ impl AdmissionCancellation {
     fn subscribe(&self, wake: &Arc<Wake>) -> Result<Subscription> {
         let mut waiters = self.0.waiters.lock().unwrap_or_else(|e| e.into_inner());
         if self.is_cancelled() {
-            return Err(Error::AdmissionCancelled);
+            return Err(Error::AdmissionCancelled(None));
         }
         waiters.retain(|waiter| waiter.strong_count() != 0);
         waiters.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::LocalAdmission(
+            Error::rejected(crate::RejectionReason::LocalAdmission(
                 crate::LocalAdmissionRejection::AdmissionWaiterAllocation,
             ))
         })?;
@@ -196,7 +196,22 @@ impl Drop for Subscription {
 
 pub(crate) enum Attempt<T> {
     Acquired(T),
-    Occupied(crate::BusyReason),
+    Occupied(crate::BusyReason, crate::ResourceRefusal),
+}
+impl<T> Attempt<T> {
+    pub(crate) fn conflict(
+        index: &crate::owners::Index,
+        reason: crate::BusyReason,
+        account: Option<crate::OwnerId>,
+    ) -> Self {
+        Self::Occupied(
+            reason,
+            crate::owners::scope::conflict(index, crate::OwnerCategory::Runtime, account),
+        )
+    }
+    pub(crate) fn occupied(reason: crate::BusyReason) -> Self {
+        Self::Occupied(reason, crate::owners::reasons::busy_evidence(reason))
+    }
 }
 
 #[derive(Default)]
@@ -228,41 +243,44 @@ impl Wake {
         else {
             return match reserve()? {
                 Attempt::Acquired(value) => Ok(value),
-                Attempt::Occupied(reason) => Err(Error::Busy(reason)),
+                Attempt::Occupied(reason, r) => Err(Error::Busy(reason, r)),
             };
         };
-        let available = || -> Result<()> {
+        let mut last = None;
+        let available = |last| -> Result<()> {
             if cancellation.is_cancelled() {
-                return Err(Error::AdmissionCancelled);
+                return Err(Error::AdmissionCancelled(last));
             }
             if Instant::now() >= *deadline {
-                return Err(Error::AdmissionDeadline);
+                return Err(Error::AdmissionDeadline(last));
             }
             Ok(())
         };
-        available()?;
+        available(last)?;
         if crate::notify::in_callback() {
             let value = match reserve()? {
                 Attempt::Acquired(value) => value,
-                Attempt::Occupied(reason) => return Err(Error::Busy(reason)),
+                Attempt::Occupied(reason, r) => return Err(Error::Busy(reason, r)),
             };
-            available()?;
+            available(last)?;
             return Ok(value);
         }
         let _subscription = cancellation.subscribe(self)?;
         let mut wake = self.mutex.lock().map_err(|_| Error::Poisoned)?;
         loop {
-            available()?;
+            available(last)?;
             match reserve() {
                 Ok(Attempt::Acquired(value)) => {
-                    let admitted = available();
+                    let admitted = available(last);
                     // A rejected reservation's destructor may notify this same
                     // condition. Release Wake before dropping its owner.
                     drop(wake);
                     admitted?;
                     return Ok(value);
                 }
-                Ok(Attempt::Occupied(_)) => {}
+                Ok(Attempt::Occupied(_, r)) => {
+                    last = Some(r);
+                }
                 Err(error) => {
                     // A predicate may have acquired then released a raw guard
                     // while checking invariants. Let other waiters observe it.
@@ -273,7 +291,7 @@ impl Wake {
             let remaining = deadline
                 .checked_duration_since(Instant::now())
                 .filter(|remaining| !remaining.is_zero())
-                .ok_or(Error::AdmissionDeadline)?;
+                .ok_or(Error::AdmissionDeadline(last))?;
             wake = self
                 .condition
                 .wait_timeout(wake, remaining)
@@ -284,6 +302,8 @@ impl Wake {
 }
 
 pub(crate) struct ResourceGate {
+    index: std::sync::Arc<crate::owners::Index>,
+    account: Option<crate::OwnerId>,
     busy: crate::BusyReason,
     value: Mutex<()>,
     wake: AdmissionWake,
@@ -296,6 +316,7 @@ pub(crate) enum GateAdmission<'a> {
 }
 
 pub(crate) struct ResourceGuard<'a> {
+    _holder: Option<crate::owners::Lease>,
     value: Option<MutexGuard<'a, ()>>,
     wake: &'a AdmissionWake,
 }
@@ -314,8 +335,13 @@ impl Drop for ResourceGuard<'_> {
 }
 
 impl ResourceGate {
-    pub(crate) fn new(busy: crate::BusyReason) -> Self {
+    pub(crate) fn new(
+        index: std::sync::Arc<crate::owners::Index>,
+        busy: crate::BusyReason,
+    ) -> Self {
         Self {
+            index,
+            account: crate::OwnerId::new(),
             busy,
             value: Mutex::new(()),
             wake: AdmissionWake::default(),
@@ -324,6 +350,13 @@ impl ResourceGate {
 
     fn guard<'a>(&'a self, value: MutexGuard<'a, ()>) -> ResourceGuard<'a> {
         ResourceGuard {
+            _holder: crate::owners::scope::watch(
+                &self.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Occupied,
+                self.account,
+                false,
+            ),
             value: Some(value),
             wake: &self.wake,
         }
@@ -356,7 +389,9 @@ impl ResourceGate {
                 Ok(value) => Ok(Attempt::Acquired(GateAdmission::Acquired(
                     self.guard(value),
                 ))),
-                Err(TryLockError::WouldBlock) => Ok(Attempt::Occupied(self.busy)),
+                Err(TryLockError::WouldBlock) => {
+                    Ok(Attempt::conflict(&self.index, self.busy, self.account))
+                }
                 Err(TryLockError::Poisoned(_)) => Err(Error::Poisoned),
             }
         })
@@ -398,7 +433,9 @@ impl ResourceGate {
             validate()?;
             match self.value.try_lock() {
                 Ok(value) => Ok(Attempt::Acquired(self.guard(value))),
-                Err(TryLockError::WouldBlock) => Ok(Attempt::Occupied(self.busy)),
+                Err(TryLockError::WouldBlock) => {
+                    Ok(Attempt::conflict(&self.index, self.busy, self.account))
+                }
                 Err(TryLockError::Poisoned(_)) => Err(Error::Poisoned),
             }
         })

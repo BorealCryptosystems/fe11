@@ -6,8 +6,8 @@ use crate::{
     symmetric::memory::{Buffer, Credit, UnboundBuffer},
     Error, Result,
 };
-use subtle::ConstantTimeEq;
 use fe11_sys::{CK_BYTE_PTR, CK_ULONG};
+use subtle::ConstantTimeEq;
 
 pub(super) fn checked_length(
     mut lengths: impl Iterator<Item = usize>,
@@ -15,7 +15,7 @@ pub(super) fn checked_length(
 ) -> Result<usize> {
     let total = lengths.try_fold(0usize, |total, length| {
         bounds::ck_length(length)?;
-        total.checked_add(length).ok_or(Error::Rejected(
+        total.checked_add(length).ok_or(Error::rejected(
             crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::ExtensionInputLengthOverflow,
             ),
@@ -54,7 +54,7 @@ impl Storage {
             Self::Multipart { value, witness } => value
                 .allocated()
                 .checked_add(witness.allocated())
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::MechanismExtensions(
                         crate::MechanismExtensionsRejection::ExtensionInputLengthOverflow,
                     ),
@@ -70,7 +70,7 @@ impl Storage {
                 let mut value = value.bind(prepaid)?;
                 let mut witness = witness.bind(prepaid)?;
                 if value.capacity() != length || witness.capacity() != length {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::PreparedInputLengthChanged,
                     )));
                 }

@@ -91,7 +91,7 @@ fn paths(
         ModuleLifecycleRejection::ModuleIsNotRegularFile
     };
     let body = match result {
-        Err(Error::Rejected(RejectionReason::ModuleLifecycle(actual))) if actual == expected => {
+        Err(Error::Rejected(RejectionReason::ModuleLifecycle(actual), _)) if actual == expected => {
             Ok(())
         }
         Err(error) => Err(error.into()),

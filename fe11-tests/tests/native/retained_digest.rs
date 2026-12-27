@@ -114,7 +114,9 @@ fn refusal<T>(
     expected: DigestContinuationRejection,
 ) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(RejectionReason::DigestContinuation(actual))) if actual == expected => {
+        Err(Error::Rejected(RejectionReason::DigestContinuation(actual), _))
+            if actual == expected =>
+        {
             Ok(())
         }
         Err(error) => Err(error.into()),

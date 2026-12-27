@@ -137,7 +137,7 @@ impl<const STREAM: bool> SingleKeyCase for Route<STREAM> {
             SignatureContinuationRejection::SingleSignatureExtensionRoute
         };
         match result {
-            Err(Error::Rejected(RejectionReason::SignatureContinuation(actual)))
+            Err(Error::Rejected(RejectionReason::SignatureContinuation(actual), _))
                 if actual == expected =>
             {
                 Ok(())

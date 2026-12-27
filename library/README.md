@@ -1,17 +1,30 @@
-# fe11 0.2.1
+# fe11 0.3.0
 
-Version 0.2.1 updates the security dependencies and requires Rust 1.87.
+Fe11 0.3.0 adds resource diagnostics and explicit signing-key verification.
+It requires Rust 1.87 or later.
 See the [changelog](CHANGELOG.md) for dependency and compatibility details.
 
 Rust PKCS#11 interface with owned sessions, objects and operation buffers.
 Maintained by Boreal Cryptosystems; Apache-2.0.
 Supported targets: x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc.
 
-Use version 0.2.1 with Rust 1.87 or later:
+## Discover retained resources and check key pairs
+
+When admission or close fails, use `Error::resource_refusal` and
+`Module::resource_owners` to identify contributors and the actions still
+available. The [resource guide](docs/resources.md#finding-the-holders-behind-an-admission-failure)
+explains incomplete pages and changes since a refusal.
+
+Key lookup returns a description. Inspect `evidence()` to see which public
+material was observed or supplied. To establish a match, explicitly call
+`Session::verify_key_binding` with a fresh challenge and an independent
+verifier. The [key binding guide](docs/how-to/key-binding.md) explains the outcomes.
+
+Use version 0.3.0 with Rust 1.87 or later:
 
 ```toml
 [dependencies]
-fe11 = "0.2.1"
+fe11 = "0.3.0"
 ```
 
 The application selects a trusted native module whose ABI matches the bindings.
@@ -26,8 +39,8 @@ same method with `None` for inherited preferences or `Some(&ResourceOverrides)`
 for a reusable override. Explicit capacities, operation plans and native
 parameters retain their contracts. See [resource configuration and migration](docs/resources.md).
 
-See the [0.2.1 documentation](https://borealcryptosystems.github.io/fe11/0.2.1/)
-and [API reference](https://borealcryptosystems.github.io/fe11/0.2.1/api/fe11/index.html).
+See the [0.3.0 documentation](https://borealcryptosystems.github.io/fe11/0.3.0/)
+and [API reference](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/index.html).
 
 ## Operations and ownership
 
@@ -50,18 +63,18 @@ AES-GCM, keys and signatures, public verification, ML-DSA, SLH-DSA and ML-KEM.
 Generate the matching API reference with `cargo doc -p fe11 --no-deps`, then
 open `target/doc/fe11/index.html`. It specifies method contracts, the resource
 fields each method reads, and unsafe obligations. The
-[0.2.1 documentation website](https://borealcryptosystems.github.io/fe11/0.2.1/)
+[0.3.0 documentation website](https://borealcryptosystems.github.io/fe11/0.3.0/)
 provides the same guides and API reference online.
 
 ## Compiler compatibility and tests
 
-The current source compiler matrix targets Rust 1.87 and 1.100. The exact `base64ct = 1.6.0` and
+The current source compiler matrix targets Rust 1.87, 1.100 and 1.101. The exact `base64ct = 1.6.0` and
 `zeroize_derive = 1.4.3` constraints retain the audited versions and avoid
 unrelated dependency upgrades. They can conflict with application dependencies requiring newer
 compatible versions of those packages; review the combined graph when updating
 dependencies. Fresh-resolution checks apply to the registry state at validation
 time and do not guarantee every future resolution.
 
-The separate `fe11-tests = 0.2.1` source package contains public API contracts,
+The separate `fe11-tests = 0.3.0` source package contains public API contracts,
 native scenarios and reference vectors. Its README describes how to run it.
 Security contact: security@borealcryptosystems.com.

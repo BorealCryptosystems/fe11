@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 /// Publication installs the returned handle and its shared activity before any
 /// optional observation. Typed views retain this same registry entry.
 pub(crate) struct NativeIdentity {
-    pub(super) _reference_lifetime: crate::registry::ReferenceLifetime,
+    pub(crate) _reference_lifetime: crate::registry::ReferenceLifetime,
     pub(super) _credit: Option<crate::symmetric::memory::Credit>,
     pub slot: CK_SLOT_ID,
     pub session: u64,
@@ -49,7 +49,7 @@ impl SinglePublication {
         permit: &mut crate::registry::Reservation<NativeIdentity>,
     ) -> Result<()> {
         let Self::Prepared(identity) = self else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::NativeCreationAlreadyPublished,
             )));
         };
@@ -70,7 +70,7 @@ impl SinglePublication {
             inner: session.inner.clone(),
             identity: self
                 .identity()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::NativeCreationNotPublished,
                 )))?
                 .clone(),
@@ -166,7 +166,7 @@ impl NativeIdentity {
         permit: &mut crate::registry::Reservation<Self>,
         publication: &mut [Option<crate::registry::ReadPermit>],
     ) -> Result<()> {
-        let identity = Arc::get_mut(prepared).ok_or(Error::Rejected(
+        let identity = Arc::get_mut(prepared).ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DiscoveryIdentityAlreadyShared,
             ),
@@ -178,7 +178,7 @@ impl NativeIdentity {
             || identity.generation != session.snapshot.generation
             || !matches!(identity.initial_creator, ObjectCreator::UnknownPersistence)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DiscoveryIdentityMismatch,
             )));
         }
@@ -195,7 +195,7 @@ impl NativeIdentity {
             crate::registry::ReadPermit::take_prepared(publication, &activity, session.uid)?;
         identity.handle = handle;
         identity.activity.set(activity).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectReferences(
+            Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DiscoveryActivityAlreadyBound,
             ))
         })?;
@@ -243,11 +243,11 @@ impl NativeIdentity {
         registry: &crate::registry::Registry<Self>,
     ) -> Result<()> {
         if handle == CK_INVALID_HANDLE {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::InvalidReturnedNativeHandle,
             )));
         }
-        let identity = Arc::get_mut(prepared).ok_or(Error::Rejected(
+        let identity = Arc::get_mut(prepared).ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::NativeIdentityPreparationAlreadyShared,
             ),
@@ -258,7 +258,7 @@ impl NativeIdentity {
             || !matches!(&identity.initial_creator, ObjectCreator::Known(creator)
                 if std::ptr::eq(creator.as_ptr(), entry))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::NativeIdentityPreparationMismatch,
             )));
         }
@@ -274,7 +274,7 @@ impl NativeIdentity {
         )?;
         identity.handle = handle;
         identity.activity.set(activity).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectReferences(
+            Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::NativeIdentityActivityAlreadyBound,
             ))
         })?;
@@ -299,7 +299,7 @@ impl NativeIdentity {
                 || existing.session != session.uid
                 || !Arc::ptr_eq(existing.activity()?, &activity)
             {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ObjectObservationLifetimeChanged,
                 )));
             }
@@ -347,7 +347,7 @@ impl NativeIdentity {
     pub(crate) fn activity(&self) -> Result<&Arc<crate::registry::Activity>> {
         self.activity
             .get()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::NativeIdentityNotPublished,
             )))
     }
@@ -409,5 +409,12 @@ impl crate::AdvancedSession {
     ) -> Result<ManagedObjectRef> {
         self.session
             .observe_native_object(object, class, admission, content)
+    }
+}
+
+impl crate::owners::sealed::Sealed for NativeObjectRef {}
+impl crate::ResourceIdentity for NativeObjectRef {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.identity._reference_lifetime.diagnostic.get()?.id()
     }
 }

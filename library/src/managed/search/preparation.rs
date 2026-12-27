@@ -52,7 +52,7 @@ impl SearchCandidate {
         mut before: impl FnMut() -> Result<Option<T>>,
     ) -> Result<SearchPreparation<T>> {
         let width = std::mem::size_of::<CK_OBJECT_HANDLE>();
-        let mut bytes = need.capacity.checked_mul(width).ok_or(Error::Rejected(
+        let mut bytes = need.capacity.checked_mul(width).ok_or(Error::rejected(
             crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchCapacityOverflow,
             ),
@@ -72,14 +72,14 @@ impl SearchCandidate {
             };
             let mut storage = Vec::new();
             storage.try_reserve_exact(need.capacity).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchResultAllocation,
                 ))
             })?;
             let actual = storage
                 .capacity()
                 .checked_mul(width)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchCapacityOverflow,
                 )))?;
             if actual > bytes {
@@ -123,7 +123,7 @@ impl SearchCollection {
             let Some(total) = self.handles.len().checked_add(batch.len()) else {
                 return Err(self.refuse(
                     batch,
-                    Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::ObjectSearchCountOverflow,
                     )),
                 ));
@@ -135,7 +135,7 @@ impl SearchCollection {
             {
                 return Err(self.refuse(
                     batch,
-                    Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::ObjectSearchLimitExceeded,
                     )),
                 ));
@@ -154,7 +154,7 @@ impl SearchCollection {
             || prepared.storage.capacity() < prepared.need.capacity
             || !prepared.storage.is_empty()
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::SearchPreparationChanged,
             )));
         }
@@ -163,7 +163,7 @@ impl SearchCollection {
             Target::Index => &mut self.index,
         };
         if current.capacity() >= prepared.need.capacity {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::SearchPreparationChanged,
             )));
         }
@@ -172,7 +172,7 @@ impl SearchCollection {
         let credit =
             self.credit
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchPreparationWithoutByteOwner,
                 )))?;
         credit.merge(prepared.credit)?;
@@ -181,7 +181,7 @@ impl SearchCollection {
         let old_bytes = old
             .capacity()
             .checked_mul(std::mem::size_of::<CK_OBJECT_HANDLE>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchCapacityOverflow,
             )))?;
         drop(old);
@@ -196,7 +196,7 @@ impl SearchCollection {
         batch: &mut [CK_OBJECT_HANDLE],
     ) -> std::result::Result<(), CollectionError> {
         if self.preparation_need(batch)?.is_some() {
-            return Err(CollectionError::Local(Error::Rejected(
+            return Err(CollectionError::Local(Error::rejected(
                 crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchPreparationAbsent,
                 ),

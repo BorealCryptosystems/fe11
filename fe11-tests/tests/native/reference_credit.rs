@@ -84,9 +84,12 @@ pub(super) fn execute<W: Write>(
         };
         if limit == 2 {
             match find() {
-                Err(Error::Rejected(RejectionReason::ReferenceRegistry(
-                    ReferenceRegistryRejection::ReferenceQuotaExceeded,
-                ))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::ReferenceRegistry(
+                        ReferenceRegistryRejection::ReferenceQuotaExceeded,
+                    ),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("reference_quota_intrinsic_not_enforced")),
             }
@@ -123,9 +126,10 @@ pub(super) fn execute<W: Write>(
                 return Err(Failure::Oracle("reference_credit_second_count"));
             }
             match find() {
-                Err(Error::Busy(BusyReason::ReferenceRegistry(
-                    ReferenceRegistryBusy::ReferenceQuotaExceeded,
-                ))) => (),
+                Err(Error::Busy(
+                    BusyReason::ReferenceRegistry(ReferenceRegistryBusy::ReferenceQuotaExceeded),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("reference_credit_retention_missing")),
             }

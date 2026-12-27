@@ -48,7 +48,7 @@ impl EdDsaParameters {
     /// Ed25519Context instance for domain separation, even with an empty context.
     pub fn new(variant: EdDsaVariant, context: &[u8]) -> Result<Self> {
         if context.len() > 255 || (variant == EdDsaVariant::Ed25519 && !context.is_empty()) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::EddsaInstanceOrContextLength,
                 ),

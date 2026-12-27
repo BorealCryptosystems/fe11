@@ -94,7 +94,7 @@ struct Need {
 }
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageSubmissionAccounting,
     ))
 }
@@ -126,7 +126,7 @@ fn plan(
         || body.released.call.is_some()
         || body.released.output.is_some()
     {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageInputBoundaryUnavailable,
         )));
     }
@@ -152,7 +152,7 @@ fn plan(
         _ => false,
     };
     if !shape_matches {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageSubmissionRoute,
         )));
     }
@@ -160,7 +160,7 @@ fn plan(
         if kind.terminal() != action.is_some()
             || action.is_some_and(|action| matches!(action, Action::Verify(_)) != body.verify)
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageTerminalOperands,
             )));
         }
@@ -190,7 +190,7 @@ fn plan(
         if request.contract.native_mechanism() != body.initialization().kind()
             || request.contract.mutates_key() && !body.binding.writer
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageParameterDeclarationMismatch,
             )));
         }
@@ -204,7 +204,7 @@ fn plan(
     } else {
         let message = body.messages.last().ok_or_else(accounting)?;
         if matches!(message.output, MessageOutput::Sign(Some(_))) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::MessageOutputAlreadySubmitted,
             )));
         }
@@ -239,7 +239,7 @@ fn plan(
 
 fn ticket_owner(session: &Session, ticket: &OperationTicket) -> Result<()> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::ForeignOrConsumedGenericMessageTicket,
         )));
     }
@@ -252,7 +252,7 @@ fn check_owner<'a>(
     id: u64,
 ) -> Result<&'a NativeMessageOperation> {
     if operation.id != id {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::StaleGenericMessageTicket,
         )));
     }
@@ -261,7 +261,7 @@ fn check_owner<'a>(
         capture.snapshot_capacity()?;
     }
     let OperationBody::NativeMessages(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageTicketRequired,
         )));
     };
@@ -274,7 +274,7 @@ fn check_owner<'a>(
         || body.released.output.is_some()
         || !matches!(body.phase, Phase::Ready | Phase::Receive(_))
     {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageStreamIsNotAwaitingInput,
         )));
     }
@@ -313,7 +313,7 @@ pub(super) fn submit_with_budget(
     poll_diagnostics: &mut poll::PollDiagnostics,
 ) -> Result<OperationProgress> {
     if !budget.same_account(&session.inner.symmetric_budget) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::ForeignMessagePreparationBudget,
         )));
     }
@@ -436,7 +436,7 @@ pub(super) fn submit_with_budget(
             || {
                 preparation::context(session)?;
                 if waiting.changed() {
-                    return Err(Error::Busy(crate::BusyReason::NativeMessages(
+                    return Err(Error::busy(crate::BusyReason::NativeMessages(
                         crate::NativeMessagesBusy::GenericMessageControlChanged,
                     )));
                 }
@@ -472,7 +472,7 @@ pub(super) fn finish(
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         let body = check_owner(&operation, session, ticket.id)?;
         if !matches!(body.phase, Phase::Ready) {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::FinishTheCurrentMessageBeforeTheParentProcess,
             )));
         }
@@ -510,7 +510,7 @@ pub(super) fn poll(
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id || !matches!(operation.body, OperationBody::NativeMessages(_))
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageTicketRequired,
             )));
         }

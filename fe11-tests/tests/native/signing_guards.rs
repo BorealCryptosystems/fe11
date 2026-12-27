@@ -45,7 +45,7 @@ fn limits() -> InputLimits {
 }
 fn refused<T>(result: Result<T>, expected: RejectionReason) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(actual)) if actual == expected => Ok(()),
+        Err(Error::Rejected(actual, _)) if actual == expected => Ok(()),
         Err(e) => Err(e.into()),
         Ok(_) => Err(Failure::Oracle("signature_guard_accepted")),
     }
@@ -57,7 +57,7 @@ fn classical(reason: ClassicalSignaturesRejection) -> RejectionReason {
 fn check(
     module: &Module,
     owner: &mut Option<Owner>,
-    pair: &ClassicalKeyPair,
+    pair: &DescribedClassicalKeyPair,
     action: &str,
 ) -> std::result::Result<(), Failure> {
     if action.starts_with("message_") {
@@ -79,7 +79,7 @@ fn check(
         if action == "message_signing" {
             refused(
                 session.sign_pss_messages(
-                    &pair.private,
+                    pair.private(),
                     parameters,
                     &messages,
                     MessageRoute::Single,
@@ -93,7 +93,7 @@ fn check(
         } else {
             refused(
                 session.verify_pss_messages(
-                    &pair.public,
+                    pair.public(),
                     parameters,
                     &messages,
                     &[&[0u8; 256]],
@@ -118,7 +118,7 @@ fn check(
     };
     if action == "no_der" {
         let signature = session.sign_classical(
-            &pair.private,
+            pair.private(),
             SigningRequest::RsaPkcs1 {
                 hash: HashAlgorithm::Sha256,
                 execution: HashExecution::Pkcs11Combined,
@@ -144,7 +144,7 @@ fn check(
             return Err(Failure::Oracle("signature_guard_changed_result"));
         }
         let verified = session.verify_rsa_pkcs1(
-            &pair.public,
+            pair.public(),
             HashAlgorithm::Sha256,
             HashExecution::Pkcs11Combined,
             b"abc",
@@ -155,7 +155,7 @@ fn check(
             }),
         )?;
         if verified.validity != Verification::Valid
-            || verified.key_fingerprint != pair.public.fingerprint()
+            || verified.key_fingerprint != pair.public().spki_fingerprint().sha256()
         {
             return Err(Failure::Oracle("signature_guard_not_verifiable"));
         }
@@ -190,7 +190,7 @@ fn check(
         )
     };
     refused(
-        session.sign_rsa_digest(&pair.private, RsaSignatureProfile::Pkcs1(hash), &digest),
+        session.sign_rsa_digest(pair.private(), RsaSignatureProfile::Pkcs1(hash), &digest),
         classical(reason),
     )?;
     if before != module.call_counts()? || digest.as_bytes() != expected {
@@ -208,7 +208,7 @@ pub fn execute<W: Write>(
 ) -> io::Result<bool> {
     let mut owner = None;
     let mut objects = None;
-    let setup = (|| -> std::result::Result<(String, ClassicalKeyPair), Failure> {
+    let setup = (|| -> std::result::Result<(String, DescribedClassicalKeyPair), Failure> {
         let action = read(path)?;
         owner = Some(Owner::open(&module, config, false)?);
         let Some(Owner::Session(session)) = &owner else {

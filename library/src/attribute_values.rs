@@ -128,18 +128,18 @@ pub struct FlatAttributeObservation {
 impl FlatAttributeObservation {
     fn bytes_for(&self, layout: AttributeLayout, width: usize) -> Result<&[u8]> {
         if self.attribute.layout() != layout {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeRepresentationDoesNotMatchConversion,
             )));
         }
         let FlatAttributeValue::Available(bytes) = &self.value else {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeValueUnavailable,
             )));
         };
         let value = bytes.as_bytes();
         if value.len() != width {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeNativeScalarWidth,
             )));
         }
@@ -151,7 +151,7 @@ impl FlatAttributeObservation {
         match self.bytes_for(AttributeLayout::Boolean, 1)?[0] {
             CK_FALSE => Ok(false),
             CK_TRUE => Ok(true),
-            _ => Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            _ => Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeBooleanRepresentation,
             ))),
         }
@@ -162,7 +162,7 @@ impl FlatAttributeObservation {
     pub fn unsigned(&self) -> Result<u64> {
         let bytes = self.bytes_for(AttributeLayout::Unsigned, std::mem::size_of::<CK_ULONG>())?;
         let value = CK_ULONG::from_ne_bytes(bytes.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeUnsignedWidth,
             ))
         })?);
@@ -174,7 +174,7 @@ impl FlatAttributeObservation {
         self.bytes_for(AttributeLayout::Date, 8)?
             .try_into()
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::AttributeValues(
+                Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributeDateWidth,
                 ))
             })
@@ -190,19 +190,19 @@ impl FlatAttributeObservation {
     /// Each returned integer is an explicit caller-visible copy, not a buffer export.
     pub fn unsigned_values(&self) -> Result<AttributeIntegers<'_>> {
         if self.attribute.layout() != AttributeLayout::UnsignedArray {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeIsNotAnUnsignedArray,
             )));
         }
         let FlatAttributeValue::Available(bytes) = &self.value else {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeValueUnavailable,
             )));
         };
         let bytes = bytes.as_bytes();
         let width = std::mem::size_of::<CK_ULONG>();
         if bytes.len() % width != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeUnsignedArrayWidth,
             )));
         }
@@ -256,11 +256,13 @@ impl crate::Session {
         requests: &[FlatAttributeRequest],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<FlatAttributeBatch> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let maximum_value_bytes = crate::ResourceOverrides::flat_batch_bytes(
             resources,
             self.resource_defaults().flat_batch_bytes,
         );
-        read::observe_batch(self, object, requests, maximum_value_bytes)
+        (read::observe_batch(self, object, requests, maximum_value_bytes))
+            .map(crate::owners::deliver)
     }
 
     /// Observe one flat attribute through this session's managed reference.
@@ -273,9 +275,10 @@ impl crate::Session {
         attribute: impl Into<AttributeType>,
         plan: FlatAttributeReadPlan,
     ) -> Result<FlatAttributeObservation> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let attribute = attribute.into();
         if attribute.layout() == AttributeLayout::Template {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::NestedAttributeRequiresARecursiveReader,
             )));
         }
@@ -295,8 +298,10 @@ impl crate::AdvancedSession {
         requests: &[FlatAttributeRequest],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<FlatAttributeBatch> {
-        self.session
-            .read_flat_attributes(object, requests, resources)
+        (self
+            .session
+            .read_flat_attributes(object, requests, resources))
+        .map(crate::owners::deliver)
     }
 
     /// Perform the same synchronous protected attribute observation as Session.

@@ -49,7 +49,7 @@ pub(super) fn copy_registered<'a>(
         )?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleRecoveryTicket,
             )));
         }
@@ -95,7 +95,7 @@ pub(super) fn copy_registered<'a>(
         drop(access);
         let waiting = waiter.as_mut().expect("registered record waiter");
         let preparation = (|| -> Result<Option<(Buffer, Credit)>> {
-            let mut required = metadata.checked_add(size).ok_or(Error::Rejected(
+            let mut required = metadata.checked_add(size).ok_or(Error::rejected(
                 crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::RecordStorageAccounting,
                 ),
@@ -120,7 +120,7 @@ pub(super) fn copy_registered<'a>(
                 let bytes = UnboundBuffer::allocate(size)?;
                 let actual = metadata
                     .checked_add(bytes.allocated())
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::RecordStorageAccounting,
                     )))?;
                 if actual > required {

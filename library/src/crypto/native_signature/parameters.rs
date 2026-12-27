@@ -75,7 +75,7 @@ impl SignatureMechanism {
             }),
             SignatureParameters::Edwards { prehash, context } => {
                 if kind != CKM_EDDSA || context.len() > EDDSA_CONTEXT_MAX {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::EddsaMechanismOrContextLength,
                         ),

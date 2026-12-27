@@ -36,14 +36,14 @@ fn bytes(profiles: usize, order: usize) -> Result<usize> {
     profiles
         .checked_mul(std::mem::size_of::<VerificationProfile>())
         .and_then(|size| size.checked_add(order))
-        .ok_or(Error::Rejected(crate::RejectionReason::PublicVerification(
+        .ok_or(Error::rejected(crate::RejectionReason::PublicVerification(
             crate::PublicVerificationRejection::VerificationPublicationSize,
         )))
 }
 fn copy<T: Copy>(input: &[T]) -> Result<Vec<T>> {
     let mut output = Vec::new();
     output.try_reserve_exact(input.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::PublicVerification(
+        Error::rejected(crate::RejectionReason::PublicVerification(
             crate::PublicVerificationRejection::VerificationPublicationAllocation,
         ))
     })?;
@@ -134,6 +134,7 @@ impl VerificationPublication {
         mechanism_report: crate::MechanismObservationReport,
     ) -> VerificationKey {
         VerificationKey {
+            evidence: crate::KeyEvidence::imported(false, false, false),
             edwards_encoding: None,
             managed,
             fingerprint: self.fingerprint,

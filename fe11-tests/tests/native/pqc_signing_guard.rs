@@ -57,10 +57,10 @@ pub fn execute<W: Write>(
             PqcHedging::Preferred,
         )?;
         let input = [0u8; 32];
-        let fingerprint = pair.private.fingerprint();
+        let fingerprint = pair.private().spki_fingerprint().sha256();
         let before = module.call_counts()?;
         match session.sign_pqc_multipart(
-            &pair.private,
+            pair.private(),
             &parameters,
             &[&input],
             Some(&fe11::ResourceOverrides {
@@ -77,7 +77,9 @@ pub fn execute<W: Write>(
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("pqc_signing_guard_accepted")),
         }
-        if module.call_counts()? != before || pair.private.fingerprint() != fingerprint {
+        if module.call_counts()? != before
+            || pair.private().spki_fingerprint().sha256() != fingerprint
+        {
             return Err(Failure::Oracle("pqc_signing_guard_changed_state"));
         }
         let digest = session.digest(

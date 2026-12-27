@@ -59,18 +59,18 @@ impl MechanismAttributes<'_> {
             let bytes = mechanisms
                 .len()
                 .checked_mul(std::mem::size_of::<CK_MECHANISM_TYPE>())
-                .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+                .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::MechanismRequestByteCount,
                 )))?;
             crate::bounds::ck_length(bytes)?;
             if bytes > maximum_bytes {
-                return Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+                return Err(Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::MechanismRequestBudget,
                 )));
             }
             for value in mechanisms {
                 CK_MECHANISM_TYPE::try_from(*value).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::Mechanisms(
+                    Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::MechanismRequestWidth,
                     ))
                 })?;
@@ -88,7 +88,7 @@ impl MechanismAttributes<'_> {
             MechanismRequest::Explicit { mechanisms, .. } => mechanisms
                 .len()
                 .checked_mul(std::mem::size_of::<CK_MECHANISM_TYPE>())
-                .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+                .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::MechanismRequestByteCount,
                 ))),
         }
@@ -104,24 +104,24 @@ impl MechanismAttributes<'_> {
                 let bytes = mechanisms
                     .len()
                     .checked_mul(std::mem::size_of::<CK_MECHANISM_TYPE>())
-                    .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+                    .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::MechanismRequestByteCount,
                     )))?;
                 crate::bounds::ck_length(bytes)?;
                 if bytes > maximum_bytes {
-                    return Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+                    return Err(Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::MechanismRequestBudget,
                     )));
                 }
                 let mut native = Vec::new();
                 native.try_reserve_exact(mechanisms.len()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::Mechanisms(
+                    Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::MechanismRequestAllocation,
                     ))
                 })?;
                 for value in mechanisms {
                     native.push(CK_MECHANISM_TYPE::try_from(*value).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::Mechanisms(
+                        Error::rejected(crate::RejectionReason::Mechanisms(
                             crate::MechanismsRejection::MechanismRequestWidth,
                         ))
                     })?);
@@ -144,7 +144,7 @@ impl PreparedMechanismAttributes {
             PreparedMechanismRequest::Explicit(values) => values
                 .capacity()
                 .checked_mul(std::mem::size_of::<CK_MECHANISM_TYPE>())
-                .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+                .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::RetainedMechanismRequestSize,
                 ))),
         }

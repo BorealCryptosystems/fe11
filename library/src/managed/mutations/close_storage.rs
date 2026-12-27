@@ -57,7 +57,7 @@ impl CloseBuffers {
             count
                 .checked_mul(width)
                 .and_then(|bytes| total.checked_add(bytes))
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CoordinationVectorStorageAccounting,
                 )))
         })
@@ -68,7 +68,7 @@ impl CloseBuffers {
             count,
             count
                 .checked_mul(if unknown { 1 } else { 2 })
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorActivityCount,
                 )))?,
         )
@@ -81,24 +81,24 @@ impl CloseBuffers {
             .destinations
             .try_reserve_exact(if unknown { 0 } else { count })
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorSnapshotAllocation,
                 ))
             })?;
         candidate.resources.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorSnapshotAllocation,
             ))
         })?;
         candidate
             .permits
             .try_reserve_exact(count.checked_mul(if unknown { 1 } else { 2 }).ok_or(
-                Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorActivityCount,
                 )),
             )?)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorSnapshotAllocation,
                 ))
             })?;
@@ -125,7 +125,7 @@ impl CloseBuffers {
         activity: &Arc<Activity>,
     ) -> Result<()> {
         if self.destinations.len() == self.destinations.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorCloseCapacityNotPrepared,
             )));
         }
@@ -138,7 +138,7 @@ impl CloseBuffers {
     }
     pub(super) fn resource(&mut self, activity: &Arc<Activity>) -> Result<()> {
         if self.resources.len() == self.resources.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorCloseCapacityNotPrepared,
             )));
         }
@@ -207,7 +207,7 @@ impl CloseResident {
         let wake = budget.admission_wake();
         let registered = self.byte_wake.get_or_init(|| Arc::downgrade(&wake));
         if !registered.ptr_eq(&Arc::downgrade(&wake)) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorCloseBudgetOwner,
             )));
         }
@@ -219,7 +219,7 @@ impl CloseResident {
                 before()?;
                 self.check()?;
                 Ok(if self.loaned.load(Ordering::Acquire) {
-                    Attempt::Occupied(crate::BusyReason::ModuleLifecycle(
+                    Attempt::occupied(crate::BusyReason::ModuleLifecycle(
                         crate::ModuleLifecycleBusy::SessionClosePending,
                     ))
                 } else {
@@ -233,7 +233,7 @@ impl CloseResident {
                 continue;
             };
             let participants = self.participants.load(Ordering::Acquire);
-            let total = participants.checked_add(count).ok_or(Error::Rejected(
+            let total = participants.checked_add(count).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorParticipantCount,
                 ),
@@ -298,7 +298,7 @@ impl CloseResident {
                 .requested_bytes()?
                 .checked_add(activity_bytes)
                 .and_then(|n| n.checked_add(payload_bytes))
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::ReferenceCloseStorageAccounting,
                 )))?;
             loop {
@@ -325,7 +325,7 @@ impl CloseResident {
                     .allocated_bytes()?
                     .checked_add(activity_bytes)
                     .and_then(|n| n.checked_add(payload_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                         crate::ObjectCleanupRejection::ReferenceCloseStorageAccounting,
                     )))?;
                 if actual > required {
@@ -378,11 +378,11 @@ impl CloseResident {
         self.check()?;
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if matches!(state.ownership, Ownership::Loaned(_)) {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionClosePending,
             )));
         }
-        let serial = state.serial.checked_add(1).ok_or(Error::Rejected(
+        let serial = state.serial.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorCloseTicketExhausted,
             ),
@@ -445,7 +445,7 @@ impl ClosePlan {
     /// returns None and discards the candidate outside the resident mutex.
     pub(super) fn commit(&self, mut prepared: ClosePrepared) -> Result<Option<CloseParticipants>> {
         if !Arc::ptr_eq(&self.owner, &prepared.owner) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::ForeignCreatorClosePreparation,
             )));
         }
@@ -457,7 +457,7 @@ impl ClosePlan {
             .participants
             .load(Ordering::Acquire)
             .checked_add(self.count)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorParticipantCount,
             )))?;
         let Ownership::Available(current) = &state.ownership else {
@@ -473,7 +473,7 @@ impl ClosePlan {
             return Ok(None);
         }
         let revision = if replace {
-            Some(state.serial.checked_add(1).ok_or(Error::Rejected(
+            Some(state.serial.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorCloseTicketExhausted,
                 ),
@@ -489,7 +489,7 @@ impl ClosePlan {
                 value.checked_add(self.count)
             })
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorParticipantCount,
                 ))
             })?;
@@ -541,7 +541,7 @@ impl CloseAllocation {
             .get()
             .is_some_and(|registered| registered.ptr_eq(&Arc::downgrade(&wake)))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::ForeignCreatorCloseCredit,
             )));
         }
@@ -567,7 +567,7 @@ impl CloseParticipants {
     }
     pub(crate) fn split(&mut self, count: usize) -> Result<Self> {
         self.owner.check()?;
-        self.remaining = self.remaining.checked_sub(count).ok_or(Error::Rejected(
+        self.remaining = self.remaining.checked_sub(count).ok_or(Error::rejected(
             crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorParticipantReservationExhausted,
             ),
@@ -579,7 +579,7 @@ impl CloseParticipants {
     }
     pub(crate) fn take(&mut self) -> Result<CloseParticipant> {
         self.owner.check()?;
-        self.remaining = self.remaining.checked_sub(1).ok_or(Error::Rejected(
+        self.remaining = self.remaining.checked_sub(1).ok_or(Error::rejected(
             crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorParticipantReservationExhausted,
             ),

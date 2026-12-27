@@ -97,7 +97,7 @@ impl ClassicalPairPlan<'_> {
             } => {
                 let mut owned_id = Vec::new();
                 owned_id.try_reserve_exact(id.len()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                    Error::rejected(crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::ClassicalIdentityAllocation,
                     ))
                 })?;
@@ -105,7 +105,7 @@ impl ClassicalPairPlan<'_> {
                 owned_profiles
                     .try_reserve_exact(profiles.len())
                     .map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                        Error::rejected(crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::ClassicalProfileAllocation,
                         ))
                     })?;
@@ -158,7 +158,7 @@ impl ClassicalPairPlan<'_> {
                     .map_or(0, Vec::capacity),
                 signature_profile_bytes(request.profiles.capacity())?,
             ]),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalPairPreparationChanged,
                 ),
@@ -194,7 +194,7 @@ impl ClassicalPairPlan<'_> {
                 verification_profiles.capacity(),
             ),
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::ClassicalPairPreparationChanged,
                     ),
@@ -240,7 +240,7 @@ impl ClassicalPairPlan<'_> {
                 }
             }
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::ClassicalPairPreparationChanged,
                     ),
@@ -264,13 +264,13 @@ impl ClassicalPairPlan<'_> {
     ) -> Result<PreparedClassicalPair> {
         let input = plan
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyInputPlanAbsent,
             )))?;
         let candidate =
             prepared
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::FamilyOwnerStorageAbsent,
                 )))?;
         if !matches!(
@@ -283,7 +283,7 @@ impl ClassicalPairPlan<'_> {
                 ClassicalBoundStorage::Generation { .. }
             )
         ) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalPairPreparationChanged,
                 ),
@@ -364,7 +364,7 @@ impl ClassicalPairPlan<'_> {
 impl crate::crypto::KeyGenerationDescription for ClassicalPairPlan<'_> {
     fn generation_identity(&self) -> Result<crate::crypto::GenerationIdentity<'_>> {
         let ClassicalPairInput::Generation { request, .. } = &self.input else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalCreationRequestAbsent,
                 ),
@@ -378,7 +378,7 @@ impl crate::crypto::KeyGenerationDescription for ClassicalPairPlan<'_> {
 
     fn generation_mechanism(&self) -> Result<CK_MECHANISM_TYPE> {
         let ClassicalPairInput::Generation { request, .. } = &self.input else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalCreationRequestAbsent,
                 ),
@@ -391,7 +391,7 @@ impl crate::crypto::KeyGenerationDescription for ClassicalPairPlan<'_> {
         &self,
     ) -> Result<(T, Option<T>)> {
         let ClassicalPairInput::Generation { request, .. } = &self.input else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalCreationRequestAbsent,
                 ),

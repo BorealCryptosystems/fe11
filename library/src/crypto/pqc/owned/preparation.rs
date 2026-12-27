@@ -33,11 +33,11 @@ impl PreparedPqcPair {
         let candidate =
             initial
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PairInitialCandidateAbsent,
                 )))?;
         if !matches!(self.public, PublicState::AwaitingStorage) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PqcInitialPreparationChanged,
             )));
         }

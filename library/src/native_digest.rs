@@ -202,12 +202,12 @@ impl NativeDigestTruncation {
     /// Bit count encoded exactly as CK_ULONG on this target.
     pub fn new(bits: u64) -> Result<Self> {
         let native = CK_ULONG::try_from(bits).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeDigest(
+            Error::rejected(crate::RejectionReason::NativeDigest(
                 crate::NativeDigestRejection::DigestBitCountAbiWidth,
             ))
         })?;
         let bytes = usize::try_from(bits / 8 + u64::from(bits % 8 != 0)).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeDigest(
+            Error::rejected(crate::RejectionReason::NativeDigest(
                 crate::NativeDigestRejection::DigestOutputHostWidth,
             ))
         })?;
@@ -242,7 +242,7 @@ impl NativeDigest {
 
     pub(crate) fn take(algorithm: NativeDigestAlgorithm, bytes: &mut Buffer) -> Result<Self> {
         if !algorithm.accepts_length(bytes.as_slice().len()) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDigest(
+            return Err(Error::rejected(crate::RejectionReason::NativeDigest(
                 crate::NativeDigestRejection::NativeDigestOutputLength,
             )));
         }
@@ -252,3 +252,7 @@ impl NativeDigest {
         })
     }
 }
+
+crate::owners::identify_by!(NativeDigest, bytes);
+
+crate::owners::delivers!(NativeDigest, bytes);

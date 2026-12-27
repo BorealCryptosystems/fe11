@@ -1,4 +1,4 @@
-Fe11 0.2.1 — building from source
+Fe11 0.3.0 — building from source
 ================================
 
 Minimum Rust version: 1.87. Supported targets: Linux x86_64 GNU and Windows
@@ -17,7 +17,7 @@ the root Cargo.toml of fe11:
   [patch.crates-io]
   fe11-sys = { path = "../fe11-sys" }
 
-Keep this development override in the local workspace. All five packages use version 0.2.1. Before registry publication, use the
+Keep this development override in the local workspace. All five packages use version 0.3.0. Before registry publication, use the
 matching fe11-sys checkout or the sealed candidate composition described in
 ci/PACKAGING.md. The engine API uses a
 workspace path together with its declared registry version.
@@ -66,7 +66,7 @@ must establish local symbol binding and static linkage of OpenSSL.
 Documentation and validation
 ----------------------------
 
-The public CI builds Fe11 on Windows and Linux with Rust 1.87.0 and 1.100.0.
+The public CI builds Fe11 on Windows and Linux with Rust 1.87.0, 1.100.0 and 1.101.0.
 The Linux native jobs run the fe11-tests package against the pinned SoftHSM
 runtime. Each compiler, object store and interface has 32 partitions. The
 reconciliation job checks every declared case against the partition reports.
@@ -83,7 +83,7 @@ the platform's native build tools and a fresh absolute working directory:
 
   python ci/scripts/job.py build --rust 1.87.0 --root <new absolute directory>
 
-Select 1.100.0 for the current compiler job. Linux jobs target Ubuntu 24.04;
+Select 1.101.0 for the current compiler job. Linux jobs target Ubuntu 24.04;
 Windows jobs require x64 MSVC and Perl. The script downloads official Rust
 components and verified upstream sources into that directory. Windows CI selects
 Python 3.13.17 explicitly; every job records its interpreter version. Local raw

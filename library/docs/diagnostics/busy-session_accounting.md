@@ -17,7 +17,7 @@ is pre-dispatch. A cause shared by several sites has no single global phase.
 
 Local detection/handling phase and implementation owner:
 
-- `SessionLedger::reserve_waiting` — `src/session_budget/reservation.rs`. Enclosing match alternative: `Err(Error::Rejected(crate::RejectionReason::SessionAccounting( crate::SessionAccountingRejection::SessionLimit, )))`.
+- `SessionLedger::reserve_waiting` — `src/session_budget/reservation.rs`. Enclosing match alternative: `Err(Error::Rejected(crate::RejectionReason::SessionAccounting( crate::SessionAccountingRejection::SessionLimit, ), _))`.
 
 
 <a id="cause-SessionReservationOrRecoveryActive"></a>

@@ -22,7 +22,7 @@ impl RetainedParameterKeys {
         destinations: &[&'a NativeObjectRef],
     ) -> Result<ReboundRecipe<'a>> {
         if !graph.unchanged() || !self.unchanged(graph) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ChangedParameterGraphCannotBeRebound,
                 ),

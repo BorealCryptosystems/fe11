@@ -133,7 +133,7 @@ impl PreparedClassicalPair {
 
     pub(crate) fn observe_history(&mut self, snapshot: BaseProtection) -> Result<()> {
         let Publication::Transport(publication) = &mut self.publication else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalHistoryOwnerAbsent,
                 ),
@@ -147,7 +147,7 @@ impl PreparedClassicalPair {
 
     fn prepare_transport_report(&self) -> Result<crate::IntroductionReport> {
         let Publication::Transport(publication) = &self.publication else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::TransportPublicationAbsent,
                 ),
@@ -155,7 +155,7 @@ impl PreparedClassicalPair {
         };
 
         crate::transport::secret_keys::report(
-            publication.observed.ok_or(Error::Rejected(
+            publication.observed.ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::TransportHistoryAbsent,
                 ),
@@ -166,7 +166,7 @@ impl PreparedClassicalPair {
 
     fn commit_transport_result(&mut self) -> Result<TransportMaterial> {
         let Publication::Transport(_) = &mut self.publication else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::TransportHistoryOwnerAbsent,
                 ),
@@ -177,14 +177,14 @@ impl PreparedClassicalPair {
             public: GeneratedPublic::Observed(material),
         } = &mut self.source
         else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalPublicObservationsAbsent,
                 ),
             ));
         };
         if material.transport.is_none() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::TransportPublicationAbsent,
                 ),
@@ -211,12 +211,12 @@ impl PreparedClassicalPair {
         private_allowed: crate::MechanismObservationReport,
     ) -> Result<crate::RsaKeyEncryptionPair> {
         if !self.is_rsa_transport() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::RsaTransportResultOwnerMismatch,
             )));
         }
         let ClassicalKeyAlgorithm::Rsa { .. } = self.algorithm() else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RsaTransportAlgorithm,
                 ),
@@ -252,7 +252,7 @@ impl PreparedClassicalPair {
                 ..
             }) => (),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::TransportSigningResultOwnerMismatch,
                 )))
             }
@@ -261,12 +261,17 @@ impl PreparedClassicalPair {
         let fingerprint = Sha256::digest(&self.public_material()?.spki).into();
         let report = self.prepare_transport_report()?;
         let material = self.commit_transport_result()?;
-        let profile_credit = self.signing_profile_credit.take().ok_or(Error::Rejected(
+        let profile_credit = self.signing_profile_credit.take().ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::SigningProfilesAlreadyPublished,
             ),
         ))?;
         let private = SigningKey {
+            evidence: crate::KeyEvidence::classical(
+                true,
+                !matches!(algorithm, ClassicalKeyAlgorithm::Rsa { .. }),
+                true,
+            ),
             edwards_encoding: self.edwards_encoding_report(true),
             managed: private,
             algorithm,

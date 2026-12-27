@@ -161,7 +161,7 @@ impl PreparedPair {
     ) -> Result<()> {
         match self {
             Self::Classical(p) => p.attach_observation(candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionPreparationChanged,
             ))),
         }
@@ -179,7 +179,7 @@ impl PreparedPair {
             Self::Kem(p) => p.observe_public(values),
             Self::Pqc(p) => p.observe_public(values),
             Self::Agreement(p) => p.observe_public(values),
-            Self::Classical(_) => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Self::Classical(_) => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::ClassicalMaterialIsPartOfItsStructuralObservation,
             ))),
         }
@@ -196,7 +196,7 @@ impl PreparedPair {
         match self {
             Self::Classical(p) => p.observe_history(snapshot),
             Self::Agreement(p) => p.observe_history(snapshot),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PairHistoryOwnerAbsent,
             ))),
         }
@@ -218,7 +218,7 @@ impl PreparedPair {
                 .map(OperationProgress::TransportSigningKeyPair),
             Self::Classical(p) => p
                 .finish(public, private, public_allowed, private_allowed)
-                .map(OperationProgress::ClassicalKeyPair),
+                .map(OperationProgress::DescribedClassicalKeyPair),
             Self::Kem(p) => p
                 .finish(public, private, public_allowed, private_allowed)
                 .map(OperationProgress::KemKeyPair),

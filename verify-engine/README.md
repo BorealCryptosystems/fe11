@@ -1,4 +1,4 @@
-# fe11-verify-engine 0.2.1
+# fe11-verify-engine 0.3.0
 
 Minimum supported compiler: **Rust 1.87**.
 
@@ -97,6 +97,6 @@ From the unpacked crate, use `cargo build --release`. The build script checks th
 
 ## API reference
 
-The public C contract is declared by `fe11-verify-engine-api`. Its ABI version is **2**, independently of package version 0.2.1. Discovery uses `Fe11_VerifyEngine_GetInterface`, which fills the caller's exact-size table for the requested version.
+The public C contract is declared by `fe11-verify-engine-api`. Its ABI version is **2**, independently of package version 0.3.0. Discovery uses `Fe11_VerifyEngine_GetInterface`, which fills the caller's exact-size table for the requested version.
 
 Generate this component's Rustdoc with `cargo doc -p fe11-verify-engine --no-deps` after configuring its build prerequisites. The companion ABI crate documents request structures, table fields, callbacks, status constants and pointer-lifetime requirements.

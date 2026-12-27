@@ -81,40 +81,40 @@ impl StreamAeadNonce {
         match (mechanism, bytes.len()) {
             (kind, 8) if kind == CKM_CHACHA20_POLY1305 as u64 => {
                 Ok(Self::ChaCha20(bytes.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::ChachaNonceWidth,
                     ))
                 })?))
             }
             (kind, 12) if kind == CKM_CHACHA20_POLY1305 as u64 => {
                 Ok(Self::ChaCha20Ietf(bytes.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::ChachaNonceWidth,
                     ))
                 })?))
             }
             (kind, 24) if kind == CKM_CHACHA20_POLY1305 as u64 => {
                 Ok(Self::XChaCha20(bytes.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::ChachaNonceWidth,
                     ))
                 })?))
             }
             (kind, 8) if kind == CKM_SALSA20_POLY1305 as u64 => {
                 Ok(Self::Salsa20(bytes.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::SalsaNonceWidth,
                     ))
                 })?))
             }
             (kind, 24) if kind == CKM_SALSA20_POLY1305 as u64 => {
                 Ok(Self::XSalsa20(bytes.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::SalsaNonceWidth,
                     ))
                 })?))
             }
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::StreamAeadMechanismNonceTuple,
                 ),
@@ -176,10 +176,11 @@ impl crate::Session {
         route: crate::MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<StreamAeadEncrypted> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.stream_aead(
+        (self.stream_aead(
             key,
             parameters,
             parts,
@@ -188,7 +189,8 @@ impl crate::Session {
             false,
             &mut retirement,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Decrypt ciphertext with its complete sixteen-byte tag appended.
     /// Fragments form one message. Intermediate native output remains private
@@ -204,19 +206,26 @@ impl crate::Session {
         route: crate::MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<super::AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.stream_aead(
-            key,
-            parameters,
-            parts,
-            route,
-            limits,
-            true,
-            &mut retirement,
-            &mut message_diagnostics,
-        )
-        .map(StreamAeadEncrypted::into_plaintext)
+        (self
+            .stream_aead(
+                key,
+                parameters,
+                parts,
+                route,
+                limits,
+                true,
+                &mut retirement,
+                &mut message_diagnostics,
+            )
+            .map(StreamAeadEncrypted::into_plaintext))
+        .map(crate::owners::deliver)
     }
 }
+
+crate::owners::identify_by!(StreamAeadEncrypted, bytes);
+
+crate::owners::delivers!(StreamAeadEncrypted, bytes, _parameters);

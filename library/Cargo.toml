@@ -1,6 +1,6 @@
 [package]
 name = "fe11"
-version = "0.2.1"
+version = "0.3.0"
 autotests = false
 edition.workspace = true
 rust-version.workspace = true
@@ -17,8 +17,8 @@ path = "examples/how_to.rs"
 crate-type = ["lib"]
 
 [dependencies]
-fe11-verify-engine-api = { version = "=0.2.1", path = "../verify-engine-api" }
-fe11-sys = "=0.2.1"
+fe11-verify-engine-api = { version = "=0.3.0", path = "../verify-engine-api" }
+fe11-sys = "=0.3.0"
 libloading = "=0.8.9"
 libc = "=0.2.190"
 sha2 = "=0.10.9"

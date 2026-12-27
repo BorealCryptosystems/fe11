@@ -14,14 +14,14 @@ pub(super) fn vector_bytes<T>(values: &Vec<T>) -> Result<usize> {
     values
         .capacity()
         .checked_mul(size_of::<T>())
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadTableSizeOverflow,
         )))
 }
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AeadMessages(
+        Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadTableAllocation,
         ))
     })?;
@@ -36,7 +36,7 @@ impl Tables {
     fn requested(count: usize) -> Result<usize> {
         count
             .checked_mul(size_of::<Frame>() + size_of::<Output>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadTableSizeOverflow,
             )))
     }

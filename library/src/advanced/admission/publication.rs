@@ -39,14 +39,14 @@ impl Publication {
         permit: &mut crate::registry::Reservation<NativeIdentity>,
     ) -> Result<()> {
         if self.published != 0 || handles.len() != self.identities.iter().flatten().count() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPublicationArity,
             )));
         }
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::GenerationModuleUnavailable,
                 )))?;
         for (index, handle) in handles.iter().copied().enumerate() {
@@ -79,7 +79,7 @@ impl Publication {
 
     pub(super) fn objects(&self, inner: &Arc<crate::module::Inner>) -> Result<CreatedObjectSet> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPublicationIncomplete,
             )));
         }
@@ -174,15 +174,13 @@ impl Admission {
                         Error::Rejected(
                             crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::ClassicalPairSpkiMismatch)
                                 | crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::KeyTypeMismatch)
-                                | crate::RejectionReason::KeyDerivation(crate::KeyDerivationRejection::DerivationBaseRequestedIdentityMismatch)
-                        )
+                                | crate::RejectionReason::KeyDerivation(crate::KeyDerivationRejection::DerivationBaseRequestedIdentityMismatch), _)
                     ) | (
                         Stage::PublicMaterial,
                         Error::Rejected(
                             crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::PqcPairSpkiMismatch)
                                 | crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::MlKemPairSpkiMismatch)
-                                | crate::RejectionReason::ClassicalSignatures(crate::ClassicalSignaturesRejection::VerificationSelectorPublicIdentity)
-                        )
+                                | crate::RejectionReason::ClassicalSignatures(crate::ClassicalSignaturesRejection::VerificationSelectorPublicIdentity), _)
                     )
                 )
             {
@@ -231,7 +229,7 @@ impl Admission {
 
     pub(super) fn publish(&mut self, s: &State, session: &Session) -> Result<OperationProgress> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionIncomplete,
             )));
         }
@@ -244,26 +242,26 @@ impl Admission {
         if self.generation.is_none()
             && self.close_epoch != session.snapshot.domain.close_epoch.load(Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::SessionCloseDuringAdmissionRediscover,
             )));
         }
         if self.found.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionSelectedHandleAbsent,
             )));
         }
         session
             .snapshot
             .check_authentication_unchanged(self.observation_authentication)?;
-        let attrs = self.attributes.as_ref().ok_or(Error::Rejected(
+        let attrs = self.attributes.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionAttributesAbsent,
             ),
         ))?;
         match self.frames.policy_mut() {
             KeyPolicy::DerivationBase(prepared) => {
-                let properties = self.object_report.take().ok_or(Error::Rejected(
+                let properties = self.object_report.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::BaseObjectReportAbsent,
                     ),
@@ -293,7 +291,7 @@ impl Admission {
                         self.permit.permit()?,
                     )?,
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::DerivationBasePublicationClass,
                         )))
                     }
@@ -302,7 +300,7 @@ impl Admission {
                 if let Some(destinations) = &mut self.destinations {
                     reference = destinations.take(0)?.attach(session, reference)?;
                 }
-                let mechanisms = self.mechanism_report.take().ok_or(Error::Rejected(
+                let mechanisms = self.mechanism_report.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::BaseMechanismReportAbsent,
                     ),
@@ -327,7 +325,7 @@ impl Admission {
                     s,
                     self.found[0],
                     attrs,
-                    self.object_report.take().ok_or(Error::Rejected(
+                    self.object_report.take().ok_or(Error::rejected(
                         crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::ObjectAdmissionReportAbsent,
                         ),
@@ -346,12 +344,12 @@ impl Admission {
                     session,
                     spec,
                     managed,
-                    self.history_observations.take().ok_or(Error::Rejected(
+                    self.history_observations.take().ok_or(Error::rejected(
                         crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AdmissionProtectionObservationsAbsent,
                         ),
                     ))?,
-                    self.mechanism_report.take().ok_or(Error::Rejected(
+                    self.mechanism_report.take().ok_or(Error::rejected(
                         crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::SymmetricMechanismReportAbsent,
                         ),
@@ -367,7 +365,7 @@ impl Admission {
                     self.found[0],
                     attrs,
                     prepared.key_type(),
-                    self.object_report.take().ok_or(Error::Rejected(
+                    self.object_report.take().ok_or(Error::rejected(
                         crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::ObjectAdmissionReportAbsent,
                         ),
@@ -381,7 +379,7 @@ impl Admission {
                 managed.search_report = self.search_report.take();
                 Ok(OperationProgress::VerificationKey(prepared.finish(
                     managed,
-                    self.mechanism_report.take().ok_or(Error::Rejected(
+                    self.mechanism_report.take().ok_or(Error::rejected(
                         crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::MechanismAdmissionReportAbsent,
                         ),
@@ -392,27 +390,27 @@ impl Admission {
                 // Resolve every phase-owned observation/report before the first
                 // registry insertion. An incomplete pair must not publish one
                 // side while still discovering a missing owner on the other.
-                let public_attributes = pair.public_attributes.as_ref().ok_or(Error::Rejected(
+                let public_attributes = pair.public_attributes.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::PairPublicObservationsAbsent,
                     ),
                 ))?;
-                let public_properties = pair.public_properties.take().ok_or(Error::Rejected(
+                let public_properties = pair.public_properties.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::PublicObjectAdmissionReportAbsent,
                     ),
                 ))?;
-                let private_properties = self.object_report.take().ok_or(Error::Rejected(
+                let private_properties = self.object_report.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::ObjectAdmissionReportAbsent,
                     ),
                 ))?;
-                let public_allowed = pair.public_allowed.take().ok_or(Error::Rejected(
+                let public_allowed = pair.public_allowed.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::PublicMechanismAdmissionReportAbsent,
                     ),
                 ))?;
-                let private_allowed = self.mechanism_report.take().ok_or(Error::Rejected(
+                let private_allowed = self.mechanism_report.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::MechanismAdmissionReportAbsent,
                     ),

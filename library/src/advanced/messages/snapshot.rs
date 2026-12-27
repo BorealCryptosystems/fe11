@@ -45,7 +45,7 @@ impl MacOperation {
                 MessageStep::Init | MessageStep::Done | MessageStep::Failed
             )
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageNotCapturable,
             )));
         }
@@ -56,14 +56,14 @@ impl MacOperation {
                 || self.inputs.iter().any(|row| !row.is_empty())
                 || self.layouts.iter().any(|row| !row.lengths().is_empty())
             {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageStreamSnapshotShape,
                 )));
             }
             expected
         } else {
             if self.stream_fragment.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::BufferedMessageHasStreamFragment,
                 )));
             }
@@ -72,7 +72,7 @@ impl MacOperation {
         let outputs = &self
             .signatures
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultsAbsent,
             )))?
             .bytes;
@@ -87,7 +87,7 @@ impl MacOperation {
                     .rejections
                     .len()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
             )));
         }
@@ -96,7 +96,7 @@ impl MacOperation {
             .as_ref()
             .is_some_and(|p| !p.unchanged().unwrap_or(false))
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::PssSnapshotParameterIdentity,
             )));
         }
@@ -111,14 +111,14 @@ impl MacOperation {
             .inputs
             .iter()
             .try_fold(0usize, |n, row| n.checked_add(row.len()))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessagePartOverflow,
             )))?;
         let fragments = self
             .layouts
             .iter()
             .try_fold(0usize, |n, row| n.checked_add(row.lengths().len()))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessagePartOverflow,
             )))?;
         let metadata = parts
@@ -135,13 +135,13 @@ impl MacOperation {
                     .and_then(|rows| n.checked_add(rows))
             })
             .and_then(|n| n.checked_add(fixed))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageMetadataOverflow,
             )))?;
         let results = outputs
             .len()
             .checked_mul(size_of::<Buffer>() + size_of::<Option<crate::NativeMessageRejection>>())
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultMetadata,
             )))?;
         let total = self
@@ -158,11 +158,11 @@ impl MacOperation {
                             .checked_mul(size_of::<usize>())
                             .and_then(|f| n.checked_add(f))
                     })
-                    .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::MessageMetadataOverflow,
                     )))?,
                 |n, buffer| {
-                    n.checked_add(buffer.capacity()).ok_or(Error::Rejected(
+                    n.checked_add(buffer.capacity()).ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageByteOverflow,
                         ),
@@ -175,7 +175,7 @@ impl MacOperation {
             fragment,
             rows: self.inputs.len(),
             parts,
-            lengths: parts.checked_add(fragments).ok_or(Error::Rejected(
+            lengths: parts.checked_add(fragments).ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessagePartOverflow,
                 ),
@@ -196,19 +196,19 @@ impl MacOperation {
         let outputs = &self
             .signatures
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultsAbsent,
             )))?
             .bytes;
         if self.inputs.len() != self.layouts.len() || self.inputs.len() != outputs.len() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
             )));
         }
         for ((inputs, fragments), output) in self.inputs.iter().zip(&self.layouts).zip(outputs) {
             if self.input.incremental {
                 if !inputs.is_empty() || !fragments.lengths().is_empty() {
-                    return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::MessageStreamSnapshotRow,
                     )));
                 }
@@ -236,12 +236,12 @@ impl Shape {
             } else {
                 message.parts.len().max(1)
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessagePartOverflow,
             )))
         })?;
         let fragments = messages.iter().try_fold(0usize, |n, message| {
-            n.checked_add(message.parts.len()).ok_or(Error::Rejected(
+            n.checked_add(message.parts.len()).ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessagePartOverflow,
                 ),
@@ -253,7 +253,7 @@ impl Shape {
             .transpose()?;
         if let Some(selection) = pss {
             if selection.mechanism(crate::HashExecution::Pkcs11Combined)? != kind {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::PssMessageMechanismMismatch,
                 )));
             }
@@ -264,7 +264,7 @@ impl Shape {
             fragment: None,
             rows: messages.len(),
             parts,
-            lengths: parts.checked_add(fragments).ok_or(Error::Rejected(
+            lengths: parts.checked_add(fragments).ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessagePartOverflow,
                 ),
@@ -282,7 +282,7 @@ impl Shape {
         self.storage
             .total
             .checked_add(self.temporary_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSnapshotAccounting,
             )))
     }
@@ -297,7 +297,7 @@ impl Shape {
             || expected.is_some() != self.verify
             || expected.is_some_and(|values| values.len() != self.rows)
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
             )));
         }
@@ -312,7 +312,7 @@ impl Shape {
             let mut parts = reserve(count)?;
             if self.route == MessageRoute::Single {
                 let input = message.parts.iter().try_fold(0usize, |n, part| {
-                    n.checked_add(part.len()).ok_or(Error::Rejected(
+                    n.checked_add(part.len()).ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageByteOverflow,
                         ),
@@ -359,7 +359,7 @@ impl Shape {
             .total
             .checked_add(Layouts::allocation_bytes(self.rows, self.lengths)?)
             .and_then(|n| n.checked_add(temporary))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSnapshotAccounting,
             )))
     }
@@ -379,7 +379,7 @@ impl Shape {
                     .checked_mul(size_of::<crate::symmetric::memory::UnboundBuffer>())
                     .and_then(|v| n.checked_add(v))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSnapshotAccounting,
             )))
     }
@@ -397,7 +397,7 @@ impl PreparedSnapshot {
             || expected.is_some() != self.shape.verify
             || expected.is_some_and(|values| values.len() != self.shape.rows)
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
             )));
         }
@@ -405,7 +405,7 @@ impl PreparedSnapshot {
             if self.shape.route == MessageRoute::Single {
                 let mut offset = 0usize;
                 for part in message.parts {
-                    let end = offset.checked_add(part.len()).ok_or(Error::Rejected(
+                    let end = offset.checked_add(part.len()).ok_or(Error::rejected(
                         crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageByteOverflow,
                         ),
@@ -413,26 +413,26 @@ impl PreparedSnapshot {
                     destination[0]
                         .as_mut()
                         .get_mut(offset..end)
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                         )))?
                         .copy_from_slice(part);
                     offset = end;
                 }
                 if offset != destination[0].as_slice().len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                     )));
                 }
             } else if !message.parts.is_empty() {
                 if destination.len() != message.parts.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                     )));
                 }
                 for (target, part) in destination.iter_mut().zip(message.parts) {
                     if target.as_slice().len() != part.len() {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                         )));
                     }
@@ -445,13 +445,13 @@ impl PreparedSnapshot {
                 .frame
                 .signatures
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageResultsAbsent,
                 )))?
                 .bytes;
             for (output, source) in outputs.iter_mut().zip(expected) {
                 if output.as_slice().len() != source.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                     )));
                 }
@@ -466,7 +466,7 @@ impl PreparedSnapshot {
         entry: &SessionEntry,
     ) -> Result<MacOperation> {
         if self.shape != source.snapshot_shape(entry)? {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
             )));
         }
@@ -474,14 +474,14 @@ impl PreparedSnapshot {
             (Some(target), Some(original)) => continuation::copy(target, original)?,
             (None, None) => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageStreamSnapshotFragment,
                 )))
             }
         }
         for (targets, originals) in self.frame.inputs.iter_mut().zip(&source.inputs) {
             if targets.len() != originals.len() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::MessageSnapshotShapeChanged,
                 )));
             }
@@ -551,7 +551,7 @@ pub(in crate::advanced) struct Storage {
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SignatureMessages(
+        Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageAllocation,
         ))
     })?;
@@ -561,7 +561,7 @@ fn sum(values: &[usize]) -> Result<usize> {
     values
         .iter()
         .try_fold(0usize, |n, v| n.checked_add(*v))
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSnapshotAccounting,
         )))
 }
@@ -569,7 +569,7 @@ fn vector_bytes<T>(values: &Vec<T>) -> Result<usize> {
     values
         .capacity()
         .checked_mul(size_of::<T>())
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSnapshotAccounting,
         )))
 }
@@ -578,7 +578,7 @@ impl Storage {
         use crate::symmetric::memory::UnboundBuffer;
         layout.complete()?;
         if layout.len() != shape.rows {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSnapshotRowCount,
             )));
         }
@@ -627,7 +627,7 @@ impl Storage {
             self.shape
                 .rows
                 .checked_mul(size_of::<CK_ULONG>())
-                .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageSnapshotAccounting,
                 )))?;
         let mut total = sum(&[
@@ -710,7 +710,7 @@ impl Storage {
                 .mechanism(crate::HashExecution::Pkcs11Combined)?
                 != shape.kind
             {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::PssMessageMechanismMismatch,
                 )));
             }
@@ -762,5 +762,3 @@ impl Storage {
         })
     }
 }
-
-

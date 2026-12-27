@@ -29,7 +29,7 @@ pub(super) fn fetch(session: &Session, cursor: &Cursor<'_>) -> Result<Option<Nat
                 Ok(true)
             },
         )?
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::SearchPreparationUnexpectedlyInvalidated,
         )))?;
         // Retained publication keeps this allocation alive on refusal. These
@@ -37,7 +37,7 @@ pub(super) fn fetch(session: &Session, cursor: &Cursor<'_>) -> Result<Option<Nat
         let mut inventory = mutations::PreparedInventory::from_prepaid(session, &mut credit)?;
         let access = match session.try_advanced_access_progress(reference.progress()) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop((inventory, credit));
                 drop(search_access(session, reference.progress())?);
                 continue;
@@ -55,18 +55,18 @@ pub(super) fn fetch(session: &Session, cursor: &Cursor<'_>) -> Result<Option<Nat
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStreamOwnerAbsent,
             )))?
             .native_search_stream_mut()?;
         if !matches!(owner.batch, Batch::Idle) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamBatchAlreadyOwned,
             )));
         }
         let protection = match inventory.publish_retained(session) {
             Ok(protection) => protection,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(payload);
                 drop(slot);
                 drop(access);
@@ -103,7 +103,7 @@ pub(super) fn fetch(session: &Session, cursor: &Cursor<'_>) -> Result<Option<Nat
         })?;
         let access = match session.try_advanced_access_progress(reference.progress()) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(matches);
                 drop(search_access(session, reference.progress())?);
                 continue;
@@ -121,12 +121,12 @@ pub(super) fn fetch(session: &Session, cursor: &Cursor<'_>) -> Result<Option<Nat
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStreamOwnerAbsent,
             )))?
             .native_search_stream_mut()?;
         if !matches!(owner.batch, Batch::Reading(_)) || owner.search.stream_batch_len()? != count {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamPublicationChanged,
             )));
         }
@@ -148,14 +148,14 @@ impl NativeSearchStreamOwner {
         session: &Session,
     ) -> Result<Arc<crate::registry::Activity>> {
         let Batch::Publishing { matches, .. } = &mut self.batch else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamPublicationAbsent,
             )));
         };
         let identity = matches
             .identities
             .get(matches.published)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamPublicationIndexAbsent,
             )))?;
         let handle = self.search.stream_handle(matches.published)?;
@@ -198,7 +198,7 @@ fn publish(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::NativeSearchStreamOwnerAbsent,
                 )))?
                 .native_search_stream_mut()?
@@ -218,7 +218,7 @@ fn publish(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             match reader.acquire_into(policy, &mut permits[0]) {
                 Ok(()) => (),
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(payload);
                     drop(slot);
                     drop(access);
@@ -229,12 +229,12 @@ fn publish(
             };
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::NativeSearchStreamOwnerAbsent,
                 )))?
                 .native_search_stream_mut()?;
             let Batch::Publishing { matches, .. } = &mut owner.batch else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchStreamPublicationAbsent,
                 )));
             };
@@ -242,7 +242,7 @@ fn publish(
             let identity = matches
                 .identities
                 .get_mut(matches.published)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchStreamPublicationIndexAbsent,
                 )))?;
             NativeIdentity::publish_discovered(

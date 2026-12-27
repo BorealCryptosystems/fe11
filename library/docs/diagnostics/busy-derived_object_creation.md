@@ -18,7 +18,7 @@ is pre-dispatch. A cause shared by several sites has no single global phase.
 Local detection/handling phase and implementation owner:
 
 - `Session::derive_kea_selected` — `src/managed/mutations/kea.rs`. Enclosing true branch: `!valid()?`.
-- `Session::derive_kea_selected` — `src/managed/mutations/kea.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::KeaCreationPlanChanged, )))`.
+- `Session::derive_kea_selected` — `src/managed/mutations/kea.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::KeaCreationPlanChanged, ), _))`.
 
 
 <a id="cause-Sp800CreationPlanChanged"></a>
@@ -29,7 +29,7 @@ Local detection/handling phase and implementation owner:
 Local detection/handling phase and implementation owner:
 
 - `Session::derive_sp800_108_selected` — `src/managed/mutations/sp800.rs`. Enclosing true branch: `!current()?`.
-- `Session::derive_sp800_108_selected` — `src/managed/mutations/sp800.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::Sp800CreationPlanChanged, )))`.
+- `Session::derive_sp800_108_selected` — `src/managed/mutations/sp800.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::Sp800CreationPlanChanged, ), _))`.
 
 
 <a id="cause-DerivationCreationPlanChanged"></a>
@@ -40,7 +40,7 @@ Local detection/handling phase and implementation owner:
 Local detection/handling phase and implementation owner:
 
 - `Session::derive_native_input` — `src/managed/mutations/derivation.rs`. Enclosing true branch: `!current()?`.
-- `Session::derive_native_input` — `src/managed/mutations/derivation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::DerivationCreationPlanChanged, )))`.
+- `Session::derive_native_input` — `src/managed/mutations/derivation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::DerivationCreationPlanChanged, ), _))`.
 
 
 <a id="cause-KeyTransportCreationPlanChanged"></a>
@@ -51,5 +51,5 @@ Local detection/handling phase and implementation owner:
 Local detection/handling phase and implementation owner:
 
 - `Session::create_key_transport` — `src/managed/mutations/native_transport.rs`. Enclosing true branch: `!current()?`.
-- `Session::create_key_transport` — `src/managed/mutations/native_transport.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::KeyTransportCreationPlanChanged, )))`.
+- `Session::create_key_transport` — `src/managed/mutations/native_transport.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::DerivedObjectCreation( crate::DerivedObjectCreationBusy::KeyTransportCreationPlanChanged, ), _))`.
 

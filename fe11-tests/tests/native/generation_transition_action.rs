@@ -14,7 +14,7 @@ fn rejected<T>(
     reason: RejectionReason,
 ) -> std::result::Result<(), Failure> {
     match value {
-        Err(Failure::Product(Error::Rejected(actual))) if actual == reason => Ok(()),
+        Err(Failure::Product(Error::Rejected(actual, _))) if actual == reason => Ok(()),
         Err(error) => Err(error),
         Ok(_) => Err(Failure::Oracle("generation_expected_refusal")),
     }
@@ -95,9 +95,12 @@ pub fn execute<W: Write>(
                     rejected(result, closed)?;
                 } else {
                     match result {
-                        Err(Failure::Product(Error::Busy(BusyReason::OperationOwnership(
-                            OperationOwnershipBusy::AdvancedOperation,
-                        )))) => (),
+                        Err(Failure::Product(Error::Busy(
+                            BusyReason::OperationOwnership(
+                                OperationOwnershipBusy::AdvancedOperation,
+                            ),
+                            _,
+                        ))) => (),
                         Err(error) => return Err(error),
                         Ok(_) => return Err(Failure::Oracle("competing_generation_accepted")),
                     }

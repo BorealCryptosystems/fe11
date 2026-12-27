@@ -39,7 +39,7 @@ impl SnapshotStorage {
             .checked_add(self.input.allocated())
             .and_then(|n| n.checked_add(self.expected.allocated()))
             .and_then(|n| n.checked_add(self.output.allocated()))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryFrameAccountingOverflow,
             )))
     }
@@ -120,7 +120,7 @@ impl SnapshotShape {
 impl PreparedSnapshot {
     pub(super) fn fill_request(mut self, input: &[u8]) -> Result<PreparedRecover> {
         if input.len() != self.shape.input_length {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoverySnapshotShapeChanged,
             )));
         }
@@ -134,7 +134,7 @@ impl PreparedSnapshot {
         entry: &SessionEntry,
     ) -> Result<RecoverOperation> {
         if self.shape != source.snapshot_shape(entry)? {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoverySnapshotShapeChanged,
             )));
         }
@@ -180,7 +180,7 @@ impl Profile {
             2 => Ok(Self::Query),
             3 => Ok(Self::SizeReported),
             4 => Ok(Self::TooSmall),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordOutputProfile,
             ))),
         }
@@ -200,7 +200,7 @@ impl Kind {
         match family {
             Family::SignRecover => Ok(Self::Sign),
             Family::VerifyRecover => Ok(Self::Verify),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordFamily,
             ))),
         }
@@ -226,19 +226,19 @@ pub(in crate::advanced) fn validate(
         || d.phase.name() != kind.output()
         || messages.len() != 1
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryRecordDescriptor,
         )));
     }
     // A recovery key need not expose CKA_CLASS. Its lifetime and explicit
     // authentication role are retained; the module decides key suitability.
     CK_MECHANISM_TYPE::try_from(d.mechanism).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::OperationRecovery(
+        Error::rejected(crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryRecordMechanismWidth,
         ))
     })?;
     bounds::ck_length(d.size)?;
-    let m = messages.iter().next().ok_or(Error::Rejected(
+    let m = messages.iter().next().ok_or(Error::rejected(
         crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryRecordInputAbsent,
         ),
@@ -246,7 +246,7 @@ pub(in crate::advanced) fn validate(
     m.validate(limits)?;
     let params = &m.params;
     if params.digest_oid.is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::DigestOidOnNonDigestOwner,
         )));
     }
@@ -269,7 +269,7 @@ pub(in crate::advanced) fn validate(
         || params.mgf.is_some()
         || params.salt.is_some()
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryRecordParameterContract,
         )));
     }
@@ -280,7 +280,7 @@ pub(in crate::advanced) fn validate(
             || m.expected != d.size
             || m.produced > d.size
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryTerminalOutput,
             )));
         }
@@ -291,18 +291,18 @@ pub(in crate::advanced) fn validate(
         || !profile.waiting() && m.expected != d.size
         || matches!(profile, Profile::Query | Profile::SizeReported) && d.size != 0
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryRecordProgression,
         )));
     }
     if let Some(report) = validation {
         if report.maximum() != 1 || report.iter().next().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordPrematureObservation,
             )));
         }
     } else if terminal {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryTerminalObservationAbsent,
         )));
     }
@@ -311,7 +311,7 @@ pub(in crate::advanced) fn validate(
 impl RecoverOperation {
     fn projection(&self) -> Result<(Profile, usize, usize)> {
         if self.pending() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordPending,
             )));
         }
@@ -330,7 +330,7 @@ impl RecoverOperation {
                 request.required,
             ),
             Stage::Done => {
-                let output = self.output.as_ref().ok_or(Error::Rejected(
+                let output = self.output.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::OperationRecovery(
                         crate::OperationRecoveryRejection::RecoveryResultConsumed,
                     ),
@@ -338,7 +338,7 @@ impl RecoverOperation {
                 (Profile::Buffer, output.capacity(), output.capacity())
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryRecordPhase,
                 )))
             }
@@ -377,7 +377,7 @@ impl RecoverOperation {
         let result = if terminal {
             self.output
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryResultConsumed,
                 )))?
                 .as_slice()
@@ -432,7 +432,7 @@ impl RecoverOperation {
             Stage::Output(plan) => plan,
             Stage::Waiting(_) => RecoverOutputPlan::LengthOnly,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryNotCapturable,
                 )))
             }
@@ -458,17 +458,17 @@ impl RecoverOperation {
         bound: &mut restoration_keys::BoundKeys,
     ) -> Result<()> {
         if keys.encryption.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::UnexpectedRecoveryCipherKey,
             )));
         }
-        let key = keys.authentication.ok_or(Error::Rejected(
+        let key = keys.authentication.ok_or(Error::rejected(
             crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryAuthenticationKeyRequired,
             ),
         ))?;
         if !matches!(key.reference, StateKeyReference::Recovery(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryReferenceRequired,
             )));
         }
@@ -520,23 +520,23 @@ impl<'a> RecordPlan<'a> {
         pending: bool,
     ) -> Result<Self> {
         if pending {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
                 ),
             ));
         }
-        let message = messages.iter().next().ok_or(Error::Rejected(
+        let message = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordInputAbsent,
             ),
         ))??;
         if message.fragments.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordInputCount,
             )));
         }
-        let input = message.fragments.iter().next().ok_or(Error::Rejected(
+        let input = message.fragments.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryRecordInputAbsent,
             ),
@@ -627,13 +627,13 @@ impl PreparedCheckpoint {
             Stage::Output(plan)
         };
         if m.state == MessageState::Finished {
-            let output = prepared.output.as_mut().ok_or(Error::Rejected(
+            let output = prepared.output.as_mut().ok_or(Error::rejected(
                 crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryTerminalBufferAbsent,
                 ),
             ))?;
             if m.result.len() > output.capacity() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryTerminalCapacity,
                 )));
             }

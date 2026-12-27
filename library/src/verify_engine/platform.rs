@@ -25,7 +25,7 @@ pub(super) unsafe fn load(
             )
         }
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineLoad,
             ))
         })?;
@@ -44,7 +44,7 @@ pub(super) unsafe fn load(
     #[cfg(not(any(target_os = "linux", windows)))]
     {
         let _ = (path, search, observations);
-        Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineLoadingPlatformUnavailable,
         )))
     }
@@ -84,7 +84,7 @@ fn pin_loaded_image(library: libloading::Library) -> Result<libloading::Library>
         // process lifetime, without allocation or a fallible registry insertion.
         // No component ABI function is invoked and there is no retry/fallback.
         std::mem::forget(library);
-        return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineImagePinFailedLoadedImageRetained,
         )));
     }
@@ -94,7 +94,7 @@ fn pin_loaded_image(library: libloading::Library) -> Result<libloading::Library>
 /// The library owner is kept live by the caller while querying this address.
 pub(super) fn image_for_address(address: usize) -> Result<usize> {
     if address == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineNullFunction,
         )));
     }
@@ -111,7 +111,7 @@ pub(super) fn image_for_address(address: usize) -> Result<usize> {
         if unsafe { libc::dladdr(address as *const _, &mut information) } == 0
             || information.dli_fbase.is_null()
         {
-            return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineFunctionMapping,
             )));
         }
@@ -134,7 +134,7 @@ pub(super) fn image_for_address(address: usize) -> Result<usize> {
         } == 0
             || module.is_null()
         {
-            return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineFunctionMapping,
             )));
         }
@@ -142,7 +142,7 @@ pub(super) fn image_for_address(address: usize) -> Result<usize> {
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     {
-        Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineLoadingPlatformUnavailable,
         )))
     }
@@ -163,7 +163,7 @@ pub(super) fn identify(
             // SAFETY: restore the exact owned handle before any fallible work.
             unsafe { libloading::os::windows::Library::from_raw(handle) }.into();
         if identity != handle as usize {
-            return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineGetterBelongsToAnotherImage,
             )));
         }
@@ -179,7 +179,7 @@ pub(super) fn identify(
 
 pub(super) fn require_same_image(address: usize, identity: usize) -> Result<()> {
     if image_for_address(address)? != identity {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::VerificationEngine(crate::VerificationEngineRejection::VerificationEngineTableFunctionBelongsToAnotherImage),
         ));
     }

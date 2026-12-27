@@ -12,9 +12,9 @@ use crate::{
     symmetric::memory::{Buffer, Credit},
     Error, NativeHkdfSalt, NativeKeyDerivation, Result, Session,
 };
-use subtle::ConstantTimeEq;
 use fe11_sys::*;
 use std::mem::size_of;
+use subtle::ConstantTimeEq;
 
 pub(crate) mod input;
 mod preparation;
@@ -59,7 +59,7 @@ impl InputBytesStorage {
         self.value
             .allocated()
             .checked_add(self.witness.allocated())
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::OwnedInputLengthOverflow,
             )))
     }
@@ -74,7 +74,7 @@ impl InputBytesStorage {
     pub(crate) fn bind_parts(self, parts: &[&[u8]], prepaid: &mut Credit) -> Result<InputBytes> {
         let length = parts.iter().try_fold(0usize, |total, part| {
             bounds::ck_length(part.len())?;
-            total.checked_add(part.len()).ok_or(Error::Rejected(
+            total.checked_add(part.len()).ok_or(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::OwnedInputLengthOverflow,
                 ),
@@ -83,7 +83,7 @@ impl InputBytesStorage {
         let mut bytes =
             InputBytes::from_buffers(self.value.bind(prepaid)?, self.witness.bind(prepaid)?)?;
         if bytes.value.as_slice().len() != length {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::PreparedInputLengthChanged,
             )));
         }
@@ -104,7 +104,7 @@ impl InputBytes {
     pub(crate) fn from_buffers(value: Buffer, witness: Buffer) -> Result<Self> {
         bounds::ck_length(value.as_slice().len())?;
         if value.as_slice().len() != witness.as_slice().len() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::PreparedInputLengthChanged,
             )));
         }
@@ -114,7 +114,7 @@ impl InputBytes {
         if self.value.as_slice().len() != input.len()
             || self.witness.as_slice().len() != input.len()
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::PreparedInputLengthChanged,
             )));
         }
@@ -344,7 +344,7 @@ impl Parameters {
             length
                 .checked_mul(2)
                 .and_then(|n| total.checked_add(n))
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DerivationParameterStorageAccounting,
                 )))
         })
@@ -362,7 +362,7 @@ impl Parameters {
             } => {
                 let kdf = native_ulong(*kdf)?;
                 let mut public =
-                    first.ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    first.ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::MissingDerivationInputStorage,
                     )))?;
                 let mut ukm = second;
@@ -395,7 +395,7 @@ impl Parameters {
                 let hash = native_ulong(parameters.hash)?;
                 let mut salt = match parameters.salt {
                     NativeHkdfSalt::Null => Salt::Null,
-                    NativeHkdfSalt::Data(_) => Salt::Data(first.ok_or(Error::Rejected(
+                    NativeHkdfSalt::Data(_) => Salt::Data(first.ok_or(Error::rejected(
                         crate::RejectionReason::NativeDerivation(
                             crate::NativeDerivationRejection::MissingDerivationSaltStorage,
                         ),
@@ -404,7 +404,7 @@ impl Parameters {
                 };
                 let mut info = second;
                 if info.is_some() != parameters.info.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::DerivationInfoStoragePresence,
                     )));
                 }
@@ -432,7 +432,7 @@ impl Parameters {
             NativeKeyDerivation::Hash(_)
             | NativeKeyDerivation::PublicFromPrivate
             | NativeKeyDerivation::Null { .. } => Self::None,
-            NativeKeyDerivation::DhPkcs { .. } => Self::Bytes(first.ok_or(Error::Rejected(
+            NativeKeyDerivation::DhPkcs { .. } => Self::Bytes(first.ok_or(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::MissingDerivationInputStorage,
                 ),
@@ -446,7 +446,7 @@ impl Parameters {
             }
             NativeKeyDerivation::ConcatenateData { .. } | NativeKeyDerivation::XorData { .. } => {
                 let mut data =
-                    first.ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    first.ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::MissingDerivationDataStorage,
                     )))?;
                 let raw = CK_KEY_DERIVATION_STRING_DATA {
@@ -463,7 +463,7 @@ impl Parameters {
             } => {
                 let kdf = native_ulong(*kdf)?;
                 let mut public =
-                    first.ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    first.ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::MissingDerivationInputStorage,
                     )))?;
                 let mut shared = second;
@@ -488,7 +488,7 @@ impl Parameters {
             } => {
                 let kdf = native_ulong(*kdf)?;
                 let mut public =
-                    first.ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                    first.ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::MissingDerivationInputStorage,
                     )))?;
                 let mut info = second;
@@ -507,7 +507,7 @@ impl Parameters {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DerivationStorageVariantChanged,
                 )))
             }
@@ -572,7 +572,7 @@ impl Parameters {
                     return crate::NativeDerivationOutput::Extension(Err(error));
                 }
                 let Self::Extension(graph) = std::mem::replace(self, Self::None) else {
-                    return crate::NativeDerivationOutput::Extension(Err(Error::Rejected(
+                    return crate::NativeDerivationOutput::Extension(Err(Error::rejected(
                         crate::RejectionReason::NativeDerivation(
                             crate::NativeDerivationRejection::DerivationParameterOwnershipChanged,
                         ),
@@ -683,7 +683,7 @@ impl Parameters {
 }
 fn native_ulong(value: u64) -> Result<CK_ULONG> {
     CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeDerivation(
+        Error::rejected(crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::DerivationScalarAbiWidth,
         ))
     })
@@ -717,7 +717,7 @@ impl Derivation {
         };
         Self::frame_bytes(nested_credit)
             .checked_add(Parameters::payload_bytes(request)?)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::DerivationFrameAccounting,
             )))
     }
@@ -759,7 +759,7 @@ impl Derivation {
         cleanup: &mut crate::error::CleanupStorage,
     ) -> Result<(CompletedGeneration<1>, crate::NativeDerivationOutput)> {
         let call = MutationCall::Derive;
-        let derive = access.native.table.C_DeriveKey.ok_or(Error::Rejected(
+        let derive = access.native.table.C_DeriveKey.ok_or(Error::rejected(
             crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             ),
@@ -835,7 +835,7 @@ impl Derivation {
         if !unchanged {
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeDerivation(
+                Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DerivationNativeInputChanged,
                 )),
             )));
@@ -848,7 +848,7 @@ impl Derivation {
         })?;
         if data.output == base {
             drop(base_aliases.arm());
-            return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+            return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DeriveReturnedBaseHandle,
                 ),
@@ -857,7 +857,7 @@ impl Derivation {
         for (secondary, aliases) in secondary_aliases.into_iter().flatten() {
             if data.output == secondary {
                 drop(aliases.arm());
-                return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+                return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::DeriveReturnedSecondarySourceHandle,
                     ),

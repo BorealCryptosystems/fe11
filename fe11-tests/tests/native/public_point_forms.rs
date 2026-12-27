@@ -268,9 +268,10 @@ pub(super) fn execute<W: Write>(
             MechanismObservationPlan::NotRequested,
             object_fixture::public_key_options(id).admission,
         ) {
-            Err(Error::Rejected(RejectionReason::ObjectSearch(
-                ObjectSearchRejection::SelectedSearchResultAbsent,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::ObjectSearch(ObjectSearchRejection::SelectedSearchResultAbsent),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("destroyed_public_point_selected")),
         }

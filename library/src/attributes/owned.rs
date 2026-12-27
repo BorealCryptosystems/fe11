@@ -93,7 +93,7 @@ fn dispatch(
         .native
         .table
         .C_GetAttributeValue
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
         )))?;
     let data = &mut *body.data;
@@ -119,7 +119,7 @@ fn dispatch(
             // Publish the native failure scope before combining both causes.
             let _ = access.check_attribute_return(session.entry.handle, rv);
             return Err(data.diagnostic.take().expect("attribute diagnostic prepared before possession")
-                .bind("C_GetAttributeValue").boundary_failure(rv, Error::Rejected(
+                .bind("C_GetAttributeValue").boundary_failure(rv, Error::rejected(
                 crate::RejectionReason::AttributePreparation(crate::AttributePreparationRejection::AttributeNativeDescriptorOrCapacityChanged),
             )));
         }
@@ -157,7 +157,7 @@ impl ClassReadStorage {
 
     pub(crate) fn allocation_bytes(maximum_bytes: usize) -> Result<usize> {
         if maximum_bytes < std::mem::size_of::<CK_OBJECT_CLASS>() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::MutationClassObservationBudget,
                 ),
@@ -172,7 +172,7 @@ impl ClassReadStorage {
     fn storage_bytes() -> Result<usize> {
         std::mem::size_of::<Self>()
             .checked_add(SessionFrame::<'_, Self>::allocation_bytes())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::ClassObservationStorageSize,
                 ),
@@ -206,14 +206,14 @@ impl<'a> PreparedClassRead<'a> {
         storage: ClassReadStorage,
     ) -> Result<Self> {
         if !access.owns_session(session) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationAccessOwner,
                 ),
             ));
         }
         if access.native.table.C_GetAttributeValue.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
             )));
         }
@@ -234,7 +234,7 @@ impl<'a> PreparedClassRead<'a> {
             .native
             .table
             .C_GetAttributeValue
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
             )))?;
         let data = &mut *body.data;

@@ -29,7 +29,7 @@ impl Admission {
     /// has been prepared outside coordination guards. The original response
     /// and its credits stay installed; this phase never repeats the native read.
     pub(super) fn accept_required(&mut self) -> Result<()> {
-        let attrs = self.attributes.as_ref().ok_or(Error::Rejected(
+        let attrs = self.attributes.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeFrameAbsent,
             ),
@@ -77,7 +77,7 @@ impl Admission {
                 let handle = self.generation.as_mut().unwrap().generated(s, entry, rv)?;
                 self.publication
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::GenerationPublicationAbsent,
                     )))?
                     .publish(
@@ -114,7 +114,7 @@ impl Admission {
                         self.frames.search().native.handles.len(),
                     )?,
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::SearchResponseAcceptanceChanged,
                         )))
                     }
@@ -137,7 +137,7 @@ impl Admission {
                         }
                     }
                     Err(managed::search::CollectionError::Malformed) => {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::InvalidOrRepeatedObjectHandle,
                         )));
                     }
@@ -212,7 +212,7 @@ impl Admission {
                 let read = self
                     .frames
                     .read_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeFrameAbsent,
                     )))?
                     .active_mut()?;
@@ -241,14 +241,14 @@ impl Admission {
                             }
                             KeyPolicy::Pair(pair) => {
                                 if pair.private {
-                                    return Err(Error::Rejected(
+                                    return Err(Error::rejected(
                                         crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::PrivateMaterialReadIsNotAnAdmission),
                                     ));
                                 }
                                 pair.prepared.observe_public(&attrs)?;
                             }
                             _ => {
-                                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                                     crate::KeyAdmissionRejection::PublicMaterialOwnerAbsent,
                                 )))
                             }
@@ -257,7 +257,7 @@ impl Admission {
                     }
                     Stage::History => {
                         let observed = values;
-                        let plan = self.frames.policy().history_plan().ok_or(Error::Rejected(
+                        let plan = self.frames.policy().history_plan().ok_or(Error::rejected(
                             crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::HistoryObservationOwnerAbsent,
                             ),
@@ -287,7 +287,7 @@ impl Admission {
             }
 
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::DuplicateAdmissionCompletion,
                 )))
             }
@@ -298,7 +298,7 @@ impl Admission {
     pub(super) fn complete_object_observations(&mut self) -> Result<()> {
         // The report is the sole owner of UniqueId evidence and its credit.
         // Keep it through pair phases; identity getters borrow it after publication.
-        self.object_report.as_ref().ok_or(Error::Rejected(
+        self.object_report.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::ObjectReportAbsent),
         ))?;
         self.stage = Stage::Done;
@@ -311,7 +311,7 @@ impl Admission {
         }
         let result = &self.completion.result;
         if result.ulVersion != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionAsynchronousVersion,
             )));
         }
@@ -324,7 +324,7 @@ impl Admission {
             Stage::Generate => self
                 .generation
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::GenerationOwnerAbsent,
                 )))?
                 .accept_async(result),

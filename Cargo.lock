@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "fe11"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "base64ct",
  "der",
@@ -112,11 +112,11 @@ dependencies = [
 
 [[package]]
 name = "fe11-sys"
-version = "0.2.1"
+version = "0.3.0"
 
 [[package]]
 name = "fe11-tests"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "der",
  "fe11",
@@ -130,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "fe11-verify-engine"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "fe11-verify-engine-api",
  "openssl-sys",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "fe11-verify-engine-api"
-version = "0.2.1"
+version = "0.3.0"
 
 [[package]]
 name = "find-msvc-tools"

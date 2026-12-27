@@ -62,7 +62,7 @@ impl Registry<NativeIdentity> {
                         .items
                         .iter()
                         .position(|value| Weak::ptr_eq(value, &cursor))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                        .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::LiveRegistryCursorAbsent,
                         )))?
                 };
@@ -77,7 +77,7 @@ impl Registry<NativeIdentity> {
             // so a successor must exist. All owner replacement/drop happens
             // outside Entries, including this internal-corruption error exit.
             let (next_index, next) =
-                next.ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                next.ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::LiveRegistryBoundaryAbsent,
                 )))?;
             index = next_index;

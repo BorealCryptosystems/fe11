@@ -28,7 +28,7 @@ pub(crate) struct GraphStorage<'a> {
 fn entries<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::MechanismExtensions(
+        Error::rejected(crate::RejectionReason::MechanismExtensions(
             crate::MechanismExtensionsRejection::ExtensionGraphMetadataAllocation,
         ))
     })?;

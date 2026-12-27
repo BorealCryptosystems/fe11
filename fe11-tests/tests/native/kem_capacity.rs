@@ -108,7 +108,7 @@ pub fn check<W: Write>(
     let ciphertext = if action == "observation" {
         let expected = matches!(&created.observation,
             Err(Error::OperationCompleted { function: "C_EncapsulateKey", cause })
-                if matches!(&**cause, Error::Rejected(RejectionReason::InputBounds(InputBoundsRejection::LengthBound))));
+                if matches!(&**cause, Error::Rejected(RejectionReason::InputBounds(InputBoundsRejection::LengthBound), _)));
         if let Err(error) = created.observation {
             outcome::record(report, Phase::Body, &Failure::Product(error))
                 .map_err(|_| Failure::Input("kem_capacity_report"))?;

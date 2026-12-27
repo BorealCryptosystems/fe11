@@ -126,9 +126,12 @@ fn negative(
             _ => return Err(Failure::Input("recovery_kind")),
         };
         match result {
-            Err(Error::Rejected(RejectionReason::OperationRecovery(
-                OperationRecoveryRejection::RecoveryMechanismDoesNotMatchRequestedApi,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::OperationRecovery(
+                    OperationRecoveryRejection::RecoveryMechanismDoesNotMatchRequestedApi,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(()) => return Err(Failure::Oracle("recovery_wrong_mechanism_accepted")),
         }
@@ -145,9 +148,10 @@ fn negative(
             Owner::Advanced(s) => s.take_aead_message_ticket(),
         };
         match result {
-            Err(Error::Rejected(RejectionReason::AeadMessages(
-                AeadMessagesRejection::AeadMessageTicketUnavailable,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::AeadMessages(AeadMessagesRejection::AeadMessageTicketUnavailable),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("aead_observer_transferred_twice")),
         }
@@ -192,7 +196,9 @@ fn negative(
         AeadMessagesRejection::AeadStreamIsNotAwaitingInput
     };
     match result {
-        Err(Error::Rejected(RejectionReason::AeadMessages(actual))) if actual == expected => Ok(()),
+        Err(Error::Rejected(RejectionReason::AeadMessages(actual), _)) if actual == expected => {
+            Ok(())
+        }
         Err(e) => Err(e.into()),
         Ok(_) => Err(Failure::Oracle("aead_preinit_exact_local_refusal")),
     }
@@ -294,9 +300,12 @@ pub fn execute<W: Write>(
                 let key = key.as_ref().ok_or(Failure::Input("key"))?;
                 let before = module.call_counts()?;
                 match begin(owner, key, MessageRoute::Single) {
-                    Err(Error::Rejected(RejectionReason::AeadMessages(
-                        AeadMessagesRejection::MessageInterfaceUnavailable,
-                    ))) => (),
+                    Err(Error::Rejected(
+                        RejectionReason::AeadMessages(
+                            AeadMessagesRejection::MessageInterfaceUnavailable,
+                        ),
+                        _,
+                    )) => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("legacy_message_owner_created")),
                 }

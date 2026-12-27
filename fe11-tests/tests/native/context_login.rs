@@ -125,9 +125,12 @@ fn check<W: Write>(
         );
         if !matches!(
             result,
-            Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-                ModuleLifecycleRejection::StandardLoginRoleRequiresDedicatedVariant
-            )))
+            Err(Error::Rejected(
+                RejectionReason::ModuleLifecycle(
+                    ModuleLifecycleRejection::StandardLoginRoleRequiresDedicatedVariant
+                ),
+                _
+            ))
         ) || module.call_counts()? != before
         {
             return Err(Failure::Oracle("standard_role_requires_dedicated_variant"));
@@ -229,9 +232,12 @@ fn check<W: Write>(
         );
         if !matches!(
             result,
-            Err(Error::Rejected(RejectionReason::Authentication(
-                AuthenticationRejection::ForeignOrConsumedOperationTicket
-            )))
+            Err(Error::Rejected(
+                RejectionReason::Authentication(
+                    AuthenticationRejection::ForeignOrConsumedOperationTicket
+                ),
+                _
+            ))
         ) || module.call_counts()? != before
         {
             return Err(Failure::Oracle("consumed_context_ticket_local_refusal"));

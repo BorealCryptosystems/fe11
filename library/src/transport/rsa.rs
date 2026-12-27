@@ -59,15 +59,27 @@ pub(super) struct RsaKek<Report> {
 }
 /// RSA public key view for native wrapping with retained public-key encoding.
 pub struct RsaKeyEncryptionPublic {
+    evidence: crate::KeyEvidence,
     inner: Arc<RsaKek<()>>,
 }
 impl RsaKeyEncryptionPublic {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     pub(crate) fn from_parts(
         key: ManagedObjectRef,
         spki: Vec<u8>,
         mechanism_report: crate::MechanismObservationReport,
     ) -> Self {
         Self {
+            evidence: crate::KeyEvidence::admission(
+                crate::KeyOrigin::GeneratedTogether,
+                crate::PublicMaterialOrigin::ObservedPublic,
+                false,
+                false,
+                false,
+            ),
             inner: Arc::new(RsaKek {
                 key,
                 spki,
@@ -100,6 +112,19 @@ pub struct RsaKeyEncryptionPrivate {
     inner: Arc<RsaKek<IntroductionReport>>,
 }
 impl RsaKeyEncryptionPrivate {
+    /// Distinguish reconstruction on the private object from a declaration.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        use crate::{IntroductionOrigin::*, KeyOrigin as Route, PublicMaterialOrigin as Material};
+        let (route, source) = match self.inner.report.origin() {
+            Generated => (Route::GeneratedTogether, Material::ObservedPublic),
+            Imported => (Route::Imported, Material::Declared),
+            Unwrapped => (Route::Unwrapped, Material::Declared),
+            ObservedLocal | ObservedNonLocal | ObservedUnknown => {
+                (Route::Selected, Material::ObservedPrivateComponents)
+            }
+        };
+        crate::KeyEvidence::admission(route, source, false, true, false)
+    }
     pub(crate) fn from_parts(
         key: ManagedObjectRef,
         spki: Vec<u8>,
@@ -139,6 +164,16 @@ impl RsaKeyEncryptionPrivate {
 pub struct RsaKeyEncryptionPair {
     public: RsaKeyEncryptionPublic,
     private: RsaKeyEncryptionPrivate,
+}
+impl RsaKeyEncryptionPair {
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().pair(self.public.evidence())
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (RsaKeyEncryptionPublic, RsaKeyEncryptionPrivate) {
+        (self.public, self.private)
+    }
 }
 impl RsaKeyEncryptionPair {
     pub(crate) fn from_parts(
@@ -234,14 +269,14 @@ impl PreparedRsaRestore<'_> {
     ) -> Result<RsaKeyEncryptionPrivate> {
         Ok(RsaKeyEncryptionPrivate {
             inner: Arc::new(RsaKek {
-                mechanism_report: evidence.mechanisms.ok_or(Error::Rejected(
+                mechanism_report: evidence.mechanisms.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RsaRestoredMechanismReportAbsent,
                     ),
                 ))?,
                 key,
                 spki: spki.into_bytes(),
-                report: evidence.introduction.ok_or(Error::Rejected(
+                report: evidence.introduction.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RsaRestoredHistoryReportAbsent,
                     ),
@@ -272,12 +307,13 @@ impl Session {
         parameters: UnwrapParameters<'_>,
         ciphertext: &[u8],
         spec: RsaKeyEncryptionSpec,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         mechanisms: crate::MechanismObservationPlan,
     ) -> Result<crate::CreatedObjects<RsaKeyEncryptionPrivate>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
-        self.validate_transport_public(expected_spki, &spec)?;
+        self.validate_transport_public(declared_spki, &spec)?;
         self.unwrap_prepared_rsa(
             kek,
             parameters,
@@ -285,7 +321,7 @@ impl Session {
             PreparedRsaRestore {
                 mechanisms,
                 spec,
-                spki: expected_spki,
+                spki: declared_spki,
             },
             &mut diagnostics,
         )
@@ -293,7 +329,7 @@ impl Session {
     fn validate_transport_public(&self, der: &[u8], spec: &RsaKeyEncryptionSpec) -> Result<()> {
         let p = integer_key::rsa_der(der)?;
         if p.bits != spec.bits {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::RsaKekSpkiSize,
             )));
         }
@@ -308,6 +344,7 @@ impl Session {
         public_mechanisms: crate::MechanismObservationPlan,
         private_mechanisms: crate::MechanismObservationPlan,
     ) -> Result<crate::CreatedObjects<RsaKeyEncryptionPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::ClassicalPairPlan::generating_rsa_transport(
             spec,
@@ -325,6 +362,7 @@ impl Session {
         spki_der: &[u8],
         mechanisms: crate::MechanismObservationPlan,
     ) -> Result<crate::CreatedObjects<RsaKeyEncryptionPublic>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
         self.validate_transport_public(spki_der, &spec)?;
@@ -334,7 +372,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -374,7 +412,7 @@ impl Session {
             |access| {
                 reference_admission.check(access)?;
                 self.entry(access)?;
-                access.native.table.C_CreateObject.ok_or(Error::Rejected(
+                access.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -383,10 +421,17 @@ impl Session {
             },
             |key, mechanism_report, publication| {
                 let publication =
-                    publication.ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                    publication.ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RsaPublicPublicationAbsent,
                     )))?;
                 Ok(RsaKeyEncryptionPublic {
+                    evidence: crate::KeyEvidence::admission(
+                        crate::KeyOrigin::Imported,
+                        crate::PublicMaterialOrigin::Declared,
+                        false,
+                        false,
+                        false,
+                    ),
                     inner: Arc::new(RsaKek {
                         mechanism_report,
                         key,
@@ -404,9 +449,10 @@ impl Session {
         &self,
         spec: RsaKeyEncryptionSpec,
         material: crate::SecretBytes,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         mechanisms: crate::MechanismObservationPlan,
     ) -> Result<crate::CreatedObjects<RsaKeyEncryptionPrivate>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
 
@@ -414,7 +460,7 @@ impl Session {
         let (parsed, binding_report) = crate::crypto::private_material::parse_pkcs8(
             material.as_slice(),
             crate::ClassicalKeyAlgorithm::Rsa { bits: spec.bits },
-            expected_spki,
+            declared_spki,
             self.inner.crypto_options.limits.maximum_total_bytes,
         )?;
         let crate::crypto::private_material::PrivateMaterial::Rsa {
@@ -423,7 +469,7 @@ impl Session {
             components,
         } = parsed
         else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::RsaPrivateMaterialFamily,
             )));
         };
@@ -433,7 +479,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -485,7 +531,7 @@ impl Session {
             evidence,
             &public,
             &fields,
-            expected_spki,
+            declared_spki,
             || Ok(import_template(&spec, modulus, exponent)),
             &reference_admission,
             epoch,
@@ -493,7 +539,7 @@ impl Session {
             |access| {
                 reference_admission.check(access)?;
                 self.entry(access)?;
-                access.native.table.C_CreateObject.ok_or(Error::Rejected(
+                access.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -510,11 +556,11 @@ impl Session {
             |key, evidence, publication_spki| {
                 let report = evidence
                     .introduction
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RsaImportedPrivateProtection,
                     )))?
                     .with_private_encoding(binding_report);
-                let mechanism_report = evidence.mechanisms.ok_or(Error::Rejected(
+                let mechanism_report = evidence.mechanisms.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RsaMechanismReportAbsent,
                     ),
@@ -535,17 +581,18 @@ impl Session {
     pub fn find_rsa_wrapping_key(
         &self,
         spec: RsaKeyEncryptionSpec,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         mechanisms: crate::MechanismObservationPlan,
     ) -> Result<RsaKeyEncryptionPublic> {
+        let _origin = crate::owners::enter(self.owner_origin());
         spec.validate()?;
-        self.validate_transport_public(expected_spki, &spec)?;
+        self.validate_transport_public(declared_spki, &spec)?;
         let reference_admission =
             self.reference_admission(crate::session::ReferenceMode::Synchronous, |state| {
                 Self::reference_search_functions(state)?;
                 Ok(())
             })?;
-        integer_key::rsa_der(expected_spki)?;
+        integer_key::rsa_der(declared_spki)?;
         use crate::crypto::public_import::observation::Spec;
         let identity = [(CKA_CLASS, CKO_PUBLIC_KEY), (CKA_KEY_TYPE, CKK_RSA)];
         let evidence = Spec {
@@ -559,12 +606,19 @@ impl Session {
             &spec.id,
             &spec.public_admission,
             evidence,
-            expected_spki,
+            declared_spki,
             &reference_admission,
             reference_admission.progress(),
             |access| reference_admission.check(access),
             |key, mechanism_report, publication_spki| {
                 Ok(RsaKeyEncryptionPublic {
+                    evidence: crate::KeyEvidence::admission(
+                        crate::KeyOrigin::Selected,
+                        crate::PublicMaterialOrigin::Declared,
+                        false,
+                        false,
+                        false,
+                    ),
                     inner: Arc::new(RsaKek {
                         mechanism_report,
                         key,
@@ -582,6 +636,7 @@ impl Session {
         spec: RsaKeyEncryptionSpec,
         mechanisms: crate::MechanismObservationPlan,
     ) -> Result<RsaKeyEncryptionPrivate> {
+        let _origin = crate::owners::enter(self.owner_origin());
         spec.validate()?;
         let reference_admission =
             self.reference_admission(crate::session::ReferenceMode::Synchronous, |state| {
@@ -618,7 +673,7 @@ impl Session {
                     _ => IntroductionOrigin::ObservedUnknown,
                 };
                 let report = secret_keys::report(protection, origin)?;
-                let mechanism_report = evidence.mechanisms.ok_or(Error::Rejected(
+                let mechanism_report = evidence.mechanisms.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RsaPrivateMechanismReportAbsent,
                     ),

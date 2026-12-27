@@ -152,7 +152,7 @@ fn execute_prepared(
     cleanup: &mut crate::error::CleanupStorage,
 ) -> Result<CompletedCreation> {
     let call = MutationCall::Create;
-    let create = access.native.table.C_CreateObject.ok_or(Error::Rejected(
+    let create = access.native.table.C_CreateObject.ok_or(Error::rejected(
         crate::RejectionReason::PublicVerification(
             crate::PublicVerificationRejection::CCreateObjectUnavailable,
         ),
@@ -206,7 +206,7 @@ fn execute_prepared(
     if !unchanged {
         return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
             rv,
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ObjectCreationInputChanged,
             )),
         )));

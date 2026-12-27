@@ -13,7 +13,7 @@ impl Session {
         spec: ClassicalKeySpec,
 
         public_mechanisms: crate::MechanismObservationPlan,
-    ) -> Result<crate::CreatedObjects<ClassicalKeyPair>> {
+    ) -> Result<crate::CreatedObjects<DescribedClassicalKeyPair>> {
         self.generate_classical_key_pair_selected(spec, public_mechanisms)
     }
 
@@ -22,7 +22,7 @@ impl Session {
         spec: ClassicalKeySpec,
 
         public_mechanisms: crate::MechanismObservationPlan,
-    ) -> Result<crate::CreatedObjects<ClassicalKeyPair>> {
+    ) -> Result<crate::CreatedObjects<DescribedClassicalKeyPair>> {
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::ClassicalPairPlan::generating(
             spec,
@@ -40,17 +40,18 @@ impl Session {
     pub fn find_classical_key_pair(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         profiles: &[SignatureProfile],
 
         mechanisms: crate::MechanismObservationPlan,
         public_mechanisms: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
-    ) -> Result<ClassicalKeyPair> {
+    ) -> Result<DescribedClassicalKeyPair> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.find_classical_key_pair_selected(
             id,
-            expected_spki,
+            declared_spki,
             profiles,
             mechanisms,
             public_mechanisms,
@@ -62,18 +63,18 @@ impl Session {
     pub(super) fn find_classical_key_pair_selected(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         profiles: &[SignatureProfile],
 
         mechanisms: crate::MechanismObservationPlan,
         public_mechanisms: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
-    ) -> Result<ClassicalKeyPair> {
+    ) -> Result<DescribedClassicalKeyPair> {
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::ClassicalPairPlan::selected(
             id,
-            expected_spki,
+            declared_spki,
             profiles,
             mechanisms,
             public_mechanisms,
@@ -97,10 +98,12 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts(key.view(), request, &[message], false, limits, diagnostics)
+        (self.sign_classical_parts(key.view(), request, &[message], false, limits, diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Sign bounded available pieces using actual native Update/Final in
@@ -115,10 +118,12 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts(key.view(), request, parts, true, limits, diagnostics)
+        (self.sign_classical_parts(key.view(), request, parts, true, limits, diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Sign one message with an explicit contextual login after SignInit.
@@ -135,10 +140,11 @@ impl Session {
         authentication: crate::ContextAuthentication,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts_with_context(
+        (self.sign_classical_parts_with_context(
             key.view(),
             request,
             &[message],
@@ -146,7 +152,8 @@ impl Session {
             limits,
             Some(authentication),
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Authenticate once after SignInit and before the first SignUpdate.
@@ -162,10 +169,11 @@ impl Session {
         authentication: crate::ContextAuthentication,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts_with_context(
+        (self.sign_classical_parts_with_context(
             key.view(),
             request,
             parts,
@@ -173,7 +181,8 @@ impl Session {
             limits,
             Some(authentication),
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     pub(super) fn sign_classical_parts(
@@ -341,7 +350,7 @@ impl Session {
                 s.native.table.C_Sign.is_none()
             };
             if s.native.table.C_SignInit.is_none() || missing_sign {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::SigningFunctionsUnavailable,
                     ),
@@ -446,9 +455,11 @@ impl Session {
         rsa_profile: RsaSignatureProfile,
         digest: &super::super::PreparedDigest,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_rsa_digest_view(key.view(), rsa_profile, digest, diagnostics)
+        (self.sign_rsa_digest_view(key.view(), rsa_profile, digest, diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Sign an explicitly caller-prepared RSA digest after one contextual login.
@@ -460,15 +471,17 @@ impl Session {
         digest: &super::super::PreparedDigest,
         authentication: crate::ContextAuthentication,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_rsa_digest_view_with_context(
+        (self.sign_rsa_digest_view_with_context(
             key.view(),
             profile,
             digest,
             Some(authentication),
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     pub(super) fn sign_rsa_digest_view(
@@ -495,7 +508,7 @@ impl Session {
         };
 
         if !matches!(key.algorithm, ClassicalKeyAlgorithm::Rsa { .. }) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RsaPreparedSigningPermission,
                 ),
@@ -516,7 +529,7 @@ impl Session {
                 }
             }
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::RsaPreparedDigestProfile,
                     ),
@@ -589,7 +602,7 @@ impl Session {
         if let ClassicalKeyAlgorithm::Rsa { bits } = algorithm {
             let key = super::super::integer_key::rsa_der(der)?;
             if key.bits != bits {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::RsaSigningIdentity,
                     ),
@@ -623,7 +636,7 @@ impl Session {
                 }
                 ClassicalKeyAlgorithm::Ecdsa(curve) => SignatureOutput::Ecdsa(curve),
                 _ => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::HashedSignatureFamily,
                         ),

@@ -204,7 +204,7 @@ fn execute_published<'a, T>(
             0,
         ),
         _ => {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::ClassicSignatureFacadeRoute,
                 ),
@@ -280,7 +280,7 @@ fn execute_published<'a, T>(
                     )? {
                         OperationProgress::Ready => {}
                         _ => {
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureUpdateDidNotEstablishInputBoundary),
                             ))
                         }
@@ -316,7 +316,7 @@ fn execute_published<'a, T>(
                     let error = Error::SignatureBufferRequired(request);
                     Err(error)
                 }
-                _ => Err(Error::Rejected(
+                _ => Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureFacadeIncomplete,
                     ),

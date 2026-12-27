@@ -5,7 +5,7 @@ use super::*;
 fn add(values: impl IntoIterator<Item = usize>) -> Result<usize> {
     values.into_iter().try_fold(0usize, |sum, value| {
         sum.checked_add(value)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationStorageSize,
             )))
     })
@@ -164,7 +164,7 @@ pub(crate) fn set<'a>(
                 let admitted = required
                     .checked_add(overhead)
                     .and_then(|n| n.checked_add(revocation_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     )))?;
                 let Some(mut credit) = crate::advanced::reserve_preparation_while(
@@ -198,7 +198,7 @@ pub(crate) fn set<'a>(
                     actual(&after)?,
                     content_actual(&content)?,
                 ])?;
-                let actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+                let actual = actual.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -210,7 +210,7 @@ pub(crate) fn set<'a>(
                     required = actual
                         .checked_sub(overhead)
                         .and_then(|n| n.checked_sub(revocation_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                         )))?;
                     continue;
@@ -251,7 +251,7 @@ pub(crate) fn set<'a>(
                     .native
                     .table
                     .C_SetAttributeValue
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::CSetAttributeValueUnavailable,
                     )))?;
                 Ok(())
@@ -387,7 +387,7 @@ pub(crate) fn set<'a>(
         waiter.check()?;
         let held = access
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationPossessionAbsent,
             )))?;
         let slot = session
@@ -398,7 +398,7 @@ pub(crate) fn set<'a>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationOwnerAbsent,
             )))?
             .set_attributes_mut()?;
@@ -416,7 +416,7 @@ pub(crate) fn set<'a>(
         }
         let need = owner
             .need()?
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationResourceNeedAbsent,
             )))?;
         let search_start = matches!(need, Need::StartReference)
@@ -445,7 +445,7 @@ pub(crate) fn set<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::MutationOwnerAbsent,
                 )))?
                 .set_attributes_mut()?;
@@ -475,7 +475,7 @@ pub(crate) fn set<'a>(
             )?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -498,7 +498,7 @@ pub(crate) fn set<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::AttributeMutationOwnerAbsent,
                 )))?
                 .set_attributes_mut()?;
@@ -597,7 +597,7 @@ fn prepare(
         .map(Candidate::Value),
         Need::Fingerprint(need) => {
             let Some(ContentReadPlan::PublicFingerprintV1 { read }) = after_content else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::MutationFingerprintSelection,
                 )));
             };
@@ -615,19 +615,19 @@ fn attach(
     object: &ManagedObjectRef,
 ) -> Result<()> {
     if owner.need()? != Some(need) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::AttributeMutationContinuationChanged,
         )));
     }
     match (need, candidate) {
         (Need::Search(_), Candidate::Search(candidate)) => match &mut owner.phase {
             Phase::Destination(read) => read.attach(candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::MutationDestinationPhase,
             ))),
         },
         (Need::StartReference, Candidate::StartReference) => {
-            let initial = owner.future.reference.as_mut().ok_or(Error::Rejected(
+            let initial = owner.future.reference.as_mut().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::MutationSourcePreparationAbsent,
                 ),
@@ -659,29 +659,29 @@ fn attach(
         }
         (Need::Reference(need), Candidate::Reference(candidate)) => match &mut owner.phase {
             Phase::Reference { read, .. } => read.attach(need, candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::MutationReferencePhase,
             ))),
         },
         (Need::Metadata(need), Candidate::Metadata(value)) => match &mut owner.phase {
             Phase::Before { read, .. } | Phase::After { read, .. } => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::MutationMetadataPhase,
             ))),
         },
         (Need::Value(length), Candidate::Value(value)) => match &mut owner.phase {
             Phase::Value { read, .. } => read.attach(length, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::MutationContentPhase,
             ))),
         },
         (Need::Fingerprint(need), Candidate::Fingerprint(candidate)) => match &mut owner.phase {
             Phase::Fingerprint { read, .. } => read.attach(need, candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::MutationFingerprintPhase,
             ))),
         },
-        _ => Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        _ => Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::AttributeMutationCandidateKind,
         ))),
     }

@@ -55,13 +55,13 @@ fn product<W: Write>(report: &mut Report<W>, phase: Phase, error: &fe11::Error) 
             product(report, phase, operation)?;
             product(report, phase, cleanup)
         }
-        fe11::Error::Busy(reason) => report.observation(
+        fe11::Error::Busy(reason, _) => report.observation(
             phase,
             "local_busy",
             Producer::Fe11Local,
             Observation::Busy(*reason),
         ),
-        fe11::Error::Rejected(reason) => report.observation(
+        fe11::Error::Rejected(reason, _) => report.observation(
             phase,
             "local_rejection",
             Producer::Fe11Local,

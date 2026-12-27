@@ -44,9 +44,10 @@ fn agreement_spki_framing_partitions() {
         assert!(
             matches!(
                 AgreementPeer::from_spki(AgreementCurve::P256, bad),
-                Err(Error::Rejected(RejectionReason::KeyEncoding(
-                    KeyEncodingRejection::SpkiDer
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::KeyEncoding(KeyEncodingRejection::SpkiDer),
+                    _
+                ))
             ),
             "structural partition {index}"
         );
@@ -65,9 +66,10 @@ fn montgomery_spki_framing_partitions() {
         assert!(
             matches!(
                 MontgomeryPublicKey::from_spki(bad),
-                Err(Error::Rejected(RejectionReason::KeyDerivation(
-                    KeyDerivationRejection::MontgomerySpkiDer
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::KeyDerivation(KeyDerivationRejection::MontgomerySpkiDer),
+                    _
+                ))
             ),
             "structural partition {index}"
         );
@@ -92,9 +94,10 @@ fn kem_spki_framing_partitions() {
         assert!(
             matches!(
                 KemPublicKey::from_spki(bad),
-                Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-                    KeyEncapsulationRejection::MlKemSpkiDer
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemSpkiDer),
+                    _
+                ))
             ),
             "structural partition {index}"
         );
@@ -119,9 +122,10 @@ fn pqc_signature_spki_framing_partitions() {
         assert!(
             matches!(
                 PqcPublicKey::from_spki(bad),
-                Err(Error::Rejected(RejectionReason::PostQuantumKeys(
-                    PostQuantumKeysRejection::PqcPublicSpkiDer
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::PostQuantumKeys(PostQuantumKeysRejection::PqcPublicSpkiDer),
+                    _
+                ))
             ),
             "structural partition {index}"
         );

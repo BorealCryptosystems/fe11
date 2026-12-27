@@ -29,30 +29,30 @@ pub(super) struct DsaMetadata {
 
 pub(super) fn dsa_der(bytes: &[u8]) -> Result<DsaPublic<'_>> {
     if bytes.is_empty() {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::SpkiSize,
             ),
         ));
     }
     let spki = SubjectPublicKeyInfoRef::from_der(bytes).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::DsaSpkiDer,
         ))
     })?;
     if !super::canonical::matches(&spki, bytes).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::DsaSpkiEncoding,
         ))
     })? {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::NoncanonicalDsaSpki,
             ),
         ));
     }
     if spki.algorithm.oid != ObjectIdentifier::new_unwrap("1.2.840.10040.4.1") {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaAlgorithm,
             ),
@@ -61,33 +61,33 @@ pub(super) fn dsa_der(bytes: &[u8]) -> Result<DsaPublic<'_>> {
     let domain = spki
         .algorithm
         .parameters
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaDomainMissing,
             ),
         ))?
         .decode_as::<Domain>()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaDomainDer,
             ))
         })?;
-    let raw = spki.subject_public_key.as_bytes().ok_or(Error::Rejected(
+    let raw = spki.subject_public_key.as_bytes().ok_or(Error::rejected(
         crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::DsaUnusedBits,
         ),
     ))?;
     let y = UintRef::from_der(raw).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::DsaPublicInteger,
         ))
     })?;
     if !super::canonical::matches(&y, raw).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::DsaPublicEncoding,
         ))
     })? {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::NoncanonicalDsaPublicValue,
             ),

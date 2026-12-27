@@ -24,7 +24,7 @@ pub(crate) struct PreparedPrivateCreation<'a> {
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::PrivateCreationObservationStorageSize,
         )))
 }
@@ -187,7 +187,7 @@ fn prepare_creation<'a>(
             progress,
             |overhead, current| loop {
                 context(session, Some(epoch), epoch)?;
-                let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -195,7 +195,7 @@ fn prepare_creation<'a>(
                 let group = references.managed_with_observation_storage(1, admitted, || {
                     context(session, Some(epoch), epoch)?;
                     if !current()? {
-                        return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+                        return Err(Error::busy(crate::BusyReason::ObjectCreation(
                             crate::ObjectCreationBusy::PrivateImportCreationPlanChanged,
                         )));
                     }
@@ -203,9 +203,12 @@ fn prepare_creation<'a>(
                 });
                 let (permit, mut prepaid) = match group {
                     Ok(group) => group,
-                    Err(Error::Busy(crate::BusyReason::ObjectCreation(
-                        crate::ObjectCreationBusy::PrivateImportCreationPlanChanged,
-                    ))) => return Ok(None),
+                    Err(Error::Busy(
+                        crate::BusyReason::ObjectCreation(
+                            crate::ObjectCreationBusy::PrivateImportCreationPlanChanged,
+                        ),
+                        _,
+                    )) => return Ok(None),
                     Err(error) => return Err(error),
                 };
                 let template = NativeSecretStorage::allocate(template()?, components)?;
@@ -217,7 +220,7 @@ fn prepare_creation<'a>(
                 actual = add(actual, observations.allocated_bytes()?)?;
                 actual = add(actual, key.allocated_bytes()?)?;
                 actual = add(actual, public.allocated())?;
-                let actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+                let actual = actual.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -225,7 +228,7 @@ fn prepare_creation<'a>(
                 if actual > admitted {
                     drop((template, observations, key, public));
                     drop((prepaid, permit));
-                    required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                    required = actual.checked_sub(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                         ),
@@ -315,12 +318,12 @@ impl<'a> PreparedPrivateCreation<'a> {
             contextual,
             |reference, evidence| {
                 let Evidence::Private { key, public } = evidence else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::PrivateImportEvidenceAbsent,
                     )));
                 };
                 let observation::Evidence::Key(key) = key else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::UnexpectedSigningEvidence,
                     )));
                 };
@@ -370,7 +373,7 @@ impl<'a> PreparedPrivateCreation<'a> {
                     public,
                 } = evidence
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::SigningImportEvidenceAbsent,
                     )));
                 };

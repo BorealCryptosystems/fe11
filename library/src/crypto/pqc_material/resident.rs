@@ -117,7 +117,7 @@ impl PqcExportOwner {
                 Phase::NeedPrivate { .. } | Phase::Complete(_) => return Ok(()),
                 Phase::Private { .. } => {}
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                    return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::PqcExportStopped,
                     )))
                 }
@@ -143,7 +143,7 @@ impl PqcExportOwner {
                 },
                 Phase::Private { call, before } => {
                     let output = export::read_prepared(access, session, handle, call)?;
-                    let storage = self.future.identity.take().ok_or(Error::Rejected(
+                    let storage = self.future.identity.take().ok_or(Error::rejected(
                         crate::RejectionReason::PostQuantumKeys(
                             crate::PostQuantumKeysRejection::PqcExportIdentityPreparationAbsent,
                         ),
@@ -169,7 +169,7 @@ impl PqcExportOwner {
                     if validate_exportable(&read.required_result(session, access)?)?
                         != output.algorithm
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                        return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                             crate::PostQuantumKeysRejection::PqcPrivateIdentityChangedDuringExport,
                         )));
                     }
@@ -196,7 +196,7 @@ impl PqcExportOwner {
                     Phase::Complete(output)
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                    return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::PqcExportCompletionPhase,
                     )))
                 }
@@ -205,7 +205,7 @@ impl PqcExportOwner {
     }
     fn attach(&mut self, need: Need, candidate: Candidate) -> Result<()> {
         if self.need() != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportContinuationChanged,
             )));
         }
@@ -215,7 +215,7 @@ impl PqcExportOwner {
                 | Phase::Before { read, .. }
                 | Phase::AfterIdentity { read, .. }
                 | Phase::AfterProperties { read, .. } => read.attach(need, value),
-                _ => Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                _ => Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcExportMetadataPhase,
                 ))),
             },
@@ -229,7 +229,7 @@ impl PqcExportOwner {
                 self.phase = Phase::Private { call, before };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            _ => Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportCandidateKind,
             ))),
         }
@@ -241,7 +241,7 @@ impl PqcExportOwner {
         key: &ManagedObjectRef,
     ) -> Result<PqcPrivateExport> {
         let Phase::Complete(output) = self.phase else {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportIncomplete,
             )));
         };

@@ -9,9 +9,10 @@ fn declared_curve_must_match_the_public_spki() {
     assert!(AgreementPeer::from_spki(AgreementCurve::P384, spki).is_ok());
     assert!(matches!(
         AgreementPeer::from_spki(AgreementCurve::P256, spki),
-        Err(Error::Rejected(RejectionReason::KeyDerivation(
-            KeyDerivationRejection::AgreementPeerDomain
-        )))
+        Err(Error::Rejected(
+            RejectionReason::KeyDerivation(KeyDerivationRejection::AgreementPeerDomain),
+            _
+        ))
     ));
     assert!(AgreementPeer::from_spki(AgreementCurve::P384, spki).is_ok());
 }

@@ -50,22 +50,22 @@ pub(super) fn park_locked(
     operation: &mut Operation,
 ) -> Result<()> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::ForeignOrConsumedAeadTicket,
         )));
     }
     if operation.id != ticket.id {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::StaleAeadTicket,
         )));
     }
     let OperationBody::AeadMessages(body) = &mut operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::AeadMessageTicketRequired,
         )));
     };
     if body.observer != Observer::Ticket {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadTicketAlreadyTransferred,
         )));
     }
@@ -101,6 +101,7 @@ impl Session {
     /// its native state or key remains usable. Tickets already returned to the
     /// caller cannot be retrieved a second time through this method.
     pub fn take_aead_message_ticket(&self) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         // This is a local observer transfer, not permission to use the key or
         // module. In particular uncertainty must not strand its cleanup ticket.
         // Declare the Arc first: if concurrent cleanup retires this entry, its
@@ -112,7 +113,7 @@ impl Session {
         // Observation must refuse contention rather than wait on its own call.
         let mut operation = held.try_lock().map_err(|error| match error {
             std::sync::TryLockError::WouldBlock => {
-                Error::Busy(crate::BusyReason::OperationOwnership(
+                Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::OperationObservationInProgress,
                 ))
             }
@@ -121,17 +122,17 @@ impl Session {
         // Cancellation can retire the ledger entry between lookup and locking.
         // Do not return a ticket for that detached owner or a replacement entry.
         if !Arc::ptr_eq(&held, &state.operations.get(self.uid)?) {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::StaleAeadMessageOwner,
             )));
         }
         let OperationBody::AeadMessages(body) = &mut operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::AeadMessageTicketRequired,
             )));
         };
         if body.observer != Observer::Session {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageTicketUnavailable,
             )));
         }

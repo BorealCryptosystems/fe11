@@ -33,7 +33,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
         let held =
             access
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationPossessionAbsent,
                 )))?;
         let slot = session
@@ -44,7 +44,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationOwnerAbsent,
             )))?
             .derivation_mut()?;
@@ -63,7 +63,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
         }
         let need = owner
             .need()?
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationResourceNeedAbsent,
             )))?;
         if need == Need::Destination {
@@ -89,7 +89,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationOwnerAbsent,
                 )))?
                 .derivation_mut()?
@@ -107,7 +107,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
                 native_created = true;
             }
             if held.native.is_uncertain() {
-                return Err(result.err().unwrap_or(Error::Rejected(
+                return Err(result.err().unwrap_or(Error::rejected(
                     crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationCompletionUnknown,
                     ),
@@ -121,7 +121,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationOwnerAbsent,
                 )))?
                 .derivation_mut()?;
@@ -164,14 +164,14 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
                     &waiter,
                 )?),
                 Need::Native | Need::Destination => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationIsNotAResourceRequest,
                     )))
                 }
             };
             let resumed = match session.try_operation_access_progress(false, progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(progress)?);
                     continue;
@@ -191,12 +191,12 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationOwnerAbsent,
                 )))?
                 .derivation_mut()?;
             if owner.need()? != Some(need) {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationContinuationChanged,
                 )));
             }
@@ -223,7 +223,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
                     Candidate::Admission(value),
                 ) => read.attach(need, value)?,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationCandidateKind,
                     )))
                 }
@@ -243,7 +243,7 @@ pub(in crate::crypto::derivation) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationOwnerAbsent,
                 )))?
                 .derivation_mut()?;

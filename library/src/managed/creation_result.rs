@@ -245,3 +245,5 @@ impl CreationRemainder {
         }
     }
 }
+
+crate::owners::identify_by!(NativeObjectView, native);

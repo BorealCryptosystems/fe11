@@ -58,20 +58,20 @@ impl AeadMessageOperation {
             | AeadStep::StreamUpdate(index)
             | AeadStep::StreamLast(index) => index,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadRefusalPhase,
                 )))
             }
         };
         if self.retired_fragment.is_some() || self.retired_output.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadReturnedStorageNotRetired,
             )));
         }
         let input =
             self.input
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadCallerFedRefusal,
                 )))?;
         let output = &mut self
@@ -188,12 +188,12 @@ impl AeadMessageOperation {
         _entry: &SessionEntry,
     ) -> Result<OperationProgress> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageNotComplete,
             )));
         }
         if matches!(self.outcome, AeadOutcome::Closing { .. }) {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageResultWithheldAfterFailure,
             )));
         }
@@ -222,7 +222,7 @@ impl AeadMessageOperation {
         let outputs =
             self.outputs
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageAlreadyPublished,
                 )))?;
         if matches!(self.init, InitBinding::Declared(_)) {
@@ -233,7 +233,7 @@ impl AeadMessageOperation {
             {
                 return Ok(extension::result(outputs, initialization));
             }
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::DeclaredGcmResultOwnership,
             )));
         }

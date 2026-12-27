@@ -47,7 +47,7 @@ impl PqcPrivateInput {
         let algorithm = self.algorithm();
         let seed = |value: &SecretBytes| -> Result<()> {
             if value.len() != algorithm.seed_length() {
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcImportSeedLength,
                 )));
             }
@@ -55,7 +55,7 @@ impl PqcPrivateInput {
         };
         let value = |bytes: &SecretBytes| -> Result<()> {
             if bytes.len() != algorithm.value_length() {
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcImportValueLength,
                 )));
             }
@@ -184,6 +184,7 @@ impl PqcImportedPrivateKey {
     ) -> Result<ManagedObjectRef> {
         self.check_current(session, state)?;
         Ok(ManagedObjectRef {
+            admission_birth: crate::OwnerId::new(),
             native: self.managed.native_object(),
             inner: self.managed.inner.clone(),
             handle: self.managed.handle,
@@ -222,11 +223,12 @@ impl Session {
         expected_public: &[u8],
         policy: MechanismAttributes<'_>,
     ) -> Result<crate::CreatedObjects<PqcImportedPrivateKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
         let algorithm = input.algorithm();
         if expected_public.len() != algorithm.public_length() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcImportPublicLength,
             )));
         }
@@ -308,7 +310,7 @@ impl Session {
                     algorithm,
                     public: public.into_bytes(),
                     protection: evidence.history,
-                    allowed: evidence.mechanisms.ok_or(Error::Rejected(
+                    allowed: evidence.mechanisms.ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::KeyMechanismReportAbsent,
                         ),
@@ -318,3 +320,5 @@ impl Session {
         )
     }
 }
+
+crate::owners::identify_by!(PqcImportedPrivateKey, managed);

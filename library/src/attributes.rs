@@ -212,7 +212,7 @@ impl PreciseAttributeValue {
 // No typed pointer/slice cast, alignment dependency or extra allocation here.
 fn mechanism_chunks<const WIDTH: usize>(bytes: &[u8]) -> Result<std::slice::ChunksExact<'_, u8>> {
     if !matches!(WIDTH, 4 | 8) || bytes.len() % WIDTH != 0 {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::MechanismAttributeWidth,
             ),
@@ -241,7 +241,7 @@ pub(crate) fn record(s: &State, session: &crate::Session) -> Result<()> {
 fn reserved<T>(capacity: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(capacity).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributePreparation(
+        Error::rejected(crate::RejectionReason::AttributePreparation(
             crate::AttributePreparationRejection::AttributeAllocation,
         ))
     })?;
@@ -257,13 +257,13 @@ fn partial_status(s: &State, session: CK_SESSION_HANDLE, rv: CK_RV) -> Result<()
 }
 fn add_attribute_size(total: usize, length: CK_ULONG, budget: usize) -> Result<(usize, usize)> {
     let n = bounds::count(length, budget)?;
-    let next = total.checked_add(n).ok_or(Error::Rejected(
+    let next = total.checked_add(n).ok_or(Error::rejected(
         crate::RejectionReason::AttributePreparation(
             crate::AttributePreparationRejection::AttributeTotal,
         ),
     ))?;
     if next > budget {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::AttributeTotal,
             ),
@@ -364,7 +364,7 @@ impl ObservedAttributes {
             Self::Resident(values) => values.all_available(),
         };
         if !all_available {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::RequiredAttributeUnavailable,
                 ),
@@ -381,7 +381,7 @@ impl RequiredAttributes {
     pub(crate) fn bytes(&self, kind: CK_ATTRIBUTE_TYPE) -> Result<&[u8]> {
         match self.0.bytes(kind) {
             Observation::Observed(bytes) => Ok(bytes),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeAbsentFromAdmissionSnapshot,
                 ),
@@ -394,12 +394,12 @@ impl RequiredAttributes {
         // This is a representation check, not a policy on key properties.
         let bytes: [u8; std::mem::size_of::<CK_ULONG>()] =
             self.bytes(kind)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::AttributePreparation(
+                Error::rejected(crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::KeyTypeIntegerEncoding,
                 ))
             })?;
         if CK_ULONG::from_ne_bytes(bytes) != expected {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::KeyTypeMismatch,
                 ),
@@ -495,7 +495,7 @@ impl KeySelectorStorage {
             })
             .and_then(|n| n.checked_add(id))
             .and_then(|n| n.checked_add(std::mem::size_of::<Template>()))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -523,7 +523,7 @@ impl KeySelectorStorage {
         id: &[u8],
     ) -> Result<(Box<Template>, Vec<CK_ATTRIBUTE>)> {
         if id.len() > self.id.capacity() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -549,7 +549,7 @@ impl Template {
             )
             .and_then(|n| n.checked_add(std::mem::size_of::<Self>()))
             .and_then(|n| n.checked_add(payload))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -559,7 +559,7 @@ impl Template {
     // Copies only public/policy inputs, using fallible allocations throughout.
     pub(crate) fn try_duplicate(&self) -> Result<Self> {
         if let Some(cause) = self.1 {
-            return Err(Error::Rejected(cause));
+            return Err(Error::rejected(cause));
         }
         let mut values = reserved(self.0.len())?;
         for (kind, value) in &self.0 {
@@ -590,7 +590,7 @@ impl Template {
             .capacity()
             .checked_mul(std::mem::size_of::<(CK_ATTRIBUTE_TYPE, InputValue)>())
             .and_then(|bytes| bytes.checked_add(std::mem::size_of::<Self>()))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -601,14 +601,14 @@ impl Template {
                 InputValue::Mechanisms(value) => value
                     .capacity()
                     .checked_mul(std::mem::size_of::<CK_MECHANISM_TYPE>())
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::TemplateAllocationSize,
                         ),
                     ))?,
                 _ => 0,
             };
-            bytes = bytes.checked_add(capacity).ok_or(Error::Rejected(
+            bytes = bytes.checked_add(capacity).ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -669,21 +669,21 @@ impl Template {
         bytes: ByteParts<'_>,
     ) -> Result<()> {
         if let Some(cause) = self.1 {
-            return Err(Error::Rejected(cause));
+            return Err(Error::rejected(cause));
         }
         let value = match field {
             crate::IdentityAttribute::Class | crate::IdentityAttribute::KeyType => {
                 InputValue::Integer(CK_ULONG::from_ne_bytes(
                     bytes
                         .contiguous()
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::AttributePreparation(
                                 crate::AttributePreparationRejection::ReferenceTemplateIntegerWidth,
                             ),
                         ))?
                         .try_into()
                         .map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::AttributePreparation(
+                            Error::rejected(crate::RejectionReason::AttributePreparation(
                                 crate::AttributePreparationRejection::ReferenceTemplateIntegerWidth,
                             ))
                         })?,
@@ -696,7 +696,7 @@ impl Template {
             | crate::IdentityAttribute::ObjectId => {
                 let mut owned = Vec::new();
                 owned.try_reserve_exact(bytes.len()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::AttributePreparation(
+                    Error::rejected(crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::ReferenceTemplateBytesAllocation,
                     ))
                 })?;
@@ -707,7 +707,7 @@ impl Template {
             }
         };
         self.0.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributePreparation(
+            Error::rejected(crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::ReferenceTemplateFieldsAllocation,
             ))
         })?;
@@ -716,17 +716,17 @@ impl Template {
     }
     pub fn mechanisms(&mut self, k: CK_ATTRIBUTE_TYPE, v: &[CK_MECHANISM_TYPE]) -> Result<()> {
         if let Some(cause) = self.1 {
-            return Err(Error::Rejected(cause));
+            return Err(Error::rejected(cause));
         }
         let mut owned = Vec::new();
         owned.try_reserve_exact(v.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributePreparation(
+            Error::rejected(crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::MechanismTemplateAllocation,
             ))
         })?;
         owned.extend_from_slice(v);
         self.0.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributePreparation(
+            Error::rejected(crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::TemplateDescriptorAllocation,
             ))
         })?;
@@ -743,7 +743,7 @@ impl Template {
     // dispatch completes. No descriptor escapes the enclosing native operation.
     pub fn descriptors(&mut self) -> Result<Vec<CK_ATTRIBUTE>> {
         if let Some(cause) = self.1 {
-            return Err(Error::Rejected(cause));
+            return Err(Error::rejected(cause));
         }
         bounds::ck_length(self.0.len())?;
         let descriptors = reserved(self.0.len())?;
@@ -754,11 +754,11 @@ impl Template {
         mut descriptors: Vec<CK_ATTRIBUTE>,
     ) -> Result<Vec<CK_ATTRIBUTE>> {
         if let Some(cause) = self.1 {
-            return Err(Error::Rejected(cause));
+            return Err(Error::rejected(cause));
         }
         bounds::ck_length(self.0.len())?;
         if descriptors.capacity() < self.0.len() || !descriptors.is_empty() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -802,7 +802,7 @@ pub(crate) struct AlignedOutput {
 impl AlignedOutput {
     pub(crate) fn new(capacity: usize) -> Result<Self> {
         let width = std::mem::size_of::<CK_ULONG>();
-        let words = capacity.checked_add(width - 1).ok_or(Error::Rejected(
+        let words = capacity.checked_add(width - 1).ok_or(Error::rejected(
             crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::AttributeAlignmentSize,
             ),
@@ -829,7 +829,7 @@ impl AlignedOutput {
         self.words
             .capacity()
             .checked_mul(std::mem::size_of::<CK_ULONG>())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeAlignmentSize,
                 ),
@@ -846,7 +846,7 @@ impl AlignedOutput {
     /// remain owned. Callers establish native completion before borrowing.
     pub(crate) fn completed_bytes(&self, length: usize) -> Result<&[u8]> {
         if length > self.capacity {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeFinalLength,
                 ),

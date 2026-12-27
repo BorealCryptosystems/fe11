@@ -8,7 +8,7 @@ use std::{
 };
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::Authentication(
+    Error::rejected(crate::RejectionReason::Authentication(
         crate::AuthenticationRejection::PinFrameAccounting,
     ))
 }

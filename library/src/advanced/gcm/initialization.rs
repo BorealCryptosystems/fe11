@@ -19,17 +19,17 @@ impl InitBinding {
         frames: &'a [super::Frame],
     ) -> Result<(&'a Selection, usize, Option<&'a Buffer>)> {
         match self {
-            Self::Declared(_) => Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Self::Declared(_) => Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::DeclaredInitHasNoStandardSeed,
             ))),
-            Self::WithoutParameters => Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Self::WithoutParameters => Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadInitHasNoParameters,
             ))),
             Self::Shared {
                 prepared_message: InitReference::Message(index),
                 ..
             } => {
-                let frame = frames.get(*index).ok_or(Error::Rejected(
+                let frame = frames.get(*index).ok_or(Error::rejected(
                     crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadPreparedMessageIndex,
                     ),
@@ -43,7 +43,7 @@ impl InitBinding {
             } => {
                 let seed =
                     seed.as_ref()
-                        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadInitSeedAbsent,
                         )))?;
                 Ok((
@@ -196,7 +196,7 @@ fn start_inner(
     use crate::mechanism_extension::{GraphStorage, OwnedGraph};
     if let Some(parameters) = initial {
         if kind.stream() || parameters.origin.kind() != kind {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadInitSelectionRepresentation,
             )));
         }
@@ -208,7 +208,7 @@ fn start_inner(
                 .expected_tag
                 .is_some_and(|tag| parameters.origin.tag_bytes().ok() != Some(tag.len()))
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadInitTagRepresentation,
             )));
         }
@@ -363,7 +363,7 @@ fn start_inner(
         contract.check(session)?;
         super::check_message_key(&access, key, kind, decrypt, route)?;
         let MessageKey::Native(key) = key else {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::DeclaredGcmNativeKeyReference,
             )));
         };
@@ -443,7 +443,7 @@ impl PreparedAead {
 
 impl PreparedAead {
     pub(super) fn restore_row(&mut self, index: usize, m: &record::Message<'_>) -> Result<()> {
-        let frame = self.frames.get_mut(index).ok_or(Error::Rejected(
+        let frame = self.frames.get_mut(index).ok_or(Error::rejected(
             crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             ),
@@ -451,12 +451,12 @@ impl PreparedAead {
         let out = self
             .outputs
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
             )))?
             .entries
             .get_mut(index)
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )))?;
         reconstruction::output(
@@ -467,18 +467,18 @@ impl PreparedAead {
         frame.used = m.produced;
         let tag =
             m.tag_or_signature
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::ReconstructionTag,
                 )))?;
         if tag.len() != out.tag.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ReconstructionTagWidth,
             )));
         }
         out.tag.as_mut().copy_from_slice(tag);
         if let Some(nonce) = m.params.nonce {
             if nonce.len() != out.nonce.capacity() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::ReconstructionNonceWidth,
                 )));
             }
@@ -511,13 +511,13 @@ impl PreparedAead {
             "C_EncryptMessageBegin" | "C_DecryptMessageBegin" => AeadStep::Begin(next),
             "C_EncryptMessageNext" | "C_DecryptMessageNext" => AeadStep::Next(
                 next,
-                next_fragment.ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                next_fragment.ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::ReconstructionGcmPhase,
                 )))?,
             ),
             "C_MessageEncryptFinal" | "C_MessageDecryptFinal" => AeadStep::Finish,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::ReconstructionGcmPhase,
                 )))
             }

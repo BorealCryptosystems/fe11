@@ -76,7 +76,7 @@ pub(super) fn call_set(
         .native
         .table
         .C_SetAttributeValue
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::CSetAttributeValueUnavailable,
         )))?;
     body.data.check_extensions(&session.inner)?;
@@ -164,6 +164,7 @@ impl Session {
         content: crate::ContentMutationPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AttributeMutationReport> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let template_plan = InputTemplate::plan_scoped(input, limits, &self.inner)?;
@@ -194,7 +195,7 @@ impl Session {
 
         let handle = self.managed_handle(&state, object)?;
         if state.native.table.C_SetAttributeValue.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::CSetAttributeValueUnavailable,
             )));
         }
@@ -237,7 +238,7 @@ impl Session {
                 Err(completion.boundary_failure(
                     returned.code,
                     failures.finish(
-                        Error::Rejected(crate::RejectionReason::ObjectMutation(
+                        Error::rejected(crate::RejectionReason::ObjectMutation(
                             crate::ObjectMutationRejection::AttributeMutationInputChanged,
                         )),
                         cause,
@@ -250,7 +251,7 @@ impl Session {
         if returned.inputs_changed() {
             return Err(completion.boundary_failure(
                 returned.code,
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::AttributeMutationInputChanged,
                 )),
             ));
@@ -341,6 +342,7 @@ impl Session {
         input: &'a [crate::AttributeInput<'a>],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let plan = InputTemplate::plan_scoped(input, limits, &self.inner)?;
@@ -388,7 +390,7 @@ impl Session {
                 Err(completion.boundary_failure(
                     returned.code,
                     failures.finish(
-                        Error::Rejected(crate::RejectionReason::ObjectMutation(
+                        Error::rejected(crate::RejectionReason::ObjectMutation(
                             crate::ObjectMutationRejection::AttributeMutationInputChanged,
                         )),
                         cause,
@@ -401,7 +403,7 @@ impl Session {
         if returned.inputs_changed() {
             return Err(completion.boundary_failure(
                 returned.code,
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::AttributeMutationInputChanged,
                 )),
             ));

@@ -10,7 +10,7 @@ use crate::symmetric::memory::{Buffer, Credit, UnboundBuffer};
 use crate::{Error, Result};
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::AeadMessages(
+    Error::rejected(crate::RejectionReason::AeadMessages(
         crate::AeadMessagesRejection::AeadStreamSnapshotShapeChanged,
     ))
 }

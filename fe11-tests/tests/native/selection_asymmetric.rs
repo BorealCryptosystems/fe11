@@ -192,16 +192,16 @@ pub fn prepare(
                 session.generate_agreement_key(agreement(), protection(), history())?,
                 sets,
             )?;
-            public_encoding(session, &pair.public, &pair.public_der, route)?;
-            pair.public_der
+            public_encoding(session, pair.public(), pair.public_der(), route)?;
+            pair.into_parts().2
         }
         "agreement-introduced" => {
             let pair = retain(
                 session.generate_transport_agreement_key(introduced())?,
                 sets,
             )?;
-            public_encoding(session, &pair.public, &pair.public_der, route)?;
-            pair.public_der
+            public_encoding(session, pair.public(), pair.public_der(), route)?;
+            pair.into_parts().2
         }
         "pqc" => {
             let pair = retain(
@@ -214,8 +214,8 @@ pub fn prepare(
                 )?,
                 sets,
             )?;
-            let spki = pair.public_key.to_spki()?;
-            public_encoding(session, pair.public.management_reference(), &spki, route)?;
+            let spki = pair.public_key().to_spki()?;
+            public_encoding(session, pair.public().management_reference(), &spki, route)?;
             spki
         }
         "kem" => {
@@ -229,8 +229,8 @@ pub fn prepare(
                 )?,
                 sets,
             )?;
-            let spki = pair.public.public_key().to_spki()?;
-            public_encoding(session, pair.public.managed(), &spki, route)?;
+            let spki = pair.public().public_key().to_spki()?;
+            public_encoding(session, pair.public().managed(), &spki, route)?;
             spki
         }
         _ => return Ok(None),
@@ -356,6 +356,26 @@ fn domain(owner: &Owner, key: &ManagedObjectRef) -> std::result::Result<(), Fail
 }
 impl Selected {
     pub fn check(&self, owner: &Owner, spki: &[u8]) -> std::result::Result<(), Failure> {
+        let facts = match self {
+            Self::Agreement(key) => key.evidence(),
+            Self::Introduced(key) => key.evidence(),
+            Self::Pqc(pair) => pair.evidence(),
+            Self::Kem(pair) => pair.evidence(),
+        };
+        let companion = matches!(self, Self::Pqc(_) | Self::Kem(_));
+        let material = if companion {
+            PublicMaterialOrigin::ObservedPublic
+        } else {
+            PublicMaterialOrigin::Absent
+        };
+        if facts.origin() != KeyOrigin::Selected
+            || facts.public_material() != material
+            || facts.comparison() != KeyComparison::ParametersOnly
+            || (facts.public().public_value() == KeyObservation::Observed) != companion
+            || (facts.binding() == BindingStatus::NotPerformed) != matches!(self, Self::Pqc(_))
+        {
+            return Err(Failure::Oracle("selected_asymmetric_provenance"));
+        }
         match self {
             Self::Agreement(key) => {
                 identity(key.managed(), true, fe11_sys::CKK_EC)?;
@@ -370,32 +390,32 @@ impl Selected {
             }
             Self::Pqc(pair) => {
                 identity(
-                    pair.public.management_reference(),
+                    pair.public().management_reference(),
                     false,
                     fe11_sys::CKK_ML_DSA,
                 )?;
                 identity(
-                    pair.private.management_reference(),
+                    pair.private().management_reference(),
                     true,
                     fe11_sys::CKK_ML_DSA,
                 )?;
                 let algorithm = PqcAlgorithm::MlDsa(MlDsaParameterSet::MlDsa44);
                 let fingerprint: [u8; 32] = Sha256::digest(spki).into();
-                if pair.public_key.to_spki()? != spki
-                    || pair.public.algorithm() != algorithm
-                    || pair.private.algorithm() != algorithm
-                    || pair.public.fingerprint() != fingerprint
-                    || pair.private.fingerprint() != fingerprint
+                if pair.public_key().to_spki()? != spki
+                    || pair.public().algorithm() != algorithm
+                    || pair.private().algorithm() != algorithm
+                    || pair.public().spki_fingerprint().sha256() != fingerprint
+                    || pair.private().spki_fingerprint().sha256() != fingerprint
                 {
                     return Err(Failure::Oracle("selected_pqc_identity"));
                 }
             }
             Self::Kem(pair) => {
-                identity(pair.public.managed(), false, fe11_sys::CKK_ML_KEM)?;
-                identity(pair.private.managed(), true, fe11_sys::CKK_ML_KEM)?;
-                if pair.public.public_key().to_spki()? != spki
-                    || pair.public.public_key().parameter_set() != MlKemParameterSet::MlKem512
-                    || pair.private.parameter_set() != MlKemParameterSet::MlKem512
+                identity(pair.public().managed(), false, fe11_sys::CKK_ML_KEM)?;
+                identity(pair.private().managed(), true, fe11_sys::CKK_ML_KEM)?;
+                if pair.public().public_key().to_spki()? != spki
+                    || pair.public().public_key().parameter_set() != MlKemParameterSet::MlKem512
+                    || pair.private().parameter_set() != MlKemParameterSet::MlKem512
                 {
                     return Err(Failure::Oracle("selected_kem_identity"));
                 }

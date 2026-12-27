@@ -14,6 +14,7 @@ impl Session {
         mechanism_policy: crate::MechanismAttributes<'_>,
         options: crate::PublicKeyImportOptions,
     ) -> Result<crate::CreatedObjects<PqcVerificationKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         mechanism_policy.validate()?;
         let (algorithm, raw) = PqcPublicKey::borrow_spki(spki)?;
@@ -24,7 +25,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -69,6 +70,7 @@ impl Session {
             |access| reference_admission.check(access),
             |managed, policy| {
                 Ok(PqcVerificationKey {
+                    evidence: crate::KeyEvidence::imported(true, false, false),
                     managed,
                     algorithm,
                     fingerprint,

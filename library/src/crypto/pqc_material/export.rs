@@ -64,7 +64,7 @@ pub(super) fn read_prepared(
     data: ExportCall,
 ) -> Result<PqcPrivateExport> {
     if !access.owns_session(session) {
-        return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+        return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
             crate::PostQuantumKeysRejection::PqcExportAccessOwner,
         )));
     }
@@ -75,7 +75,7 @@ pub(super) fn read_prepared(
         .native
         .table
         .C_GetAttributeValue
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
         )))?;
     let data = &mut *body.data;
@@ -108,7 +108,7 @@ pub(super) fn read_prepared(
                 .bind("C_GetAttributeValue")
                 .boundary_failure(
                     rv,
-                    Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                    Error::rejected(crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::PqcPrivateDescriptorOrCapacityChanged,
                     )),
                 ));

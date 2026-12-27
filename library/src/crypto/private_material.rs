@@ -33,7 +33,7 @@ impl PreparedPrivateInput {
     pub(crate) fn allocation_bytes(&self) -> Result<usize> {
         std::mem::size_of::<Self>()
             .checked_add(self.material.allocated_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PrivateInputAllocationSize,
             )))
     }
@@ -48,7 +48,7 @@ impl PreparedPrivateInput {
     fn charge_with(&self, reserve: impl FnOnce(usize) -> Result<Credit>) -> Result<()> {
         let bytes = self.allocation_bytes()?;
         if self.credit.get().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PrivateInputAlreadyCharged,
             )));
         }
@@ -56,7 +56,7 @@ impl PreparedPrivateInput {
         // The reservation supplies a split of the complete candidate credit.
         let credit = reserve(bytes)?;
         self.credit.set(credit).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PrivateInputAlreadyCharged,
             ))
         })
@@ -116,27 +116,27 @@ pub(crate) enum PrivateMaterial<'a> {
 pub(crate) fn parse_pkcs8<'a>(
     bytes: &'a [u8],
     algorithm: ClassicalKeyAlgorithm,
-    expected_spki: &[u8],
+    declared_spki: &[u8],
     maximum_input_bytes: usize,
 ) -> Result<(PrivateMaterial<'a>, PrivateEncodingReport)> {
     let input_bytes = bytes
         .len()
-        .checked_add(expected_spki.len())
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        .checked_add(declared_spki.len())
+        .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::PrivateInputSizeOverflow,
         )))?;
     if bytes.is_empty() || input_bytes > maximum_input_bytes {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::PrivatePkcs8Size,
         )));
     }
     let key = PrivateKeyInfo::from_der(bytes).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::PrivatePkcs8Der,
         ))
     })?;
     if key.version != 0 {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::PrivatePkcs8Version,
         )));
     }
@@ -147,33 +147,33 @@ pub(crate) fn parse_pkcs8<'a>(
         inner_curve: None,
         scalar_bytes: None,
         embedded_public: false,
-        supplied_spki_bytes: expected_spki.len(),
+        supplied_spki_bytes: declared_spki.len(),
     };
     match algorithm {
         ClassicalKeyAlgorithm::Rsa { .. } => {
             if key.algorithm.oid != RSA {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateRsaProfile,
                 )));
             }
             key.algorithm
                 .parameters
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateRsaParametersAbsent,
                 )))?
                 .decode_as::<Null>()
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::PrivateRsaParameters,
                     ))
                 })?;
             let rsa = RsaPrivate::from_der(key.private_key.as_bytes()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateRsaDer,
                 ))
             })?;
             if rsa.version != 0 {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::MultiPrimeRsaUnsupported,
                 )));
             }
@@ -199,29 +199,29 @@ pub(crate) fn parse_pkcs8<'a>(
         }
         ClassicalKeyAlgorithm::Ecdsa(_) => {
             if key.algorithm.oid != EC {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEcAlgorithm,
                 )));
             }
             let supplied = key
                 .algorithm
                 .parameters
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEcNamedCurveAbsent,
                 )))?
                 .decode_as::<ObjectIdentifier>()
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::PrivateEcParameters,
                     ))
                 })?;
             let ec = EcPrivate::from_der(key.private_key.as_bytes()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEcDer,
                 ))
             })?;
             if ec.version != 1 {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEcVersion,
                 )));
             }
@@ -240,24 +240,24 @@ pub(crate) fn parse_pkcs8<'a>(
                 ED25519 => 32,
                 ED448 => 57,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::PrivateEdwardsAlgorithm,
                     )))
                 }
             };
             if key.algorithm.parameters.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEdwardsParameters,
                 )));
             }
 
             let seed = <&OctetStringRef>::from_der(key.private_key.as_bytes()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEdwardsNestedOctetString,
                 ))
             })?;
             if seed.as_bytes().len() != width {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::PrivateEdwardsSeedLength,
                 )));
             }

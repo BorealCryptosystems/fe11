@@ -32,7 +32,7 @@ pub(crate) struct ContextLoginStorage {
 }
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::SessionLifecycle(
+    Error::rejected(crate::RejectionReason::SessionLifecycle(
         crate::SessionLifecycleRejection::ContextAuthenticationStorageAccounting,
     ))
 }
@@ -212,7 +212,7 @@ impl ContextLoginPlan<'_> {
             });
             match attempt {
                 Ok((access, permits)) => return Ok((candidate, storage, access, permits)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(storage);
                     if matches!(policy, crate::ResourceAdmission::Immediate)
@@ -253,7 +253,7 @@ impl ContextLoginPlan<'_> {
             let ((revision, storage), residual) = self.prepare(session, 0, |bytes| {
                 let intrinsic = bytes
                     .checked_add(crate::session::lifecycle_diagnostics::Store::allocation_bytes())
-                    .ok_or(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+                    .ok_or(Error::rejected(crate::RejectionReason::MemoryAccounting(
                         crate::MemoryAccountingRejection::RetainedSourceCreditOverflow,
                     )))?;
                 loop {
@@ -306,7 +306,7 @@ impl ContextLoginPlan<'_> {
                     drop(storage);
                     continue;
                 }
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(storage);
                     if matches!(policy, crate::ResourceAdmission::Immediate)
                         && matches!(session_policy, crate::SessionAdmission::Immediate)

@@ -39,7 +39,7 @@ pub(crate) fn from_transport(
     // The closed wrap encoder places IV/nonce in the first block after its
     // root. KIP inserts parent blocks and a mechanism header before that root.
     let block = preceding_blocks.checked_add(1).ok_or_else(|| {
-        crate::Error::Rejected(crate::RejectionReason::MechanismExtensions(
+        crate::Error::rejected(crate::RejectionReason::MechanismExtensions(
             crate::MechanismExtensionsRejection::NestedMechanismGraphAccounting,
         ))
     })?;

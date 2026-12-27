@@ -88,7 +88,7 @@ impl Owner {
     fn protection(&self) -> Result<ObservationProtection> {
         self.protection
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReadmissionSelectionAbsent,
             )))?
             .duplicate()
@@ -101,12 +101,12 @@ impl Owner {
     ) -> Result<()> {
         let Phase::SecondSelection(second) = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::SecondRsaSelectionPhase,
             )));
         };
         let protection = ObservationProtection::selection(session, selection, &mut self.prepaid)?;
-        let storage = self.second_search.take().ok_or(Error::Rejected(
+        let storage = self.second_search.take().ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::SecondRsaSearchPreparationAbsent,
             ),
@@ -183,7 +183,7 @@ impl Owner {
                     }
                 }
                 Phase::RsaEvidence { read, .. } => {
-                    self.publication.as_ref().ok_or(Error::Rejected(
+                    self.publication.as_ref().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::RsaObservedPublicationAbsent,
                         ),
@@ -227,7 +227,7 @@ impl Owner {
                 }
                 Phase::Ready { .. } => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::KeyReadmissionStopped,
                     )))
                 }
@@ -262,12 +262,12 @@ impl Owner {
                     read,
                 } => {
                     let evidence = read.result()?;
-                    let initial = self.prepared_reference.take().ok_or(Error::Rejected(
+                    let initial = self.prepared_reference.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::RsaReferencePreparationAbsent,
                         ),
                     ))?;
-                    let permit = self.permit.take().ok_or(Error::Rejected(
+                    let permit = self.permit.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::RsaReferenceQuotaTransferred,
                         ),
@@ -292,7 +292,7 @@ impl Owner {
                 Phase::Search(read) => {
                     let found = read.into_collection()?;
                     let (handle, report) = self.admission.selection.select(&found)?;
-                    let initial = self.prepared_evidence.take().ok_or(Error::Rejected(
+                    let initial = self.prepared_evidence.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::KeyEvidencePreparationAbsent,
                         ),
@@ -334,12 +334,12 @@ impl Owner {
                     read,
                 } => {
                     let mechanisms = read.result()?;
-                    let initial = self.prepared_reference.take().ok_or(Error::Rejected(
+                    let initial = self.prepared_reference.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::KeyReferencePreparationAbsent,
                         ),
                     ))?;
-                    let permit = self.permit.take().ok_or(Error::Rejected(
+                    let permit = self.permit.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::KeyReferenceQuotaTransferred,
                         ),
@@ -365,12 +365,12 @@ impl Owner {
                     report,
                     read: signing,
                 } => {
-                    let initial = self.prepared_reference.take().ok_or(Error::Rejected(
+                    let initial = self.prepared_reference.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::SigningReferencePreparationAbsent,
                         ),
                     ))?;
-                    let permit = self.permit.take().ok_or(Error::Rejected(
+                    let permit = self.permit.take().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::SigningReferenceQuotaTransferred,
                         ),
@@ -402,7 +402,7 @@ impl Owner {
                     reference: read,
                 },
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::KeyReadmissionCompletionPhase,
                     )))
                 }
@@ -432,7 +432,7 @@ impl Owner {
                 read,
             } => (report, read, Evidence::Public(mechanisms)),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyReadmissionIncomplete,
                 )))
             }
@@ -444,7 +444,7 @@ impl Owner {
             key,
             evidence,
             self.publication
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyPublicationAbsent,
                 )))?,
         ))

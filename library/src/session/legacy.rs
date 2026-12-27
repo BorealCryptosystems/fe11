@@ -52,7 +52,7 @@ impl Session {
             LegacyCall::Status => access.native.table.C_GetFunctionStatus,
             LegacyCall::Cancel => access.native.table.C_CancelFunction,
         }
-        .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::LegacyParallelFunctionUnavailable,
         )))?;
         let mut frame = NativeFrame::session(access, data)?;
@@ -84,6 +84,7 @@ impl crate::AdvancedSession {
     /// The prescribed CKR_FUNCTION_NOT_PARALLEL stays a native error; this is
     /// unrelated to asynchronous completion or readiness.
     pub fn get_function_status(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
         self.session
             .legacy_call(LegacyCall::Status, &mut diagnostic)
@@ -93,6 +94,7 @@ impl crate::AdvancedSession {
     /// Its prescribed CKR_FUNCTION_NOT_PARALLEL stays a native error. Even
     /// CKR_OK is not used as proof that an operation was cancelled.
     pub fn cancel_function(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
         self.session
             .legacy_call(LegacyCall::Cancel, &mut diagnostic)

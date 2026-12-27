@@ -29,7 +29,7 @@ impl Reservation {
         let candidate =
             prepared
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::OperationRetentionAbsent,
                 )))?;
         if !Arc::ptr_eq(&self.inner, inner)
@@ -38,7 +38,7 @@ impl Reservation {
                 .iter()
                 .any(|key| key.slot != entry.slot || key.generation != entry.generation)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignOperationReservation,
             )));
         }
@@ -50,7 +50,7 @@ impl Reservation {
                 .zip(&self.activities)
                 .all(|(prepared, source)| Arc::ptr_eq(prepared, source))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignOperationReservation,
             )));
         }
@@ -61,7 +61,7 @@ impl Reservation {
                 .zip(&self.activities)
                 .all(|(writer, activity)| writer.owns_activity(activity))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignOperationReservation,
             )));
         }
@@ -78,18 +78,18 @@ impl Reservation {
         }
         let uid = entry.credit.uid();
         for key in &self.keys {
-            if !catalog.occupied.contains(key) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            if !catalog.occupied.contains_key(key) {
+                return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::OperationDestinationChanged,
                 )));
             }
             if let Some((owner, count)) = catalog.owned.get(key) {
                 if *owner != uid {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::ForeignOperationDestination,
                     )));
                 }
-                count.checked_add(1).ok_or(Error::Rejected(
+                count.checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::OperationDestinationCount,
                     ),
@@ -97,7 +97,7 @@ impl Reservation {
             }
         }
         catalog.owned.try_reserve(self.keys.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationAllocation,
             ))
         })?;
@@ -135,7 +135,7 @@ impl Reservation {
                 k.slot != session.entry.slot || k.generation != session.snapshot.generation
             })
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignOperationReservation,
             )));
         }
@@ -151,7 +151,7 @@ impl Reservation {
     ) -> Result<Option<Arc<crate::registry::Activity>>> {
         self.check_operation_session(session)?;
         if !objects.is_empty() || objects.capacity() < self.activities.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationAllocation,
             )));
         }
@@ -168,9 +168,10 @@ impl Reservation {
                 Ok(())
             }) {
                 Ok(()) => (),
-                Err(Error::Busy(crate::BusyReason::ObjectMutation(
-                    crate::ObjectMutationBusy::ObjectActivity,
-                ))) => {
+                Err(Error::Busy(
+                    crate::BusyReason::ObjectMutation(crate::ObjectMutationBusy::ObjectActivity),
+                    _,
+                )) => {
                     return Ok(Some(activity.clone()));
                 }
                 Err(error) => {
@@ -198,7 +199,7 @@ impl Reservation {
                 .zip(&self.activities)
                 .all(|(permit, activity)| permit.owns_activity(activity))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignOperationReservation,
             )));
         }
@@ -213,14 +214,14 @@ impl Reservation {
         if self
             .keys
             .iter()
-            .any(|k| !catalog.occupied.contains(k) || catalog.owned.contains_key(k))
+            .any(|k| !catalog.occupied.contains_key(k) || catalog.owned.contains_key(k))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationChanged,
             )));
         }
         catalog.owned.try_reserve(self.keys.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationAllocation,
             ))
         })?;
@@ -259,7 +260,7 @@ impl Reservation {
             .iter()
             .find(|key| recipe.matches(key))
             .cloned()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationOutsideReservation,
             )))
     }

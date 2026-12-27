@@ -49,9 +49,11 @@ jobs:
       matrix:
         include:
           - { name: build-linux-msrv, os: ubuntu-24.04, rust: '1.87.0', python: python3 }
-          - { name: build-linux-current, os: ubuntu-24.04, rust: '1.100.0', python: python3 }
+          - { name: build-linux-comparison, os: ubuntu-24.04, rust: '1.100.0', python: python3 }
+          - { name: build-linux-current, os: ubuntu-24.04, rust: '1.101.0', python: python3 }
           - { name: build-windows-msrv, os: windows-2022, rust: '1.87.0', python: python }
-          - { name: build-windows-current, os: windows-2022, rust: '1.100.0', python: python }
+          - { name: build-windows-comparison, os: windows-2022, rust: '1.100.0', python: python }
+          - { name: build-windows-current, os: windows-2022, rust: '1.101.0', python: python }
     env:
       FE11_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       FE11_BASE_COMMIT: ${{ github.event.pull_request.base.sha }}

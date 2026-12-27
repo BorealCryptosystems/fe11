@@ -191,6 +191,7 @@ impl AdvancedSession {
         route: MessageRoute,
         init: MessageAeadInit<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         start(
             &self.session,
             key,
@@ -210,6 +211,7 @@ impl AdvancedSession {
         route: MessageRoute,
         init: MessageAeadInit<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         start(
             &self.session,
             key,
@@ -232,10 +234,11 @@ impl AdvancedSession {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submit_message(
+        (submit_message(
             &self.session,
             ticket,
             input,
@@ -244,7 +247,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Start one multipart message, supplying its AAD but no data fragment.
     /// # Resources read
@@ -256,10 +260,11 @@ impl AdvancedSession {
         input: MessageAeadInput<'_>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submit_message(
+        (submit_message(
             &self.session,
             ticket,
             input,
@@ -268,7 +273,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Submit exactly one nonfinal fragment. Poll Pending before supplying more
     /// input; no rechunking, prehashing or automatic finalization is performed.
@@ -281,10 +287,11 @@ impl AdvancedSession {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submission::submit(
+        (submission::submit(
             &self.session,
             ticket,
             submission::Submission::Update(bytes),
@@ -292,7 +299,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Submit the last fragment. Decryption may supply its tag here, or reuse
     /// the tag supplied at Begin. Encryption requires expected_tag to be None.
@@ -307,10 +315,11 @@ impl AdvancedSession {
         expected_tag: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submission::submit(
+        (submission::submit(
             &self.session,
             ticket,
             submission::Submission::Last {
@@ -321,13 +330,16 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Explicit parent Final, including for a process with zero messages.
     /// Completed results use the existing GCM/CCM/stream-AEAD result variants.
     pub fn finish_aead_messages(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submission::finish(&self.session, ticket, self.pacing, &mut poll_diagnostics)
+        (submission::finish(&self.session, ticket, self.pacing, &mut poll_diagnostics))
+            .map(crate::owners::deliver)
     }
     /// Replace output after CipherBufferRequired. Capacity is for the retained
     /// call, in addition to previously produced bytes. This does not invoke C.
@@ -336,6 +348,7 @@ impl AdvancedSession {
         ticket: &OperationTicket,
         capacity: usize,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         crate::advanced::output_preparation::replace(
             &self.session,
             ticket,
@@ -351,11 +364,12 @@ impl Session {
     /// capacity for a retained call. It does not resubmit input or replay Init.
     /// Plaintext remains private until the existing parent completion checks.
     pub fn poll_aead(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if !std::sync::Arc::ptr_eq(&ticket.owner, &self.inner)
             || ticket.uid != self.uid
             || ticket.id == 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ForeignOrConsumedAeadTicket,
             )));
         }
@@ -376,18 +390,19 @@ impl Session {
                     crate::advanced::OperationBody::AeadMessages(_)
                 )
             {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::AeadMessageTicketRequired,
                 )));
             }
         }
-        crate::advanced::poll::poll_with_access(
+        (crate::advanced::poll::poll_with_access(
             self,
             ticket,
             &access,
             OperationPacing::Eager,
             &mut released,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Install the same empty stream as AdvancedSession, without validation capture.
@@ -422,10 +437,11 @@ impl Session {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submit_message(
+        (submit_message(
             self,
             ticket,
             input,
@@ -434,7 +450,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// See AdvancedSession::begin_aead_message; no data fragment is implied.
     /// # Resources read
@@ -446,10 +463,11 @@ impl Session {
         input: MessageAeadInput<'_>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submit_message(
+        (submit_message(
             self,
             ticket,
             input,
@@ -458,7 +476,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// See AdvancedSession::update_aead_message.
     /// # Resources read
@@ -470,10 +489,11 @@ impl Session {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submission::submit(
+        (submission::submit(
             self,
             ticket,
             submission::Submission::Update(bytes),
@@ -481,7 +501,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// See AdvancedSession::finish_aead_message; the tag may arrive here.
     /// # Resources read
@@ -494,10 +515,11 @@ impl Session {
         expected_tag: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submission::submit(
+        (submission::submit(
             self,
             ticket,
             submission::Submission::Last {
@@ -508,12 +530,15 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// See AdvancedSession::finish_aead_messages; explicitly ends the parent.
     pub fn finish_aead_messages(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        submission::finish(self, ticket, OperationPacing::Eager, &mut poll_diagnostics)
+        (submission::finish(self, ticket, OperationPacing::Eager, &mut poll_diagnostics))
+            .map(crate::owners::deliver)
     }
     /// Attach replacement capacity without issuing the retained native call.
     pub fn prepare_aead_message_output(
@@ -521,6 +546,7 @@ impl Session {
         ticket: &OperationTicket,
         capacity: usize,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         crate::advanced::output_preparation::replace(
             self,
             ticket,
@@ -538,7 +564,7 @@ impl OperationTicket {
         &self,
     ) -> Result<(crate::StreamInputStatus, crate::StreamProgress)> {
         if self.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ConsumedAeadMessageTicket,
             )));
         }
@@ -552,19 +578,19 @@ impl OperationTicket {
         )?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleAeadMessageTicket,
             )));
         }
         let crate::advanced::OperationBody::AeadMessages(body) = &operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::AeadMessageTicketRequired,
             )));
         };
         let input =
             body.input
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::CallerFedAeadStreamRequired,
                 )))?;
         Ok((input.state.status, input.state.progress))

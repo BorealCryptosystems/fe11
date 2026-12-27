@@ -31,6 +31,7 @@ impl Session {
         ciphertext: &[u8],
         spec: SymmetricIntroductionSpec,
     ) -> Result<crate::CreatedObjects<IntroducedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         Ok(self
             .unwrap_destination(
@@ -64,6 +65,7 @@ impl Session {
         ciphertext: &[u8],
         spec: AesKeyEncryptionSpec,
     ) -> Result<crate::CreatedObjects<AesKeyEncryptionKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         Ok(self
             .unwrap_destination(
@@ -166,7 +168,7 @@ impl Session {
                         .native
                         .authenticated_transport
                         .and_then(|functions| functions.unwrap)
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CUnwrapKeyAuthenticatedUnavailableInSelectedInterface),
                         ))?;
                 } else {
@@ -174,7 +176,7 @@ impl Session {
                         .native
                         .table
                         .C_UnwrapKey
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CUnwrapKeyUnavailable)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CUnwrapKeyUnavailable)))?;
                 }
                 Ok(())
             })?;
@@ -203,7 +205,7 @@ impl Session {
             .and_then(|bytes| {
                 bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::UnwrappingStorageSize,
             )))?;
         let observations = destination.with_observation(|plan| {
@@ -223,7 +225,7 @@ impl Session {
             .and_then(|v| v.checked_add(observations))
             .and_then(|v| v.checked_add(ciphertext.len()))
             .and_then(|v| v.checked_add(publication_source.len()))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::UnwrappingStorageSize,
             )))?;
         let ((completion, permit, prepared, observations, publication, registry, prepaid), access) =
@@ -236,7 +238,7 @@ impl Session {
                 contextual,
                 reference_admission.progress(),
                 |overhead| loop {
-                    let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::UnwrappingStorageSize,
                         ),
@@ -273,14 +275,14 @@ impl Session {
                         .and_then(|v| v.checked_add(publication.allocated()))
                         .and_then(|v| v.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::UnwrappingStorageSize,
                         )))?;
                     if actual > admitted {
                         drop((inputs, template, input, publication, observations));
                         drop(prepaid);
                         drop(permit);
-                        required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                        required = actual.checked_sub(overhead).ok_or(Error::rejected(
                             crate::RejectionReason::KeyTransport(
                                 crate::KeyTransportRejection::UnwrappingStorageSize,
                             ),
@@ -367,7 +369,7 @@ impl Session {
                 )
             },
             |access, reference, evidence, public| {
-                let destination = destination.borrow_mut().take().ok_or(Error::Rejected(
+                let destination = destination.borrow_mut().take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::RestorationAlreadyConsumed,
                     ),
@@ -470,12 +472,12 @@ pub(super) fn execute_unwrap(
             let diagnostic =
                 diagnostic
                     .take()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+                    .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                         crate::DiagnosticsRejection::CompletionDiagnosticAlreadyConsumed,
                     )))?;
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::KeyTransport(
+                Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::UnwrappingInputsChanged,
                 )),
             )));
@@ -496,7 +498,7 @@ pub(super) fn execute_unwrap(
                     kek.inner.managed().identity.resource(),
                     |cause| cleanup.mark_remaining(cause),
                 )?;
-                return Err(cleanup.mark_remaining(Error::Rejected(
+                return Err(cleanup.mark_remaining(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::UnwrapReturnedKekHandle,
                     ),

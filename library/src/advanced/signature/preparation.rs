@@ -89,7 +89,7 @@ pub(super) fn start_retained(
     Option<super::batch::Diagnostics>,
 )> {
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::SignatureAsynchronousModeUnavailable,
             ),
@@ -99,7 +99,7 @@ pub(super) fn start_retained(
         || kind == Kind::VerifySignature && signature.is_none()
         || kind == Kind::Sign && signature.is_some()
     {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureInitialOperands,
             ),
@@ -123,7 +123,7 @@ pub(super) fn start_retained(
         SignatureOutputPlan::LengthOnly => 0,
     };
     if capacity > maximum_output || kind != Kind::Sign && capacity != 0 {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureOutputCapacity,
             ),
@@ -138,7 +138,7 @@ pub(super) fn start_retained(
         .map_or(0, <[u8]>::len)
         .checked_add(signature.map_or(0, <[u8]>::len))
         .and_then(|n| n.checked_mul(2))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureInputAccounting,
             ),
@@ -155,7 +155,7 @@ pub(super) fn start_retained(
         .and_then(|n| n.checked_add(metadata_bytes()))
         .and_then(|n| n.checked_add(Shell::allocation_bytes()))
         .and_then(|n| n.checked_add(diagnostic_plan.preparation_bytes()))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureOperationAccounting,
             ),
@@ -234,7 +234,7 @@ pub(super) fn start_retained(
                     .checked_add(revocation_bytes)
                     .and_then(|n| n.checked_add(competing_bytes))
                     .and_then(|n| n.checked_add(overhead))
-                    .ok_or(Error::Rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureRevocationAccounting)))?;
+                    .ok_or(Error::rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureRevocationAccounting)))?;
                 let Some(mut prepaid) = crate::advanced::reserve_preparation_while(
                     session,
                     admitted,
@@ -298,7 +298,7 @@ pub(super) fn start_retained(
                     .and_then(|n| n.checked_add(overhead))
                     .and_then(|n| n.checked_add(competing_bytes))
                     .and_then(|n| n.checked_add(diagnostic_plan.preparation_bytes()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureOperationAccounting)))?;
+                    .ok_or(Error::rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureOperationAccounting)))?;
                 if actual > admitted {
                     drop(revocation);
                     drop(validation);
@@ -311,7 +311,7 @@ pub(super) fn start_retained(
                         .checked_sub(revocation_bytes)
                         .and_then(|n| n.checked_sub(overhead))
                         .and_then(|n| n.checked_sub(competing_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureRevocationAccounting)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureRevocationAccounting)))?;
                     continue;
                 }
                 prepaid.release(admitted - actual);

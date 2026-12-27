@@ -109,7 +109,7 @@ impl Admission {
         candidate: ResourceCandidate,
     ) -> Result<()> {
         if self.pending {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionPreparationChanged,
             )));
         }
@@ -119,7 +119,7 @@ impl Admission {
             {
                 match self.frames.policy_mut() {
                     KeyPolicy::Pair(pair) => pair.prepared.attach_observation(candidate),
-                    _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AdmissionPreparationChanged,
                     ))),
                 }
@@ -127,7 +127,7 @@ impl Admission {
             ResourceCandidate::Read(candidate) if self.reading_attributes() => self
                 .frames
                 .read_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributeFrameAbsent,
                 )))?
                 .attach(candidate),
@@ -135,12 +135,12 @@ impl Admission {
                 let SearchAcceptance::Preparing { rv, count, need } =
                     self.frames.search().native.acceptance
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::SearchPreparationChanged,
                     )));
                 };
                 if need != candidate.need() {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::SearchPreparationChanged,
                     )));
                 }
@@ -149,7 +149,7 @@ impl Admission {
                     SearchAcceptance::Prepared { rv, count };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionPreparationChanged,
             ))),
         }
@@ -195,7 +195,7 @@ impl Admission {
             Stage::Generate => Ok(self
                 .generation
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::GenerationOwnerAbsent,
                 )))?
                 .function()),
@@ -208,7 +208,7 @@ impl Admission {
             | Stage::History
             | Stage::Allowed
             | Stage::Properties => Ok("C_GetAttributeValue"),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionNotActive,
             ))),
         }
@@ -227,7 +227,7 @@ impl Admission {
         };
         if pair.private {
             if pair.public_handle == self.found[0] {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::GeneratedPairHandles,
                 )));
             }

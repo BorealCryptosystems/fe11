@@ -9,8 +9,12 @@ mod visit;
 
 /// Per-identity activity. The short state lock is never held across native calls.
 /// Owned permits can retain key activity between explicit async completions.
-#[derive(Default)]
-pub(crate) struct Activity(Arc<Mutex<ActivityState>>, Arc<Wake>);
+pub(crate) struct Activity(
+    Arc<Mutex<ActivityState>>,
+    Arc<Wake>,
+    Option<crate::OwnerId>,
+    Arc<crate::owners::Index>,
+);
 #[derive(Default)]
 struct ActivityState {
     readers: usize,
@@ -46,6 +50,7 @@ pub(crate) struct PreparedReader {
 }
 
 pub(crate) struct ReadPermit {
+    _holder: Option<crate::owners::Lease>,
     activity: Arc<Activity>,
     owner: Option<u64>,
 }
@@ -55,6 +60,7 @@ impl ReadPermit {
     }
 }
 pub(crate) struct WritePermit {
+    _holder: Option<crate::owners::Lease>,
     activity: Arc<Activity>,
     was_panicking: bool,
 }
@@ -77,7 +83,7 @@ impl PreparedReader {
         retained: &mut Option<ReadPermit>,
     ) -> Result<()> {
         if retained.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectReaderSlotAlreadyOccupied,
             )));
         }
@@ -95,11 +101,18 @@ impl PreparedReader {
                     return Err(Error::Poisoned);
                 }
                 if state.writer {
-                    return Ok(Attempt::Occupied(crate::BusyReason::ReferenceRegistry(
-                        crate::ReferenceRegistryBusy::ObjectMutation,
-                    )));
+                    return Ok(Attempt::Occupied(
+                        crate::BusyReason::ReferenceRegistry(
+                            crate::ReferenceRegistryBusy::ObjectMutation,
+                        ),
+                        crate::owners::scope::conflict(
+                            &self.activity.3,
+                            crate::OwnerCategory::Reference,
+                            self.activity.2,
+                        ),
+                    ));
                 }
-                let readers = state.readers.checked_add(1).ok_or(Error::Rejected(
+                let readers = state.readers.checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::ObjectActivityCount,
                     ),
@@ -108,16 +121,23 @@ impl PreparedReader {
                     .owned
                     .iter_mut()
                     .find(|owner| owner.uid == self.uid && owner.preparations != 0)
-                    .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                    .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::ObjectActivityOwner,
                     )))?;
-                owner.readers = owner.readers.checked_add(1).ok_or(Error::Rejected(
+                owner.readers = owner.readers.checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::ObjectActivityCount,
                     ),
                 ))?;
                 state.readers = readers;
                 Ok(Attempt::Acquired(ReadPermit {
+                    _holder: crate::owners::scope::watch(
+                        &self.activity.3,
+                        crate::OwnerCategory::Reference,
+                        crate::OwnerState::Occupied,
+                        self.activity.2,
+                        false,
+                    ),
                     activity: self.activity.clone(),
                     owner: Some(self.uid),
                 }))
@@ -164,7 +184,7 @@ impl PreparedReader {
                 .context_wake
                 .as_ref()
                 .and_then(Weak::upgrade)
-                .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ActivityContextNotifierAbsent,
                 )))?
         };
@@ -192,14 +212,21 @@ impl PreparedReader {
                         .iter()
                         .any(|owner| owner.uid == self.uid && owner.transferred_writers != 0))
             {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 )));
             }
             if state.writer {
-                return Ok(Attempt::Occupied(crate::BusyReason::ReferenceRegistry(
-                    crate::ReferenceRegistryBusy::ObjectMutation,
-                )));
+                return Ok(Attempt::Occupied(
+                    crate::BusyReason::ReferenceRegistry(
+                        crate::ReferenceRegistryBusy::ObjectMutation,
+                    ),
+                    crate::owners::scope::conflict(
+                        &self.activity.3,
+                        crate::OwnerCategory::Reference,
+                        self.activity.2,
+                    ),
+                ));
             }
             Ok(Attempt::Acquired(()))
         })
@@ -239,6 +266,7 @@ impl Drop for PreparedReader {
 /// Additional attribution for an already-held exclusive writer. Only a live
 /// writer capability may grant this permit; an object handle alone cannot.
 pub(crate) struct TransferredWritePermit {
+    _holder: Option<crate::owners::Lease>,
     activity: Arc<Activity>,
     owner: u64,
     was_panicking: bool,
@@ -246,13 +274,13 @@ pub(crate) struct TransferredWritePermit {
 impl PreparedReader {
     fn transfer_writer(&self, activity: &Arc<Activity>) -> Result<TransferredWritePermit> {
         if !Arc::ptr_eq(&self.activity, activity) {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ForeignWriterTransferActivity,
             )));
         }
         let mut state = activity.0.lock().map_err(|_| Error::Poisoned)?;
         if state.poisoned || !state.writer || state.readers != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::WriterTransferState,
             )));
         }
@@ -260,17 +288,24 @@ impl PreparedReader {
             .owned
             .iter_mut()
             .find(|owner| owner.uid == self.uid && owner.preparations != 0)
-            .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::WriterTransferAttributionAbsent,
             )))?;
         owner.transferred_writers =
             owner
                 .transferred_writers
                 .checked_add(1)
-                .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::WriterTransferCount,
                 )))?;
         Ok(TransferredWritePermit {
+            _holder: crate::owners::scope::watch(
+                &activity.3,
+                crate::OwnerCategory::Reference,
+                crate::OwnerState::Occupied,
+                activity.2,
+                false,
+            ),
             activity: activity.clone(),
             owner: self.uid,
             was_panicking: std::thread::panicking(),
@@ -334,13 +369,13 @@ impl WritePermit {
 
     pub(crate) fn bind_owner(&mut self, uid: u64) -> Result<()> {
         if uid == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectActivityOwner,
             )));
         }
         let mut state = self.activity.0.lock().map_err(|_| Error::Poisoned)?;
         if state.poisoned || !state.writer || state.readers != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectWriteOwnershipState,
             )));
         }
@@ -348,7 +383,7 @@ impl WritePermit {
             None => state.owned_writer = Some((uid, 1)),
             Some((owner, 1)) if owner == uid => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ForeignOrBorrowedObjectWriter,
                 )))
             }
@@ -373,7 +408,7 @@ impl ReadPermit {
                     permit.owner == Some(uid) && Arc::ptr_eq(&permit.activity, activity)
                 })
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::PreparedKeyReaderAbsent,
             )))?;
         {
@@ -388,7 +423,7 @@ impl ReadPermit {
                     .iter()
                     .any(|owner| owner.uid == uid && owner.readers != 0)
             {
-                return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::PreparedKeyReaderAttributionLost,
                 )));
             }
@@ -405,11 +440,11 @@ impl ReadPermit {
             return Err(Error::Poisoned);
         }
         if state.writer {
-            return Err(Error::Busy(crate::BusyReason::ReferenceRegistry(
+            return Err(Error::busy(crate::BusyReason::ReferenceRegistry(
                 crate::ReferenceRegistryBusy::ObjectMutation,
             )));
         }
-        let readers = state.readers.checked_add(1).ok_or(Error::Rejected(
+        let readers = state.readers.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectActivityCount,
             ),
@@ -419,10 +454,10 @@ impl ReadPermit {
                 .owned
                 .iter_mut()
                 .find(|owner| owner.uid == uid && owner.readers != 0)
-                .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ObjectActivityOwner,
                 )))?;
-            owner.readers = owner.readers.checked_add(1).ok_or(Error::Rejected(
+            owner.readers = owner.readers.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ObjectActivityCount,
                 ),
@@ -430,6 +465,13 @@ impl ReadPermit {
         }
         state.readers = readers;
         Ok(Self {
+            _holder: crate::owners::scope::watch(
+                &self.activity.3,
+                crate::OwnerCategory::Reference,
+                crate::OwnerState::Occupied,
+                self.activity.2,
+                false,
+            ),
             activity: self.activity.clone(),
             owner: self.owner,
         })
@@ -519,20 +561,26 @@ struct Entries<T> {
     broken: bool,
 }
 /// Short-lived registry lock; no native call or session wait is allowed while held.
-pub(crate) struct Registry<T>(Arc<Mutex<Entries<T>>>, Arc<Wake>);
+pub(crate) struct Registry<T>(
+    Arc<Mutex<Entries<T>>>,
+    Arc<Wake>,
+    Option<crate::OwnerId>,
+    Arc<crate::owners::Index>,
+);
 pub(crate) enum ControlledReference<T, R> {
     Acquired(Reservation<T>),
     Redirect(R),
 }
 impl<T> Clone for Registry<T> {
     fn clone(&self) -> Self {
-        Self(self.0.clone(), self.1.clone())
+        Self(self.0.clone(), self.1.clone(), self.2, self.3.clone())
     }
 }
 /// Credits and vector capacity acquired before a native effect. The permit owns
 /// the ledger, so it does not borrow State across native error classification.
 #[must_use = "hold the reservation until references have been published"]
 pub(crate) struct Reservation<T> {
+    diagnostic: Option<crate::owners::Lease>,
     close: Option<crate::managed::CloseParticipants>,
     registry: Arc<Mutex<Entries<T>>>,
     remaining: usize,
@@ -543,6 +591,7 @@ pub(crate) struct Reservation<T> {
 /// The last Arc has already become non-upgradeable when its fields are dropped.
 #[derive(Default)]
 pub(crate) struct ReferenceLifetime {
+    pub(crate) diagnostic: std::sync::OnceLock<crate::owners::Lease>,
     wake: Arc<Wake>,
     _close: Option<crate::managed::CloseParticipant>,
 }
@@ -564,7 +613,7 @@ impl<T> Registry<T> {
             && permit.remaining == count
     }
 
-    pub fn new(maximum: Option<usize>) -> Self {
+    pub fn new(index: Arc<crate::owners::Index>, maximum: Option<usize>) -> Self {
         Self(
             Arc::new(Mutex::new(Entries {
                 maximum,
@@ -573,6 +622,8 @@ impl<T> Registry<T> {
                 broken: false,
             })),
             Arc::new(Wake::default()),
+            crate::OwnerId::new(),
+            index,
         )
     }
     /// Share only the wake channel, without keeping the registry lock alive.
@@ -596,7 +647,7 @@ impl<T> Registry<T> {
             }
             // No other owner's release can satisfy an intrinsically larger request.
             if state.maximum.is_some_and(|maximum| n > maximum) {
-                return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ReferenceQuotaExceeded,
                 )));
             }
@@ -609,7 +660,7 @@ impl<T> Registry<T> {
                 Attempt::Acquired(reservation) => {
                     Attempt::Acquired(ControlledReference::Acquired(reservation))
                 }
-                Attempt::Occupied(reason) => Attempt::Occupied(reason),
+                Attempt::Occupied(reason, evidence) => Attempt::Occupied(reason, evidence),
             })
         })
     }
@@ -618,8 +669,9 @@ impl<T> Registry<T> {
         if state.broken {
             return Err(Error::Poisoned);
         }
+        let sample = crate::owners::scope::Sample::begin(&self.3, crate::OwnerCategory::Reference);
         state.items.retain(|w| w.strong_count() > 0);
-        let reserved = state.reserved.checked_add(n).ok_or(Error::Rejected(
+        let reserved = state.reserved.checked_add(n).ok_or(Error::rejected(
             crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ReferenceCountOverflow,
             ),
@@ -628,22 +680,30 @@ impl<T> Registry<T> {
             .items
             .len()
             .checked_add(reserved)
-            .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ReferenceCountOverflow,
             )))?;
         if state.maximum.is_some_and(|maximum| total > maximum) {
-            return Ok(Attempt::Occupied(crate::BusyReason::ReferenceRegistry(
-                crate::ReferenceRegistryBusy::ReferenceQuotaExceeded,
-            )));
+            return Ok(Attempt::Occupied(
+                crate::BusyReason::ReferenceRegistry(
+                    crate::ReferenceRegistryBusy::ReferenceQuotaExceeded,
+                ),
+                sample.pressure(crate::OwnerScope::Account, self.2),
+            ));
         }
         // All outstanding permits must fit, not just this caller's n entries.
         state.items.try_reserve(reserved).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ReferenceAllocation,
             ))
         })?;
         state.reserved = reserved;
         Ok(Attempt::Acquired(Reservation {
+            diagnostic: if n == 0 {
+                None
+            } else {
+                Some(self.3.reserve_references(self.2, n))
+            },
             close: None,
             registry: self.0.clone(),
             remaining: n,
@@ -670,7 +730,7 @@ impl<T> Registry<T> {
         // Both buffers belong to this single preparation attempt. Never clear
         // an earlier snapshot while the caller holds session access.
         if !destination.is_empty() || !rejected.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::RevocationSnapshotAlreadyPopulated,
             )));
         }
@@ -705,7 +765,7 @@ impl<T> Registry<T> {
         state.items.retain(|w| w.strong_count() > 0);
         let mut live = Vec::new();
         live.try_reserve_exact(state.items.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::LiveReferenceAllocation,
             ))
         })?;
@@ -722,7 +782,7 @@ impl<T> Reservation<T> {
         &mut self,
         payload: &mut crate::symmetric::memory::Credit,
     ) -> Result<()> {
-        let activities = self.activity_credit.as_mut().ok_or(Error::Rejected(
+        let activities = self.activity_credit.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ReferenceActivityPreparationAbsent,
             ),
@@ -739,7 +799,7 @@ impl<T> Reservation<T> {
         credit: crate::symmetric::memory::Credit,
     ) -> Result<()> {
         if self.activity_credit.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ReferenceActivityPreparationAlreadyPresent,
             )));
         }
@@ -752,7 +812,7 @@ impl<T> Reservation<T> {
     ) -> Result<crate::symmetric::memory::Credit> {
         self.activity_credit
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ReferenceActivityPreparationAbsent,
             )))?
             .split(bytes)
@@ -762,7 +822,7 @@ impl<T> Reservation<T> {
         participants: crate::managed::CloseParticipants,
     ) -> Result<()> {
         if self.close.is_some() || participants.remaining() != self.remaining {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ForeignOrExhaustedReferenceReservation,
             )));
         }
@@ -773,6 +833,7 @@ impl<T> Reservation<T> {
     /// This lifetime only notifies reference waiters when it is released.
     pub(crate) fn known_reference_lifetime(&self) -> ReferenceLifetime {
         ReferenceLifetime {
+            diagnostic: Default::default(),
             wake: self.wake.clone(),
             _close: None,
         }
@@ -791,7 +852,7 @@ impl<T> Reservation<T> {
             Some(
                 self.close
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                    .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::UnknownCreatorCapacityNotPrepared,
                     )))?
                     .take()?,
@@ -800,14 +861,20 @@ impl<T> Reservation<T> {
             None
         };
         Ok(ReferenceLifetime {
+            diagnostic: Default::default(),
             wake: self.wake.clone(),
             _close: close,
         })
     }
-
-    pub fn insert(&mut self, registry: &Registry<T>, value: &Arc<T>) -> Result<()> {
+}
+impl Reservation<crate::managed::NativeIdentity> {
+    pub fn insert(
+        &mut self,
+        registry: &Registry<crate::managed::NativeIdentity>,
+        value: &Arc<crate::managed::NativeIdentity>,
+    ) -> Result<()> {
         if !Arc::ptr_eq(&self.registry, &registry.0) || self.remaining == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ForeignOrExhaustedReferenceReservation,
             )));
         }
@@ -819,6 +886,15 @@ impl<T> Reservation<T> {
         state.items.push(Arc::downgrade(value));
         state.reserved -= 1;
         self.remaining -= 1;
+        // The previously unpublished reference takes exactly one unit
+        // from this reservation, under the same registry lock as insert.
+        if let Some(reservation) = &mut self.diagnostic {
+            let holder = reservation.publish_reference(self.remaining);
+            let _ = value._reference_lifetime.diagnostic.set(holder);
+        }
+        if self.remaining == 0 {
+            self.diagnostic = None;
+        }
         Ok(())
     }
 }

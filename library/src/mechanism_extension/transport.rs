@@ -91,7 +91,7 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
         .and_then(|n| n.checked_add(SessionFrame::<'_, Wrap>::allocation_bytes()))
         .and_then(|n| n.checked_add(capacity))
         .and_then(|n| n.checked_add(CompletionStorage::allocation_bytes()))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::WrapStorageAccounting,
             ),
@@ -120,7 +120,7 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
                     .transpose()?
                     .unwrap_or(0),
             )
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::WrapRevocationStorageAccounting,
                 ),
@@ -139,7 +139,7 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
                 authentication,
                 &progress,
                 |overhead| {
-                    let mut required = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let mut required = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::MechanismExtensions(
                             crate::MechanismExtensionsRejection::WrapAggregateStorageAccounting,
                         ),
@@ -166,7 +166,7 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
                         // session frame. Keep both credits until native ownership ends.
                         let enclosing = (size_of::<Wrap>() - size_of::<OwnedGraph>())
                             .checked_add(SessionFrame::<'_, Wrap>::allocation_bytes())
-                            .ok_or(Error::Rejected(
+                            .ok_or(Error::rejected(
                                 crate::RejectionReason::MechanismExtensions(
                                     crate::MechanismExtensionsRejection::WrapFrameStorageAccounting,
                                 ),
@@ -178,7 +178,7 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
                             .and_then(|n| n.checked_add(revocation_bytes))
                             .and_then(|n| n.checked_add(overhead))
                             .and_then(|n| n.checked_add(CompletionStorage::allocation_bytes()))
-                            .ok_or(Error::Rejected(
+                            .ok_or(Error::rejected(
                                 crate::RejectionReason::MechanismExtensions(
                                     crate::MechanismExtensionsRejection::WrapStorageAccounting,
                                 ),
@@ -328,23 +328,18 @@ pub(crate) fn wrap_with_fixed_prefix<'a>(
             .map_err(|cause| operation::effect(cause, mutates));
         if !unchanged || overflow {
             let cause = if overflow {
-                Error::Rejected(crate::RejectionReason::KeyTransport(
+                Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::WrappedOutputExceedsCapacity,
                 ))
             } else {
-                Error::Rejected(crate::RejectionReason::MechanismExtensions(
+                Error::rejected(crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::WrapNativeInputChanged,
                 ))
             };
             if completed && rv == CKR_BUFFER_TOO_SMALL {
                 // Keep the returned scalar as an untrusted observation while
                 // retaining the integrity failure and the frame's quarantine.
-                return Err(diagnostic.output_failure(
-                    rv,
-                    observed_length as u64,
-                    capacity,
-                    cause,
-                ));
+                return Err(diagnostic.output_failure(rv, observed_length as u64, capacity, cause));
             }
             return Err(diagnostic.boundary_failure(rv, cause));
         }
@@ -404,7 +399,7 @@ impl CreationInput<'_> {
         match self {
             Self::Unwrap(bytes) | Self::Decapsulate(bytes) => {
                 bounds::ck_length(bytes.len())?;
-                bytes.len().checked_mul(2).ok_or(Error::Rejected(
+                bytes.len().checked_mul(2).ok_or(Error::rejected(
                     crate::RejectionReason::MechanismExtensions(
                         crate::MechanismExtensionsRejection::TransportInputAccounting,
                     ),
@@ -571,7 +566,7 @@ impl KeyCreation {
         OwnedGraph::recipe_bytes(request.parameters.recipe())?
             .checked_add(Self::frame_bytes())
             .and_then(|n| n.checked_add(bytes))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::KeyTransportStorageAccounting,
                 ),
@@ -680,7 +675,7 @@ impl KeyCreation {
                     // Preserve the returned scalar even when an independent
                     // input-integrity failure quarantines the native frame.
                     let local = (!unchanged).then(|| {
-                        Error::Rejected(crate::RejectionReason::MechanismExtensions(
+                        Error::rejected(crate::RejectionReason::MechanismExtensions(
                             crate::MechanismExtensionsRejection::KeyTransportNativeInputOrOutputCapacityViolation,
                         ))
                     });
@@ -695,7 +690,7 @@ impl KeyCreation {
             }
             if !unchanged || overflow {
                 return Err(cleanup.mark_remaining(diagnostic.boundary_failure(rv,
-                    Error::Rejected(
+                    Error::rejected(
                         crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::KeyTransportNativeInputOrOutputCapacityViolation),
                     ),
                 )));
@@ -708,7 +703,7 @@ impl KeyCreation {
                 if let Some(aliases) = aliases {
                     drop(aliases.arm());
                 }
-                return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+                return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                     crate::RejectionReason::MechanismExtensions(
                         crate::MechanismExtensionsRejection::KeyTransportReturnedSourceHandle,
                     ),
@@ -717,7 +712,7 @@ impl KeyCreation {
             for (source, aliases) in secondary_aliases.into_iter().flatten() {
                 if data.handle == source {
                     drop(aliases.arm());
-                    return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+                    return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                         crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::KeyTransportReturnedAuxiliarySourceHandle),
                     ))));
                 }

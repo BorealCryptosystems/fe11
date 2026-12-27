@@ -69,7 +69,7 @@ impl State {
     /// This local transition never admits or invokes a new native operation.
     fn returned_waiter(&mut self, mode: EventMode) -> Result<bool> {
         if self.waiter != Waiter::Issued(mode) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SlotEventOwnerState,
             )));
         }
@@ -132,7 +132,7 @@ impl EventRegistry {
         wake: &Arc<crate::admission_wait::ContextWakes>,
     ) -> Result<()> {
         self.admission.set(Arc::downgrade(wake)).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SlotEventAdmissionAlreadyBound,
             ))
         })
@@ -142,7 +142,7 @@ impl EventRegistry {
     pub(crate) fn reserve_successor(&self) -> Result<super::image_reservation::Successor> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if self.successor_published.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::RuntimeSuccessorAlreadyPublished,
             )));
         }
@@ -155,7 +155,7 @@ impl EventRegistry {
             self.release_if_complete(&mut state)?;
         }
         if matches!(state.lifecycle, Lifecycle::FinalizationPublicationFailed(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleIdentityReservationAbsent,
             )));
         }
@@ -165,7 +165,7 @@ impl EventRegistry {
                 Lifecycle::FinalizationIssued | Lifecycle::FinalizationPending
             )
         {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::RuntimeWaiterOrFinalizationUnresolved,
             )));
         }
@@ -175,7 +175,7 @@ impl EventRegistry {
             // leases already compare generation, so an old Drop cannot erase B.
             if let Some(identity) = self.identity {
                 if !super::release_file(identity) {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                    return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::PredecessorFileReservationAbsent,
                     )));
                 }
@@ -194,17 +194,17 @@ impl EventRegistry {
 
     pub(crate) fn check_preparation(&self) -> Result<()> {
         if self.source.load(Ordering::Acquire) != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::DifferentSlotEventSourceSelected,
             )));
         }
         if self.preparation_closed.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SlotEventAdmissionClosed,
             )));
         }
         if self.preparation_active.load(Ordering::Acquire) {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SlotEventRequestActive,
             )));
         }
@@ -213,7 +213,7 @@ impl EventRegistry {
 
     pub(crate) fn check_logout_admission(&self) -> Result<()> {
         if self.completion_unproven.load(Ordering::Acquire) {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SlotEventCompletionUnproven,
             )));
         }
@@ -226,7 +226,7 @@ impl EventRegistry {
         self.check_logout_admission()?;
         let state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if !state.lifecycle.admits_events() || state.waiter == Waiter::Uncertain {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SlotEventLifecycleUnresolved,
             )));
         }
@@ -274,7 +274,7 @@ impl EventRegistry {
     pub(crate) fn select_source(&self, source: Option<crate::module::ClientId>) -> Result<()> {
         let state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if !state.lifecycle.admits_events() || state.waiter != Waiter::Idle {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SlotEventSourceInUse,
             )));
         }
@@ -294,17 +294,17 @@ impl EventRegistry {
     ) -> Result<EventLease> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if self.source.load(Ordering::Acquire) != source.map_or(0, |id| id.value()) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::DifferentSlotEventSourceSelected,
             )));
         }
         if !state.lifecycle.admits_events() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SlotEventAdmissionClosed,
             )));
         }
         if state.waiter != Waiter::Idle {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SlotEventRequestActive,
             )));
         }
@@ -348,18 +348,18 @@ impl EventRegistry {
                 | Lifecycle::FinalizationPublicationFailed(_)
         ) || state.lifecycle == Lifecycle::Withdrawn && !recovery
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleFinalizationState,
             )));
         }
         match state.waiter {
             Waiter::Issued(EventMode::Poll) => {
-                return Err(Error::Busy(crate::BusyReason::NativeExecution(
+                return Err(Error::busy(crate::BusyReason::NativeExecution(
                     crate::NativeExecutionBusy::SlotEventPolling,
                 )));
             }
             Waiter::Uncertain => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::SlotEventCompletionUnproven,
                 )));
             }
@@ -374,7 +374,7 @@ impl EventRegistry {
                 .identity
                 .is_some_and(|identity| !super::contains_file(identity))
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleIdentityReservationAbsent,
             )));
         }
@@ -392,7 +392,7 @@ impl EventRegistry {
         {
             let state = self.state.lock().unwrap_or_else(|error| error.into_inner());
             if state.lifecycle != Lifecycle::Finalizing {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::ModuleFinalizationDispatchState,
                 )));
             }
@@ -412,7 +412,7 @@ impl EventRegistry {
     pub(super) fn abort_finalize(&self) -> Result<()> {
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         if state.lifecycle != Lifecycle::Finalizing {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleFinalizationAbortState,
             )));
         }
@@ -433,7 +433,7 @@ impl EventRegistry {
             && state.lifecycle != returned
             && state.lifecycle != Lifecycle::FinalizationPublicationFailed(code)
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleFinalizationReturnState,
             )));
         }
@@ -474,7 +474,7 @@ impl EventRegistry {
                 // The last waiter can publish this failure after Finalize's
                 // own receipt. Keep the same observable failure in both paths.
                 state.lifecycle = Lifecycle::FinalizationPublicationFailed(fe11_sys::CKR_OK);
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::ModuleIdentityReservationAbsent,
                 )));
             }
@@ -527,7 +527,7 @@ impl EventLease {
     /// True means our Finalize was issued; it does not assert its success.
     pub(crate) fn finish(&mut self, rv: fe11_sys::CK_RV) -> Result<bool> {
         if self.phase != LeasePhase::NativeReturned {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SlotEventNativeReturnUnproven,
             )));
         }

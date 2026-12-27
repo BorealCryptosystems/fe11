@@ -4,7 +4,7 @@ use super::{Function, Limits, Reader, Writer};
 use crate::{Error, NativeMessageRejection, Result};
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::MessageRecord(
+    Error::rejected(crate::RejectionReason::MessageRecord(
         crate::MessageRecordRejection::MessageRefusalRepresentation,
     ))
 }

@@ -47,7 +47,7 @@ impl KeyProfile {
             2 => Ok(Self::Aes128),
             3 => Ok(Self::Aes192),
             4 => Ok(Self::Aes256),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordKeyProfile,
             ))),
         }
@@ -77,7 +77,7 @@ impl OutputProfile {
         produced: usize,
         terminal: bool,
     ) -> Result<super::OutputStorage> {
-        let remaining = capacity.checked_sub(produced).ok_or(Error::Rejected(
+        let remaining = capacity.checked_sub(produced).ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordOutputBounds,
             ),
@@ -103,7 +103,7 @@ impl OutputProfile {
             2 => Self::SizeReported,
             3 => Self::TooSmall,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRecordOutputProfile,
                 )))
             }
@@ -112,7 +112,7 @@ impl OutputProfile {
     }
     fn wire(self, key: u8) -> Result<u8> {
         if !(0..=4).contains(&key) {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherCheckpointKeyProfile,
             )));
         }
@@ -143,7 +143,7 @@ impl Direction {
         match family {
             Family::CipherEncrypt => Ok(Self::Encrypt),
             Family::CipherDecrypt => Ok(Self::Decrypt),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordFamily,
             ))),
         }
@@ -189,11 +189,11 @@ pub(in crate::advanced) fn validate(
             && parameters::is_aead(d.mechanism)
             && key_profile != KeyProfile::NativeSecret
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherRecordDescriptor,
         )));
     }
-    let m = messages.iter().next().ok_or(Error::Rejected(
+    let m = messages.iter().next().ok_or(Error::rejected(
         crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherRecordMessageAbsent,
         ),
@@ -205,7 +205,7 @@ pub(in crate::advanced) fn validate(
         || p.digest_extension.is_some()
         || p.signature.is_some()
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::DigestOidOnNonDigestOwner,
         )));
     }
@@ -239,7 +239,7 @@ pub(in crate::advanced) fn validate(
                 || p.aad.is_some()
                 || p.tag_bits != 0)
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherRecordParameters,
         )));
     }
@@ -249,13 +249,13 @@ pub(in crate::advanced) fn validate(
     let mut consumed = 0usize;
     for (index, part) in m.fragments.iter().enumerate() {
         let length = part?.len();
-        input = input.checked_add(length).ok_or(Error::Rejected(
+        input = input.checked_add(length).ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordInputOverflow,
             ),
         ))?;
         if index < m.next_fragment {
-            consumed = consumed.checked_add(length).ok_or(Error::Rejected(
+            consumed = consumed.checked_add(length).ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRecordOffsetOverflow,
                 ),
@@ -269,7 +269,7 @@ pub(in crate::advanced) fn validate(
             0
         }
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherCheckpointRetainsConsumedInput,
         )));
     }
@@ -279,17 +279,17 @@ pub(in crate::advanced) fn validate(
         .checked_sub(d.input.progress.delivered_bytes)
         != Some(m.produced as u128)
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherRetainedOutputCounters,
         )));
     }
     if !d.input.incremental {
         consumed = usize::try_from(d.input.progress.input_bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::CipherContinuation(
+            Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherCompleteInputCounterWidth,
             ))
         })?;
-        input = input.checked_add(consumed).ok_or(Error::Rejected(
+        input = input.checked_add(consumed).ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherCompleteInputSizeOverflow,
             ),
@@ -303,14 +303,14 @@ pub(in crate::advanced) fn validate(
     let produced_prefix_bound = match selection {
         Selection::Aead(p, _) if !direction.decrypts() => consumed
             .checked_add(p.tag_bits()?.div_ceil(8) as usize)
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::AeadRetainedPrefixLengthOverflow,
             )))?,
         _ => consumed,
     };
     profile.storage(d.size, m.produced, terminal)?;
     if profile.waiting() {
-        let required = m.expected.checked_sub(m.produced).ok_or(Error::Rejected(
+        let required = m.expected.checked_sub(m.produced).ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordOutputBounds,
             ),
@@ -326,7 +326,7 @@ pub(in crate::advanced) fn validate(
         || matches!(profile, OutputProfile::Query | OutputProfile::SizeReported)
             && d.size != m.produced
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherRecordOutputBounds,
         )));
     }
@@ -346,7 +346,7 @@ pub(in crate::advanced) fn validate(
                 && direction.decrypts()
                 && d.input.progress.delivered_bytes != 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherStreamCheckpointProgression,
             )));
         }
@@ -373,13 +373,13 @@ pub(in crate::advanced) fn validate(
                 d.cipher_options,
             )?
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherTerminalProgression,
             )));
         }
     } else {
         if m.state != MessageState::Engaged {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordProgression,
             )));
         }
@@ -411,7 +411,7 @@ pub(in crate::advanced) fn validate(
                                 input
                             }) => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRecordNextFunctionOrFragment,
                 )))
             }
@@ -430,12 +430,12 @@ pub(in crate::advanced) fn validate(
                 observed.is_some()
             }
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordValidationCorrelation,
             )));
         }
     } else if terminal {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherTerminalObservationAbsent,
         )));
     }
@@ -450,7 +450,7 @@ impl CipherOperation {
             || self.frame.output.is_none()
             || !self.frame.unchanged()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherContinuationUnavailable,
             )));
         }
@@ -477,7 +477,7 @@ impl CipherOperation {
                 Ok(OutputProfile::TooSmall)
             }
             Stage::Waiting { .. } => {
-                Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherSizeResultCode,
                 )))
             }
@@ -545,7 +545,7 @@ impl CipherOperation {
                 nonce: Some(self.frame.parameters.expected_iv_bytes()),
                 aad: self.frame.parameters.aad(),
                 tag_bits: u32::try_from(self.frame.parameters.tag_bits()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::RecordTagWidth,
                     ))
                 })?,
@@ -576,7 +576,7 @@ impl CipherOperation {
                 Some(request) => self
                     .used
                     .checked_add(request.required)
-                    .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherCapturedRequiredCapacityOverflow,
                     )))?,
                 None if self.input.incremental
@@ -586,7 +586,7 @@ impl CipherOperation {
                 }
                 None => self.frame.maximum,
             },
-            result: output.as_slice().get(..self.used).ok_or(Error::Rejected(
+            result: output.as_slice().get(..self.used).ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRetainedOutputRange,
                 ),
@@ -610,7 +610,7 @@ impl CipherOperation {
         bound: &mut restoration_keys::BoundKeys,
     ) -> Result<()> {
         if keys.authentication.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherHasNoAuthenticationKeyRole,
             )));
         }
@@ -633,7 +633,7 @@ impl CipherOperation {
                 bound.encryption = Some(lease);
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRestorationKeyPresenceMismatch,
                 )))
             }
@@ -680,12 +680,12 @@ impl<'a> RecordPlan<'a> {
         pending: bool,
     ) -> Result<Self> {
         if pending {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::NativeCipherAsynchronousModeUnavailable,
             )));
         }
         let direction = Direction::from_family(descriptor.family)?;
-        let message = messages.iter().next().ok_or(Error::Rejected(
+        let message = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordMessageAbsent,
             ),
@@ -795,13 +795,13 @@ impl PreparedCheckpoint {
     ) -> Result<Self> {
         frame
             .parameters
-            .restore_generated_iv(m.params.nonce.ok_or(Error::Rejected(
+            .restore_generated_iv(m.params.nonce.ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRecordIvAbsent,
                 ),
             ))?)?;
         if frame.parameters.options() != d.cipher_options {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherParameterFramingChangedOnRestoration,
             )));
         }
@@ -813,7 +813,7 @@ impl PreparedCheckpoint {
                 && selection.validates_output_interval()
                 && m.expected != frame.maximum
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherDestinationOutputCapacity,
             )));
         }
@@ -831,14 +831,14 @@ impl PreparedCheckpoint {
             (MessageRoute::Single, name) if name == direction.single() => OutputStep::Single,
             (MessageRoute::Multipart, name) if name == direction.update() => {
                 if m.next_fragment >= restored.frame.inputs.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherRestoredFragment,
                     )));
                 }
                 let offset = restored.frame.inputs[..m.next_fragment]
                     .iter()
                     .try_fold(0usize, |n, b| n.checked_add(b.as_slice().len()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherRestoredOffsetOverflow,
                     )))?;
                 OutputStep::Update {
@@ -848,7 +848,7 @@ impl PreparedCheckpoint {
             }
             (MessageRoute::Multipart, name) if name == direction.final_call() => OutputStep::Final,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRestoredFunction,
                 )))
             }
@@ -865,7 +865,7 @@ impl PreparedCheckpoint {
                     } else {
                         CKR_BUFFER_TOO_SMALL as u64
                     },
-                    required: m.expected.checked_sub(m.produced).ok_or(Error::Rejected(
+                    required: m.expected.checked_sub(m.produced).ok_or(Error::rejected(
                         crate::RejectionReason::CipherContinuation(
                             crate::CipherContinuationRejection::CipherRestoredRequiredCapacity,
                         ),
@@ -873,7 +873,7 @@ impl PreparedCheckpoint {
                     previous_capacity: if profile == OutputProfile::SizeReported {
                         0
                     } else {
-                        d.size.checked_sub(m.produced).ok_or(Error::Rejected(
+                        d.size.checked_sub(m.produced).ok_or(Error::rejected(
                             crate::RejectionReason::CipherContinuation(
                                 crate::CipherContinuationRejection::CipherRestoredCapacityOffset,
                             ),
@@ -901,7 +901,7 @@ impl PreparedCheckpoint {
                 frame.check_contract(contract)?
             }
             (parameters::Frame::Extension(_), None) | (_, Some(_)) => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CipherReconstructedDeclarationAbsentOrUnexpected),
                 ))
             }

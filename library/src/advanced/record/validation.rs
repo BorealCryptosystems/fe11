@@ -35,13 +35,13 @@ fn observation_shape(function: Function, index: Option<usize>, limits: Limits) -
         | "C_SignRecover"
         | "C_VerifyRecover" => false,
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordValidationFunction,
             )))
         }
     };
     if indexed != index.is_some() || index.is_some_and(|n| n >= limits.messages) {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordValidationIndex,
         )));
     }
@@ -54,7 +54,7 @@ fn read_observation(reader: &mut Reader<'_>, limits: Limits) -> Result<Validatio
         .optional_u64()?
         .map(|n| {
             usize::try_from(n).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordValidationIndex,
                 ))
             })
@@ -103,18 +103,18 @@ impl<'a> ValidationRecord<'a> {
             return writer.u8(0);
         };
         if maximum == 0 || maximum - 1 > limits.messages || observations.len() > maximum {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordValidationCapacity,
             )));
         }
         writer.u8(1)?;
         writer.u32(u32::try_from(maximum).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordValidationWidth,
             ))
         })?)?;
         writer.u32(u32::try_from(observations.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordObservationWidth,
             ))
         })?)?;
@@ -139,7 +139,7 @@ impl<'a> ValidationRecord<'a> {
             0 => return Ok(None),
             1 => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordValidationMode,
                 )))
             }
@@ -148,7 +148,7 @@ impl<'a> ValidationRecord<'a> {
         // when the caller selects usize::MAX as its message ceiling.
         let maximum = reader.count(usize::MAX)?;
         if maximum == 0 || maximum - 1 > limits.messages {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordValidationCapacity,
             )));
         }

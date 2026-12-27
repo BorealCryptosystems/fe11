@@ -20,18 +20,18 @@ impl AllMatches {
     ) -> Result<Self> {
         let identity_bytes = count
             .checked_mul(NativeIdentity::allocation_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchIdentityStorageAccounting,
             )))?;
         let width = std::mem::size_of::<Arc<NativeIdentity>>()
             .checked_add(std::mem::size_of::<NativeObjectRef>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchResultStorageAccounting,
             )))?;
         let mut required = count
             .checked_mul(width)
             .and_then(|n| n.checked_add(identity_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchResultStorageAccounting,
             )))?;
         'prepare: loop {
@@ -41,12 +41,12 @@ impl AllMatches {
             let mut identities = Vec::<Arc<NativeIdentity>>::new();
             let mut objects = Vec::<NativeObjectRef>::new();
             identities.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchIdentityAllocation,
                 ))
             })?;
             objects.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchResultAllocation,
                 ))
             })?;
@@ -60,7 +60,7 @@ impl AllMatches {
                         .and_then(|m| n.checked_add(m))
                 })
                 .and_then(|n| n.checked_add(identity_bytes))
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchResultStorageAccounting,
                 )))?;
             if actual > required {
@@ -77,9 +77,12 @@ impl AllMatches {
             for _ in 0..count {
                 match NativeIdentity::prepare_discovery(session, stamp, &mut permit, &mut credit) {
                     Ok(identity) => identities.push(identity),
-                    Err(Error::Rejected(crate::RejectionReason::Authentication(
-                        crate::AuthenticationRejection::AuthenticationEpochChanged,
-                    ))) if epoch.is_none() => {
+                    Err(Error::Rejected(
+                        crate::RejectionReason::Authentication(
+                            crate::AuthenticationRejection::AuthenticationEpochChanged,
+                        ),
+                        _,
+                    )) if epoch.is_none() => {
                         // The native batch remains resident: retry only local
                         // preparation, never Find. Release every partial credit
                         // and reference before another admission can wait.
@@ -104,7 +107,7 @@ impl AllMatches {
             || self.identities.len() != count
             || self.objects.capacity() < count
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchPublicationIncomplete,
             )));
         }
@@ -121,7 +124,7 @@ impl AllMatches {
             .identities
             .capacity()
             .checked_mul(std::mem::size_of::<Arc<NativeIdentity>>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchResultStorageAccounting,
             )))?;
         drop(self.identities);

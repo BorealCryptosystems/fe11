@@ -22,7 +22,9 @@ fn refusal<T>(
     expected: ExternalExecutionRejection,
 ) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(RejectionReason::ExternalExecution(actual))) if actual == expected => {
+        Err(Error::Rejected(RejectionReason::ExternalExecution(actual), _))
+            if actual == expected =>
+        {
             Ok(())
         }
         Err(error) => Err(error.into()),
@@ -122,9 +124,10 @@ fn object(
         let before_a = a.module().call_counts()?;
         let before_b = b.module().call_counts()?;
         match receiver.destroy_native_object(native) {
-            Err(Error::Rejected(RejectionReason::ObjectReferences(
-                ObjectReferencesRejection::ForeignNativeObject,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::ObjectReferences(ObjectReferencesRejection::ForeignNativeObject),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(()) => return Err(Failure::Oracle("foreign_native_object_destroyed")),
         }

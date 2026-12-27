@@ -61,7 +61,7 @@ impl Shell {
         let candidate =
             shell
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::OperationShellAbsent,
                 )))?;
         let lease = super::lease::TokenLease::new_retained(admission, &mut candidate.identity)?;
@@ -86,7 +86,7 @@ pub(crate) fn reserve_new_with_progress(
     bytes: usize,
     progress: &crate::session::AdmissionProgress,
 ) -> Result<Credit> {
-    reserve_new_while(session, bytes, progress, || Ok(true))?.ok_or(Error::Rejected(
+    reserve_new_while(session, bytes, progress, || Ok(true))?.ok_or(Error::rejected(
         crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::UnchangingPreparationWasInvalidated,
         ),
@@ -106,7 +106,7 @@ pub(crate) fn reserve_new_at_epoch(
         crate::session::recovery::observations::context(session, Some(epoch), epoch)?;
         Ok(true)
     })?
-    .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+    .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
         crate::OperationOwnershipRejection::UnchangingPreparationWasInvalidated,
     )))
 }
@@ -142,7 +142,7 @@ pub(crate) fn reserve_new_while_in(
     current: impl Fn() -> Result<bool>,
 ) -> Result<Option<Credit>> {
     if !budget.same_account(&session.inner.symmetric_budget) {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignPreparationBudget,
         )));
     }
@@ -179,7 +179,7 @@ pub(crate) fn reserve_new_while_in(
                         // This branch is reached only after the reserve failed
                         // for lack of free bytes. Session occupancy by itself
                         // did not refuse the initializer.
-                        return Err(Error::Busy(crate::BusyReason::MemoryAccounting(
+                        return Err(Error::busy(crate::BusyReason::MemoryAccounting(
                             crate::MemoryAccountingBusy::SymmetricByteBudget,
                         )));
                     }

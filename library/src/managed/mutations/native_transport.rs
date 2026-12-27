@@ -22,15 +22,17 @@ impl Session {
         request: ExtensionRequest<'_>,
         capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
-        crate::mechanism_extension::transport::wrap(
+        (crate::mechanism_extension::transport::wrap(
             self,
             request,
             key,
             target,
             capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Unwrap with the exact caller template and an explicit ABI declaration.
@@ -46,6 +48,7 @@ impl Session {
         class: ManagedClass,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeUnwrappedObject>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.unwrap_key_with_sources(
             key,
@@ -113,13 +116,13 @@ impl Session {
             .prepared_allocation_bytes()?
             .checked_add(KeyCreation::allocation_bytes(&parameters, input)?)
             .and_then(|n| n.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting,
                 ),
             ))?;
         if mutates && key.is_none() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::MutatingKeyTransportRequiresARetainedKey,
                 ),
@@ -187,7 +190,7 @@ impl Session {
                     let admitted = required
                         .checked_add(overhead)
                         .and_then(|n| n.checked_add(revocation_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting)))?;
                     self.snapshot.check_authentication_unchanged(epoch)?;
                     let group =
                         reference_admission.managed_with_observation_storage(1, admitted, || {
@@ -197,16 +200,19 @@ impl Session {
                                 epoch,
                             )?;
                             if !current()? {
-                                return Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(crate::DerivedObjectCreationBusy::KeyTransportCreationPlanChanged)));
+                                return Err(Error::busy(crate::BusyReason::DerivedObjectCreation(crate::DerivedObjectCreationBusy::KeyTransportCreationPlanChanged)));
                             }
                             Ok(())
                         });
                     let (permits, mut prepaid) = match group {
                         Ok(group) => group,
                         // Replan only after returning every private owner to the driver.
-                        Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
-                            crate::DerivedObjectCreationBusy::KeyTransportCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::DerivedObjectCreation(
+                                crate::DerivedObjectCreationBusy::KeyTransportCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let revocations = shapes.allocate()?;
@@ -224,7 +230,7 @@ impl Session {
                         .and_then(|n| n.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
                         .and_then(|bytes| bytes.checked_add(revocation_actual))
-                        .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting)))?;
                     if actual > admitted {
                         drop(revocations);
                         drop(observations);
@@ -234,7 +240,7 @@ impl Session {
                         required = actual
                             .checked_sub(overhead)
                             .and_then(|n| n.checked_sub(revocation_bytes))
-                            .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting)))?;
+                            .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::KeyTransportRequestStorageAccounting)))?;
                         continue;
                     }
                     prepaid.release(admitted - actual);
@@ -298,7 +304,7 @@ impl Session {
         if let Some(key) = key {
             self.native_object_handle(&state, key)?;
         } else if mutates {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::MutatingKeyTransportRequiresARetainedKey,
                 ),
@@ -312,7 +318,7 @@ impl Session {
             let Some(source) = source else { continue };
             self.native_object_handle(&state, source)?;
             let handle = self.native_object_handle(&state, source)?;
-            targets[index + 1].as_ref().ok_or(Error::Rejected(
+            targets[index + 1].as_ref().ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::SecondaryTransportSnapshotAbsent,
                 ),
@@ -364,7 +370,7 @@ impl Session {
             |access, owner, _cleanup| {
                 let object = owner
                     .take_reference(self, access, 0)?
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::TransportObjectAbsent,
                         ),
@@ -377,7 +383,7 @@ impl Session {
                 }
                 object.identity.access().result(self, access, Ok(()))?;
                 let outputs::Output::Transport { value, .. } = owner.take_output()? else {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::TransportOutputKind,
                         ),
@@ -403,15 +409,17 @@ impl crate::AdvancedSession {
         request: ExtensionRequest<'_>,
         capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
-        crate::mechanism_extension::transport::wrap(
+        (crate::mechanism_extension::transport::wrap(
             &self.session,
             request,
             key,
             target,
             capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Synchronous unwrapping through the same creation/cleanup owner as Session.
     pub fn unwrap_key_extension(
@@ -422,6 +430,7 @@ impl crate::AdvancedSession {
         class: ManagedClass,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeUnwrappedObject>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session.unwrap_key_with_sources(
             key,

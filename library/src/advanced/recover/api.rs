@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 fn synchronous(session: &Session) -> Result<()> {
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
             ),
@@ -45,7 +45,7 @@ fn start(
             }
         };
         if !available {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryFunctionsUnavailable,
             )));
         }
@@ -63,7 +63,7 @@ fn start(
         .allocation_bytes()?
         .checked_add(preparation::Shell::allocation_bytes())
         .and_then(|n| n.checked_add(validation_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+        .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
             crate::OperationRecoveryRejection::RecoveryOperationStorageSize,
         )))?;
     let key_readers = crate::advanced::keys::KeyReaders::prepare(session, [Some(key)])?;
@@ -83,7 +83,7 @@ fn start(
                 .allocated_bytes()?
                 .checked_add(validation_actual)
                 .and_then(|n| n.checked_add(preparation::Shell::allocation_bytes()))
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryOperationStorageSize,
                 )))?;
             if actual > bytes {
@@ -151,6 +151,7 @@ impl Session {
         output: RecoverOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -184,6 +185,7 @@ impl Session {
         output: RecoverOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -214,9 +216,10 @@ impl Session {
     /// Advance the retained recovery operation, or report its buffer request.
     /// Checking the ticket family happens before any native call or publication.
     pub fn poll_recovery(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         synchronous(self)?;
         if !Arc::ptr_eq(&ticket.owner, &self.inner) || ticket.uid != self.uid || ticket.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedRecoveryTicket,
             )));
         }
@@ -224,7 +227,7 @@ impl Session {
         let access = self.advanced_access()?;
         if self.entry.advanced_progress.retired(ticket.id)? {
             ticket.id = 0;
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedRecoveryTicket,
             )));
         }
@@ -238,12 +241,13 @@ impl Session {
             )?;
             let operation = held.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != ticket.id || !matches!(&operation.body, OperationBody::Recover(_)) {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::RecoveryTicketRequired,
                 )));
             }
         }
-        poll::poll_with_access(self, ticket, &access, OperationPacing::Eager, &mut released)
+        (poll::poll_with_access(self, ticket, &access, OperationPacing::Eager, &mut released))
+            .map(crate::owners::deliver)
     }
 }
 impl AdvancedSession {
@@ -261,6 +265,7 @@ impl AdvancedSession {
         output: RecoverOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -293,6 +298,7 @@ impl AdvancedSession {
         output: RecoverOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,

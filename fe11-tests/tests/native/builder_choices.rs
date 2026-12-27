@@ -147,9 +147,12 @@ fn check(module: &Module, session: &Session, action: &str) -> std::result::Resul
                 ..fe11::ResourceOverrides::default()
             }),
         ) {
-            Err(Error::Rejected(RejectionReason::ClassicalSignatures(
-                ClassicalSignaturesRejection::CryptoInputCeilings,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::ClassicalSignatures(
+                    ClassicalSignaturesRejection::CryptoInputCeilings,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("builder_crypto_final_ceiling_ignored")),
         }

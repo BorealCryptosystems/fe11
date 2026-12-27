@@ -46,13 +46,13 @@ pub(super) fn prepare<'a>(
         let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
         operation.check_authentication(&session.entry)?;
         if operation.capture_owner().is_some() {
-            return Err(Error::Busy(crate::BusyReason::CheckpointCapture(
+            return Err(Error::busy(crate::BusyReason::CheckpointCapture(
                 crate::CheckpointCaptureBusy::StateCaptureActive,
             )));
         }
@@ -82,7 +82,7 @@ pub(super) fn prepare<'a>(
                     (Some(target), Some(original)) => target.copy_snapshot_from(original)?,
                     (None, None) => {}
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                             crate::OperationOwnershipRejection::ValidationSnapshotShapeChanged,
                         )))
                     }
@@ -113,7 +113,7 @@ pub(super) fn prepare<'a>(
                 layout_bytes,
             }) => {
                 if shape != planned {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                     )));
                 }
@@ -138,7 +138,7 @@ pub(super) fn prepare<'a>(
                         .and_then(|n| n.checked_add(CaptureOwner::allocation_bytes()))
                         .and_then(|n| n.checked_add(StateIo::allocation_bytes()))
                         .and_then(|n| n.checked_add(layout_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                         )))?;
                     if actual > reserved {
@@ -190,7 +190,7 @@ pub(super) fn prepare<'a>(
                     )
                     .and_then(|n| n.checked_add(StateIo::allocation_bytes()))
                     .and_then(|n| n.checked_add(CaptureOwner::allocation_bytes()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                     )))?;
                 let authentication = operation._token.authentication;
@@ -227,7 +227,7 @@ pub(super) fn prepare<'a>(
                         let actual = required
                             .checked_sub(shape.metadata_bytes()?)
                             .and_then(|n| n.checked_add(layout_bytes))
-                            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                             )))?
                             .max(retry_total);

@@ -23,7 +23,7 @@ impl Packet {
         source.validate_for_call()?;
         let mut offset = 0usize;
         source.graph()?.write_snapshot(&mut |bytes| {
-            let end = offset.checked_add(bytes.len()).ok_or(Error::Rejected(
+            let end = offset.checked_add(bytes.len()).ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherGraphSnapshotSize,
                 ),
@@ -31,7 +31,7 @@ impl Packet {
             self.bytes
                 .as_mut()
                 .get_mut(offset..end)
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherGraphSnapshotSize,
                 )))?
                 .copy_from_slice(bytes);
@@ -45,7 +45,7 @@ impl Packet {
     pub(in crate::advanced) fn parameters(
         &self,
     ) -> Result<super::parameters::snapshot::Snapshot<'_>> {
-        let (metadata, _) = self.declaration.as_ref().ok_or(Error::Rejected(
+        let (metadata, _) = self.declaration.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherGraphPacketUninitialized,
             ),
@@ -61,7 +61,7 @@ impl Packet {
         self.declaration
             .as_ref()
             .map(|(_, contract)| contract.clone())
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherGraphPacketUninitialized,
             )))
     }

@@ -612,7 +612,7 @@ pub(crate) fn execute_with_sources_and_publish<'a, T>(
         &input,
         ExtensionInput::Sign { .. } | ExtensionInput::SignMultipart { .. }
     ) {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::TypedSignaturePublicationRoute,
             ),

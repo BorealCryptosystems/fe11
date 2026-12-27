@@ -43,7 +43,7 @@ impl PreparedPqcCall {
             SignatureStorage::Input(signature),
             std::mem::size_of::<Self>()
                 .checked_add(crate::native::frame::SessionFrame::<'_, Self>::allocation_bytes())
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcNativeFrameAccounting,
                 )))?,
             progress,
@@ -75,7 +75,7 @@ impl PreparedPqcCall {
                     crate::native::frame::SessionFrame::<'_, super::SigningCall>::allocation_bytes(
                     ),
                 )
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcNativeFrameAccounting,
                 )))?,
             progress,
@@ -117,7 +117,7 @@ impl PreparedPqcCall {
             .and_then(|bytes| {
                 bytes.checked_add(crate::error::CompletionStorage::allocation_bytes())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcNativeStorageSize,
             )))?;
         loop {
@@ -130,7 +130,7 @@ impl PreparedPqcCall {
                 native
                     .allocated_bytes()?
                     .checked_add(frame_bytes)
-                    .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                    .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::PqcNativeStorageSize,
                     )))?;
             let actual = metadata
@@ -140,7 +140,7 @@ impl PreparedPqcCall {
                 .and_then(|bytes| {
                     bytes.checked_add(crate::error::CompletionStorage::allocation_bytes())
                 })
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcNativeStorageSize,
                 )))?;
             if actual > required {

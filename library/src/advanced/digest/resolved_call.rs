@@ -34,7 +34,7 @@ impl Call {
             },
             Step::Final => Self::Final(resolve(table.C_DigestFinal, "C_DigestFinal")?),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::OperationNotActive,
                 )))
             }

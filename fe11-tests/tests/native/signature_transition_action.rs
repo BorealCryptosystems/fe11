@@ -14,7 +14,7 @@ fn rejected<T>(
     reason: RejectionReason,
 ) -> std::result::Result<(), Failure> {
     match value {
-        Err(Failure::Product(Error::Rejected(actual))) if actual == reason => Ok(()),
+        Err(Failure::Product(Error::Rejected(actual, _))) if actual == reason => Ok(()),
         Err(e) => Err(e),
         Ok(_) => Err(Failure::Oracle("expected_local_refusal")),
     }

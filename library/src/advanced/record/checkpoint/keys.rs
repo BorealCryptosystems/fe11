@@ -30,7 +30,7 @@ impl Descriptor {
             || keys.authentication.is_some() != auth
             || self.size > limits.bytes
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordProfileKeyRoles,
             )));
         }
@@ -42,7 +42,7 @@ impl Descriptor {
                     && self.profile == profile::NATIVE_KEY_TYPE;
             if native_message_key {
                 if self.size != 0 {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordNativeAeadKeyProfile,
                     )));
                 }
@@ -50,7 +50,7 @@ impl Descriptor {
                 // Preserve any recorded description for destination comparison;
                 // algorithm compatibility remains the native module's decision.
             } else if stream_aead {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordStreamAeadKeyProfile,
                 )));
             } else if k.class != Some(CKO_SECRET_KEY as u64)
@@ -60,7 +60,7 @@ impl Descriptor {
                 )
                 || self.size != 0
             {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordAesProfile,
                 )));
             }
@@ -70,14 +70,14 @@ impl Descriptor {
                     && self.mechanism == CKM_AES_CCM as u64)
                 && !(self.dual() && crate::advanced::dual::cipher::non_aead(self.mechanism))
             {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::RecordCipherMechanism,
                 )));
             }
         } else if self.family == Family::Digest {
             crate::advanced::digest::DigestSelection::from_descriptor(self)?;
         } else if !matches!(self.family, Family::MessageSign | Family::MessageVerify) {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordOperationFamily,
             )));
         }
@@ -98,7 +98,7 @@ impl Descriptor {
                         && self.mechanism != CKM_SHA256_RSA_PKCS_PSS as u64
                     || self.size == 0
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordRsaProfile,
                     )));
                 }
@@ -106,7 +106,7 @@ impl Descriptor {
                 // The message hash binds the exact HMAC key type below. Check
                 // the role here without inferring a SHA-256 default.
                 if k.class != Some(CKO_SECRET_KEY as u64) {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordDualMacClass,
                     )));
                 }
@@ -116,7 +116,7 @@ impl Descriptor {
                     profile::HMAC_SHA384 => (CKM_SHA384_HMAC, CKK_SHA384_HMAC, 48),
                     profile::HMAC_SHA512 => (CKM_SHA512_HMAC, CKK_SHA512_HMAC, 64),
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                             crate::CheckpointFormatRejection::RecordMacProfile,
                         )))
                     }
@@ -125,7 +125,7 @@ impl Descriptor {
                     || !matches!(k.key_type,Some(x) if x==CKK_GENERIC_SECRET as u64||x==key_type as u64)
                     || !self.dual() && (self.mechanism != kind as u64 || self.size != size)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                         crate::CheckpointFormatRejection::RecordMacKey,
                     )));
                 }
@@ -134,7 +134,7 @@ impl Descriptor {
         if self.family != Family::Digest && self.validation_requested
             || !self.dual() && self.active_flags != 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordDescriptorFlags,
             )));
         }
@@ -158,7 +158,7 @@ impl Descriptor {
             || p.iv_fixed_bits.is_some()
             || p.iv_initial.is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordSignatureParameterFamily,
             )));
         }
@@ -177,7 +177,7 @@ impl Descriptor {
                 && p.salt.is_none()
         };
         if !valid {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordSignatureParameters,
             )));
         }

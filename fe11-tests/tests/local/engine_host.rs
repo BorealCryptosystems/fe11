@@ -147,9 +147,10 @@ fn verify(engine: &VerifyEngine, fixture: &str, expected: Verification) {
     for resources in [None, Some(&empty)] {
         assert!(matches!(
             public.verify(engine, &message, &signature, &parameters, resources),
-            Err(Error::Rejected(RejectionReason::PostQuantumKeys(
-                PostQuantumKeysRejection::PqcMessageCeiling
-            )))
+            Err(Error::Rejected(
+                RejectionReason::PostQuantumKeys(PostQuantumKeysRejection::PqcMessageCeiling),
+                _
+            ))
         ));
     }
     let actual = public
@@ -212,7 +213,10 @@ fn host_context_isolation() {
     .open()
     .expect("load isolated optional engine");
     let defaults = engine.input_defaults();
-    assert_eq!((defaults.maximum_parts, defaults.maximum_total_bytes), (0, 0));
+    assert_eq!(
+        (defaults.maximum_parts, defaults.maximum_total_bytes),
+        (0, 0)
+    );
     verify(
         &engine,
         include_str!("../vectors/engine-host/valid.txt"),

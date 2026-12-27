@@ -44,14 +44,14 @@ impl<'a> LoadingImage<'a> {
         {
             let mut providers = self.providers.borrow_mut();
             providers.try_reserve_exact(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::NativeEntryImageOwnerAllocation,
                 ))
             })?;
             let identity = super::platform::local_image_identity(address)?;
             let provider = super::process_image::retain(address)?;
             if super::platform::local_image_identity(address)? != identity {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::NativeEntryImageMappingChanged,
                 )));
             }
@@ -105,7 +105,7 @@ const REQUIRED: [&str; 3] = ["C_Initialize", "C_Finalize", "C_GetInfo"];
 pub(super) fn check(present: impl Fn(&'static str) -> bool) -> Result<()> {
     for function in REQUIRED {
         if !present(function) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::RequiredFunctionMissing { function },
             )));
         }
@@ -306,7 +306,7 @@ impl Native {
                 )
             }
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeExecution(
+                Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::FunctionTableExport,
                 ))
             })?;
@@ -321,7 +321,7 @@ impl Native {
                     // observation too. Reserve its slot and the initializer's
                     // later slot before C, without an implicit Vec allocation.
                     exports.try_reserve_exact(2).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::NativeExecution(
+                        Error::rejected(crate::RejectionReason::NativeExecution(
                             crate::NativeExecutionRejection::ProcessExportAllocation,
                         ))
                     })?;
@@ -334,7 +334,7 @@ impl Native {
             let rv = unsafe { entry(&mut *ptr) };
             ptr.loading_result(rv, "C_GetFunctionList", &image.uncertain, false)?;
             if (*ptr).is_null() {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NullFunctionTable,
                 )));
             }
@@ -496,7 +496,9 @@ impl Native {
             providers,
             prepared.owner,
         ));
-        let dispatch = prepared.serialized.then(|| dispatch::Dispatch::new(&image));
+        let dispatch = prepared
+            .serialized
+            .then(|| dispatch::Dispatch::new(&image, notifications.index.clone()));
         let uncertainty = Arc::new(Uncertainty::default());
         let image_leases = image_reservation.publish(dispatch.as_ref(), &uncertainty)?;
         Ok(LoadingOutcome::Initialized(

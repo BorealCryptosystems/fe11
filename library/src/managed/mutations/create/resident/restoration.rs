@@ -22,7 +22,7 @@ impl InitialRestoration {
         let identity = DestinationIdentity::KeyOrCertificate { class, id, label };
         Initial::requested(class, admission, &admission.destination, &identity, false)?
             .checked_add(evidence.requested()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::RestorationObservationStorageSize,
             )))
     }
@@ -44,7 +44,7 @@ impl InitialRestoration {
         self.initial
             .allocated_bytes()?
             .checked_add(self.evidence.allocated_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::RestorationObservationStorageSize,
             )))
     }
@@ -141,13 +141,13 @@ impl<'a> Restoration<'a> {
             contextual,
             unwrap,
             |_, _, _, _| {
-                Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::UnexpectedRestorationKem,
                 )))
             },
             |access, reference, evidence, _| {
                 let Evidence::Private { key, public } = evidence else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::RestorationEvidenceAbsent,
                     )));
                 };

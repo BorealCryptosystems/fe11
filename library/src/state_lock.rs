@@ -16,8 +16,9 @@ impl<T> StateLock<T> {
     pub(crate) fn with_dispatch(
         value: T,
         dispatch: Option<std::sync::Arc<crate::native::dispatch::Dispatch>>,
+        index: std::sync::Arc<crate::owners::Index>,
     ) -> Result<Self> {
-        let value = ResourceRwLock::new(value);
+        let value = ResourceRwLock::new(index, value);
         if let Some(dispatch) = &dispatch {
             dispatch.bind_context(&value.admission_wake())?;
         }
@@ -44,7 +45,7 @@ impl<T> StateLock<T> {
     }
     pub(crate) fn check_admission(&self, permit: bool) -> Result<()> {
         if self.draining.load(Ordering::Acquire) != permit {
-            return Err(Error::Busy(crate::BusyReason::LocalAdmission(
+            return Err(Error::busy(crate::BusyReason::LocalAdmission(
                 crate::LocalAdmissionBusy::ModuleDraining,
             )));
         }
@@ -54,7 +55,7 @@ impl<T> StateLock<T> {
         self.draining
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .map_err(|_| {
-                Error::Busy(crate::BusyReason::LocalAdmission(
+                Error::busy(crate::BusyReason::LocalAdmission(
                     crate::LocalAdmissionBusy::ModuleDraining,
                 ))
             })?;
@@ -160,7 +161,7 @@ impl<T> StateLock<T> {
     // counters or ledger; each handoff still verifies its exact registered owner.
     pub fn observe(&self) -> Result<ReadGuard<'_, T>> {
         self.value.try_read().map_err(|e| match e {
-            std::sync::TryLockError::WouldBlock => Error::Busy(crate::BusyReason::LocalAdmission(
+            std::sync::TryLockError::WouldBlock => Error::busy(crate::BusyReason::LocalAdmission(
                 crate::LocalAdmissionBusy::ModuleActivity,
             )),
             _ => Error::Poisoned,

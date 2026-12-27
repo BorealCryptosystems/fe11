@@ -5,7 +5,7 @@ cryptographic operations and their retained memory through Rust owners.
 The application chooses mechanisms, keys, parameters and policy. Fe11 manages
 their interface representation and preserves native results.
 
-Version 0.2.1 configures operation resource preferences once per module, with
+Version 0.3.0 configures operation resource preferences once per module, with
 borrowed overrides for individual calls.
 
 # Runtime and ownership
@@ -30,6 +30,12 @@ original generation throughout that process.
 Typed session methods select mechanisms and parameters for digest, signature,
 verification, encryption, decryption, generation, derivation and key transport.
 Advanced owners supply caller-driven streams, native messages and continuation.
+
+A [`DescribedClassicalKeyPair`] distinguishes supplied SPKI bytes from public
+material read during generation. Inspect [`KeyEvidence`] and request
+[`Session::verify_key_binding`] separately when you need to verify a signature
+against an independently chosen SPKI. Only a positive verification produces
+a [`VerifiedKeyBinding`] receipt.
 
 [`Session::export_pqc_private_key`] reads the selected ML-DSA/ML-KEM private
 representation when native policy permits it. The caller supplies a managed

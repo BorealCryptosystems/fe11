@@ -103,7 +103,7 @@ impl<'r, 'a> DerivationStorage<'r, 'a> {
                     | NativeKeyDerivation::ConcatenateKey(_)
                     | NativeKeyDerivation::Extract { .. } => (None, None),
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                        return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                             crate::NativeDerivationRejection::DerivationStorageVariantChanged,
                         )))
                     }
@@ -138,7 +138,7 @@ impl<'r, 'a> DerivationStorage<'r, 'a> {
                     .map(|v| v.storage.allocated_bytes())
                     .transpose()?
                     .unwrap_or(0);
-                first.checked_add(second).ok_or(Error::Rejected(
+                first.checked_add(second).ok_or(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::DerivationParameterStorageAccounting,
                     ),
@@ -152,7 +152,7 @@ impl<'r, 'a> DerivationStorage<'r, 'a> {
             Storage::Agreement(value) => value.allocated_bytes()?,
             Storage::EncryptData(value) => value.allocated_bytes()?,
         };
-        self.frame_bytes.checked_add(payload).ok_or(Error::Rejected(
+        self.frame_bytes.checked_add(payload).ok_or(Error::rejected(
             crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::DerivationFrameAccounting,
             ),
@@ -185,7 +185,7 @@ impl<'r, 'a> DerivationStorage<'r, 'a> {
                 )?)
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DerivationStorageVariantChanged,
                 )))
             }

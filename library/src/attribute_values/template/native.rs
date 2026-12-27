@@ -162,7 +162,7 @@ fn observe_node(
         Storage::Buffer(_) => {
             let attribute =
                 node.expected
-                    .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::KnownTemplateValueTypeMissing,
                     )))?;
             let Storage::Buffer(mut bytes) = std::mem::replace(&mut node.storage, Storage::Query)
@@ -206,7 +206,7 @@ fn dispatch(
         .native
         .table
         .C_GetAttributeValue
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
         )))?;
     crate::attributes::record(access, session)?;

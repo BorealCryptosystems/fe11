@@ -86,7 +86,7 @@ impl Kind {
             7 => Ok(Self::DetachedValidation),
             8 => Ok(Self::DetachedRestore),
             9 => Ok(Self::SavedGroup),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordKind,
             ))),
         }
@@ -102,7 +102,7 @@ pub(super) struct Limits {
 impl Limits {
     pub(super) fn validate(self) -> Result<()> {
         if self.bytes < HEADER || self.bytes > isize::MAX as usize {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordLimits,
             )));
         }
@@ -120,13 +120,13 @@ impl Writer<'_> {
             .position
             .checked_add(bytes.len())
             .filter(|n| *n <= self.maximum)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordLength,
             )))?;
         if let Some(target) = &mut self.target {
             target
                 .get_mut(self.position..end)
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationRecord(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordWriteRange,
                 )))?
                 .copy_from_slice(bytes);
@@ -148,7 +148,7 @@ impl Writer<'_> {
     }
     pub(super) fn bytes(&mut self, bytes: &[u8]) -> Result<()> {
         self.u64(u64::try_from(bytes.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordByteLength,
             ))
         })?)?;
@@ -162,14 +162,14 @@ impl Writer<'_> {
         emit: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
     ) -> Result<()> {
         self.u64(u64::try_from(length).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordByteLength,
             ))
         })?)?;
         let start = self.position;
         emit(&mut |bytes| self.put(bytes))?;
         if self.position.checked_sub(start) != Some(length) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordGeneratedByteLength,
             )));
         }
@@ -207,7 +207,7 @@ pub(super) fn encoded_size(
         maximum: limits.bytes - HEADER,
     };
     body(&mut writer)?;
-    HEADER.checked_add(writer.position).ok_or(Error::Rejected(
+    HEADER.checked_add(writer.position).ok_or(Error::rejected(
         crate::RejectionReason::OperationRecord(crate::OperationRecordRejection::RecordLength),
     ))
 }
@@ -224,7 +224,7 @@ pub(super) fn encode_into(
     let payload = total
         .checked_sub(HEADER)
         .filter(|_| total <= limits.bytes)
-        .ok_or(Error::Rejected(crate::RejectionReason::OperationRecord(
+        .ok_or(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordLength,
         )))?;
     let mut writer = Writer {
@@ -235,13 +235,13 @@ pub(super) fn encode_into(
     writer.put(MAGIC)?;
     writer.u8(kind.wire())?;
     writer.u64(u64::try_from(payload).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::OperationRecord(
+        Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordByteLength,
         ))
     })?)?;
     body(&mut writer)?;
     if writer.position != total {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordSizeChanged,
         )));
     }
@@ -258,7 +258,7 @@ impl Writer<'_> {
     ) -> Result<()> {
         let total = encoded_size(limits, &body)?;
         self.u64(u64::try_from(total).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordByteLength,
             ))
         })?)?;
@@ -266,13 +266,13 @@ impl Writer<'_> {
         self.put(MAGIC)?;
         self.u8(kind.wire())?;
         self.u64(u64::try_from(total - HEADER).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordByteLength,
             ))
         })?)?;
         body(self)?;
         if self.position.checked_sub(start) != Some(total) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordSizeChanged,
             )));
         }
@@ -301,12 +301,12 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn take(&mut self, count: usize) -> Result<&'a [u8]> {
-        let end = self.position.checked_add(count).ok_or(Error::Rejected(
+        let end = self.position.checked_add(count).ok_or(Error::rejected(
             crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordReadOverflow,
             ),
         ))?;
-        let result = self.bytes.get(self.position..end).ok_or(Error::Rejected(
+        let result = self.bytes.get(self.position..end).ok_or(Error::rejected(
             crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TruncatedRecord,
             ),
@@ -323,14 +323,14 @@ impl<'a> Reader<'a> {
         match self.u8()? {
             0 => Ok(false),
             1 => Ok(true),
-            _ => Err(Error::Rejected(rejection)),
+            _ => Err(Error::rejected(rejection)),
         }
     }
 
     pub(super) fn u16(&mut self) -> Result<u16> {
         Ok(u16::from_be_bytes(self.take(2)?.try_into().map_err(
             |_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordIntegerWidth,
                 ))
             },
@@ -339,7 +339,7 @@ impl<'a> Reader<'a> {
     pub(super) fn u32(&mut self) -> Result<u32> {
         Ok(u32::from_be_bytes(self.take(4)?.try_into().map_err(
             |_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordIntegerWidth,
                 ))
             },
@@ -348,7 +348,7 @@ impl<'a> Reader<'a> {
     pub(super) fn u64(&mut self) -> Result<u64> {
         Ok(u64::from_be_bytes(self.take(8)?.try_into().map_err(
             |_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordIntegerWidth,
                 ))
             },
@@ -357,7 +357,7 @@ impl<'a> Reader<'a> {
     pub(super) fn count(&mut self, maximum: usize) -> Result<usize> {
         let n = self.u32()? as usize;
         if n > maximum {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordCount,
             )));
         }
@@ -365,12 +365,12 @@ impl<'a> Reader<'a> {
     }
     pub(super) fn bytes(&mut self, maximum: usize) -> Result<&'a [u8]> {
         let n = usize::try_from(self.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordByteLength,
             ))
         })?;
         if n > maximum {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordByteCeiling,
             )));
         }
@@ -380,7 +380,7 @@ impl<'a> Reader<'a> {
         match self.u8()? {
             0 => Ok(None),
             1 => Ok(Some(self.bytes(maximum)?)),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordOption,
             ))),
         }
@@ -389,7 +389,7 @@ impl<'a> Reader<'a> {
         match self.u8()? {
             0 => Ok(None),
             1 => Ok(Some(self.u64()?)),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordOption,
             ))),
         }
@@ -398,7 +398,7 @@ impl<'a> Reader<'a> {
         if self.position == self.bytes.len() {
             Ok(())
         } else {
-            Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordTrailingBytes,
             )))
         }
@@ -414,7 +414,7 @@ pub(super) fn decode_with<'a>(
 ) -> Result<(Kind, Reader<'a>)> {
     limits.validate()?;
     if bytes.len() > limits.bytes {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordByteCeiling,
         )));
     }
@@ -424,18 +424,18 @@ pub(super) fn decode_with<'a>(
         graph_observer,
     };
     if reader.take(8)? != MAGIC {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordVersion,
         )));
     }
     let kind = Kind::from_wire(reader.u8()?)?;
     let payload = usize::try_from(reader.u64()?).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::OperationRecord(
+        Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordByteLength,
         ))
     })?;
     if payload != bytes.len() - HEADER {
-        return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        return Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordPayloadLength,
         )));
     }

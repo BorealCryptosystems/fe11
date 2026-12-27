@@ -33,11 +33,15 @@ pub struct SymmetricLimits {
     /// That module-lifetime storage counts toward this ceiling and every
     /// operation's intrinsic bound. Finalize reuses it even when operation
     /// storage occupies the remaining budget; it never waits for those bytes.
+    /// An ownership index is charged once at its measured capacity, including
+    /// its shared header. Successors inherit that charge. A page uses only
+    /// caller storage. Changes in type layout can change admission thresholds.
     /// This is a credit ceiling, not a process RSS or allocator-heap limit.
     /// Consumer copies, allocator overhead and native provider memory are excluded.
     pub maximum_buffer_bytes: usize,
 }
 pub(crate) struct Budget {
+    pub(crate) index: Arc<crate::owners::Index>,
     maximum: usize,
     used: AtomicUsize,
     // Module-lifetime control storage cannot be released to admit another
@@ -64,22 +68,8 @@ pub(crate) enum ControlledReservation<T> {
     Acquired(Credit),
     Redirect(T),
 }
+mod account;
 impl Budget {
-    pub(crate) fn new(limits: SymmetricLimits) -> Result<Self> {
-        // This ceiling covers the sum of distinct live allocations. The Rust
-        // isize::MAX restriction applies to each allocation, not their sum.
-        // reserve checks sum overflow; Buffer::new uses fallible allocation.
-        Ok(Self {
-            maximum: limits.maximum_buffer_bytes,
-            used: AtomicUsize::new(0),
-            resident: AtomicUsize::new(0),
-            wake: Arc::new(Wake::default()),
-            parent: None,
-            footprint_sequence: Mutex::new(0),
-            last_footprint: AtomicU64::new(0),
-            _storage: None,
-        })
-    }
     /// Publish a local ownership transition after its atomic indicators and
     /// ledger commit. No credit is returned by this notification.
     pub(crate) fn notify_progress(&self) {
@@ -90,7 +80,7 @@ impl Budget {
     }
     pub(crate) fn check_successor_limit(&self, limit: crate::SymmetricLimits) -> Result<()> {
         if self.parent.is_some() || self.maximum != limit.maximum_buffer_bytes {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SuccessorMustPreserveRetainedByteCreditDomain,
             )));
         }
@@ -128,7 +118,7 @@ impl Budget {
         } else {
             0
         };
-        let requested = retained.checked_add(additional).ok_or(Error::Rejected(
+        let requested = retained.checked_add(additional).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricBudgetCounterOverflow,
             ),
@@ -140,7 +130,7 @@ impl Budget {
         let global = self.parent.as_deref().unwrap_or(self);
         let requested = requested
             .checked_add(global.resident.load(Ordering::Acquire))
-            .ok_or(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            .ok_or(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricBudgetCounterOverflow,
             )))?;
         if requested > self.maximum {
@@ -148,6 +138,7 @@ impl Budget {
                 resource: crate::ResourceKind::SymmetricByteBudget,
                 requested,
                 limit: self.maximum,
+                refusal: crate::ResourceRefusal::intrinsic(crate::OwnerCategory::Memory),
             });
         }
         Ok(())
@@ -193,7 +184,7 @@ impl Budget {
     ) -> Result<ControlledReservation<T>> {
         // Preserve the ordinary reservation's intrinsic-bound precedence:
         // no release, cancellation or deadline can make this amount admissible.
-        let intrinsic = bytes.checked_add(retained).ok_or(Error::Rejected(
+        let intrinsic = bytes.checked_add(retained).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricBudgetCounterOverflow,
             ),
@@ -210,7 +201,7 @@ impl Budget {
                 Attempt::Acquired(credit) => {
                     Ok(Attempt::Acquired(ControlledReservation::Acquired(credit)))
                 }
-                Attempt::Occupied(reason) => {
+                Attempt::Occupied(reason, evidence) => {
                     // A caller may request one local maintenance pass even
                     // in Immediate mode. The callback chooses that route; it
                     // cannot retain a resource, reclaim owners or wait under
@@ -219,7 +210,7 @@ impl Budget {
                     if let Some(route) = occupied()? {
                         return Ok(Attempt::Acquired(ControlledReservation::Redirect(route)));
                     }
-                    Ok(Attempt::Occupied(reason))
+                    Ok(Attempt::Occupied(reason, evidence))
                 }
             }
         })
@@ -245,32 +236,44 @@ impl Budget {
                     credit.budget = self.clone();
                     Ok(Attempt::Acquired(credit))
                 }
-                Attempt::Occupied(reason) => Ok(Attempt::Occupied(reason)),
+                Attempt::Occupied(reason, evidence) => Ok(Attempt::Occupied(reason, evidence)),
             };
         }
+        let _debit;
+        let sample = crate::owners::scope::Sample::begin(&self.index, crate::OwnerCategory::Memory);
         let mut current = self.used.load(Ordering::Acquire);
         loop {
-            let next = current.checked_add(bytes).ok_or(Error::Rejected(
+            let next = current.checked_add(bytes).ok_or(Error::rejected(
                 crate::RejectionReason::MemoryAccounting(
                     crate::MemoryAccountingRejection::SymmetricBudgetCounterOverflow,
                 ),
             ))?;
             if next > self.maximum {
-                return Ok(Attempt::Occupied(crate::BusyReason::MemoryAccounting(
-                    crate::MemoryAccountingBusy::SymmetricByteBudget,
-                )));
+                return Ok(Attempt::Occupied(
+                    crate::BusyReason::MemoryAccounting(
+                        crate::MemoryAccountingBusy::SymmetricByteBudget,
+                    ),
+                    sample.pressure(crate::OwnerScope::Module, None),
+                ));
             }
+            // Publish the debit and its owner within the same diagnostic
+            // transition. A racing refusal may lose correlation, never credit.
+            let change = self.index.changing(crate::OwnerCategory::Memory);
             match self.used.compare_exchange_weak(
                 current,
                 next,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             ) {
-                Ok(_) => break,
+                Ok(_) => {
+                    _debit = change;
+                    break;
+                }
                 Err(observed) => current = observed,
             }
         }
         Ok(Attempt::Acquired(Credit {
+            diagnostic: crate::owners::Charge::new(&self.index, bytes),
             last_footprint: AtomicU64::new(0),
             budget: self.clone(),
             bytes,
@@ -278,6 +281,7 @@ impl Budget {
     }
 }
 pub(crate) struct Credit {
+    diagnostic: crate::owners::Charge,
     // Deduplicate immutable aliases during the existing serialized footprint
     // walk. This is neither a resource counter nor a native identity.
     last_footprint: AtomicU64,
@@ -313,9 +317,13 @@ pub(crate) struct ExclusiveFootprint {
 }
 
 impl Credit {
+    pub(crate) fn publish_output(&mut self) {
+        self.diagnostic
+            .classify(&self.budget.index, crate::OwnerState::CallerHeld);
+    }
     pub(crate) fn before_split(&self) -> Result<ExclusiveFootprint> {
         if self.budget.parent.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::PrivateAccountRequiresCompleteSourceMeasurement,
             )));
         }
@@ -329,14 +337,14 @@ impl Credit {
 impl RetainedStorage for ExclusiveFootprint {
     fn retain_credits(&self, retained: &mut RetainedBytes) -> Result<()> {
         if !self.budget.same_account(&retained.budget) {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceDestinationChanged,
             )));
         }
         retained.bytes = retained
             .bytes
             .checked_add(self.bytes)
-            .ok_or(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            .ok_or(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceCreditOverflow,
             )))?;
         Ok(())
@@ -383,7 +391,7 @@ impl RetainedBytes {
             .footprint_sequence
             .lock()
             .map_err(|_| Error::Poisoned)?;
-        *sequence = sequence.checked_add(1).ok_or(Error::Rejected(
+        *sequence = sequence.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceObservationExhausted,
             ),
@@ -417,11 +425,11 @@ impl RetainedBytes {
         if let Some(storage) = &credit.budget._storage {
             let stamp = self
                 .measurement
-                .ok_or(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+                .ok_or(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::PrivateAccountRequiresCompleteSourceMeasurement,
             )))?;
             if credit.budget.last_footprint.load(Ordering::Relaxed) != stamp {
-                extra = extra.checked_add(storage.bytes).ok_or(Error::Rejected(
+                extra = extra.checked_add(storage.bytes).ok_or(Error::rejected(
                     crate::RejectionReason::MemoryAccounting(
                         crate::MemoryAccountingRejection::RetainedSourceCreditOverflow,
                     ),
@@ -429,7 +437,7 @@ impl RetainedBytes {
                 observed = Some(stamp);
             }
         }
-        self.bytes = self.bytes.checked_add(extra).ok_or(Error::Rejected(
+        self.bytes = self.bytes.checked_add(extra).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceCreditOverflow,
             ),
@@ -452,11 +460,11 @@ impl RetainedBytes {
         additional: usize,
     ) -> Result<()> {
         if !self.budget.same_account(destination) {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceDestinationChanged,
             )));
         }
-        let additional = self.bytes.checked_add(additional).ok_or(Error::Rejected(
+        let additional = self.bytes.checked_add(additional).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceCreditOverflow,
             ),
@@ -465,11 +473,11 @@ impl RetainedBytes {
     }
     pub(crate) fn check(&self, destination: &Arc<Budget>, additional: usize) -> Result<()> {
         if !self.budget.same_account(destination) {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceDestinationChanged,
             )));
         }
-        let requested = self.bytes.checked_add(additional).ok_or(Error::Rejected(
+        let requested = self.bytes.checked_add(additional).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::RetainedSourceCreditOverflow,
             ),
@@ -481,15 +489,15 @@ impl Credit {
     /// Earmark already admitted global bytes for module-lifetime control
     /// storage. This credit is never visited as an operation's retained input:
     /// the global intrinsic floor accounts for it once for every operation.
-    pub(crate) fn into_module_resident(self) -> Result<ResidentCredit> {
+    pub(crate) fn into_module_resident(mut self) -> Result<ResidentCredit> {
         if self.budget.parent.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::ModuleStorageRequiresGlobalCredit,
             )));
         }
         let mut current = self.budget.resident.load(Ordering::Acquire);
         loop {
-            let next = current.checked_add(self.bytes).ok_or(Error::Rejected(
+            let next = current.checked_add(self.bytes).ok_or(Error::rejected(
                 crate::RejectionReason::MemoryAccounting(
                     crate::MemoryAccountingRejection::ResidentByteAccountingOverflow,
                 ),
@@ -504,6 +512,8 @@ impl Credit {
                 Err(observed) => current = observed,
             }
         }
+        self.diagnostic
+            .classify(&self.budget.index, crate::OwnerState::Resident);
         Ok(ResidentCredit(self))
     }
 
@@ -521,6 +531,7 @@ impl Credit {
             used: AtomicUsize::new(bytes),
             resident: AtomicUsize::new(0),
             wake: self.budget.wake.clone(),
+            index: self.budget.index.clone(),
             parent: Some(self.budget.clone()),
             footprint_sequence: Mutex::new(0),
             last_footprint: AtomicU64::new(0),
@@ -535,7 +546,7 @@ impl Credit {
         if self.budget.parent.is_some() {
             return self.budget.check_request(additional);
         }
-        let total = self.bytes.checked_add(additional).ok_or(Error::Rejected(
+        let total = self.bytes.checked_add(additional).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricCreditOverflow,
             ),
@@ -552,11 +563,11 @@ impl Credit {
     /// owners intact until the enclosing access guard has been released.
     pub(crate) fn merge_retained(&mut self, other: &mut Self) -> Result<()> {
         if !self.budget.same_account(&other.budget) {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::ForeignByteCredit,
             )));
         }
-        let total = self.bytes.checked_add(other.bytes).ok_or(Error::Rejected(
+        let total = self.bytes.checked_add(other.bytes).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricCreditOverflow,
             ),
@@ -571,6 +582,10 @@ impl Credit {
                 other.budget.used.fetch_sub(other.bytes, Ordering::AcqRel);
             }
         }
+        if self.bytes == 0 {
+            std::mem::swap(&mut self.diagnostic, &mut other.diagnostic);
+        }
+        other.diagnostic.remove(&other.budget.index);
         self.bytes = total;
         other.bytes = 0;
         Ok(())
@@ -587,13 +602,18 @@ impl Credit {
     /// changing the shared counter. Each byte is released exactly once.
     pub(crate) fn split(&mut self, bytes: usize) -> Result<Self> {
         if bytes > self.bytes {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::CreditTransferExceedsOwnership,
             )));
         }
+        let _change = self.budget.index.changing(crate::OwnerCategory::Memory);
         self.bytes -= bytes;
+        if self.bytes == 0 {
+            self.diagnostic.remove(&self.budget.index);
+        }
         Ok(Self {
             last_footprint: AtomicU64::new(0),
+            diagnostic: crate::owners::Charge::new(&self.budget.index, bytes),
             budget: self.budget.clone(),
             bytes,
         })
@@ -604,20 +624,25 @@ impl Credit {
     /// reservation, wait, allocation or notification at this transfer boundary.
     pub(crate) fn split_group<const N: usize>(&mut self, sizes: [usize; N]) -> Result<[Self; N]> {
         let total = sizes.iter().try_fold(0usize, |total, bytes| {
-            total.checked_add(*bytes).ok_or(Error::Rejected(
+            total.checked_add(*bytes).ok_or(Error::rejected(
                 crate::RejectionReason::MemoryAccounting(
                     crate::MemoryAccountingRejection::CreditTransferExceedsOwnership,
                 ),
             ))
         })?;
         if total > self.bytes {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::CreditTransferExceedsOwnership,
             )));
         }
+        let _change = self.budget.index.changing(crate::OwnerCategory::Memory);
         self.bytes -= total;
+        if self.bytes == 0 {
+            self.diagnostic.remove(&self.budget.index);
+        }
         Ok(sizes.map(|bytes| Self {
             last_footprint: AtomicU64::new(0),
+            diagnostic: crate::owners::Charge::new(&self.budget.index, bytes),
             budget: self.budget.clone(),
             bytes,
         }))
@@ -626,8 +651,13 @@ impl Credit {
     // Only the owner that has already freed this storage may return its credit.
     pub(crate) fn release(&mut self, bytes: usize) {
         assert!(bytes <= self.bytes, "credit release exceeds ownership");
+        let _change = self.budget.index.changing(crate::OwnerCategory::Memory);
         self.bytes -= bytes;
+        if self.bytes == 0 {
+            self.diagnostic.remove(&self.budget.index);
+        }
         self.budget.release_bytes(bytes);
+        drop(_change);
         if bytes != 0 {
             self.budget.wake.notify();
         }
@@ -655,7 +685,7 @@ impl Credit {
         if additional == 0 {
             return Ok(());
         }
-        let total = self.bytes.checked_add(additional).ok_or(Error::Rejected(
+        let total = self.bytes.checked_add(additional).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricCreditOverflow,
             ),
@@ -664,6 +694,10 @@ impl Credit {
         let mut extra = self.budget.reserve_admitted(additional, admission)?;
         // Transfer the newly reserved amount to this owner. Dropping the
         // emptied credit releases its Arc but must not release these bytes.
+        if self.bytes == 0 {
+            std::mem::swap(&mut self.diagnostic, &mut extra.diagnostic);
+        }
+        extra.diagnostic.remove(&extra.budget.index);
         self.bytes = total;
         extra.bytes = 0;
         Ok(())
@@ -685,7 +719,13 @@ impl Drop for ResidentCredit {
 
 impl Drop for Credit {
     fn drop(&mut self) {
+        if self.bytes == 0 {
+            return;
+        }
+        let _change = self.budget.index.changing(crate::OwnerCategory::Memory);
+        self.diagnostic.remove(&self.budget.index);
         self.budget.release_bytes(self.bytes);
+        drop(_change);
         if self.bytes != 0 {
             self.budget.wake.notify();
         }
@@ -721,7 +761,7 @@ impl UnboundBuffer {
     pub(crate) fn allocate(size: usize) -> Result<Self> {
         let mut bytes = Vec::new();
         bytes.try_reserve_exact(size).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricAllocation,
             ))
         })?;
@@ -773,7 +813,7 @@ impl Buffer {
         mut before: impl FnMut() -> Result<()>,
     ) -> Result<(Self, Credit)> {
         let admission = crate::admission_wait::current();
-        let mut required = metadata.checked_add(size).ok_or(Error::Rejected(
+        let mut required = metadata.checked_add(size).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricAllocationAccounting,
             ),
@@ -797,7 +837,7 @@ impl Buffer {
             let bytes = UnboundBuffer::allocate(size)?;
             let actual = metadata
                 .checked_add(bytes.allocated())
-                .ok_or(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+                .ok_or(Error::rejected(crate::RejectionReason::MemoryAccounting(
                     crate::MemoryAccountingRejection::SymmetricAllocationAccounting,
                 )))?;
             if actual > required {
@@ -837,7 +877,7 @@ impl Buffer {
             };
             let mut bytes = Vec::new();
             bytes.try_reserve_exact(size).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::MemoryAccounting(
+                Error::rejected(crate::RejectionReason::MemoryAccounting(
                     crate::MemoryAccountingRejection::SymmetricAllocation,
                 ))
             })?;
@@ -862,11 +902,11 @@ impl Buffer {
         let mut credit = prepaid.split(size)?;
         let mut bytes = Vec::new();
         bytes.try_reserve_exact(size).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricAllocation,
             ))
         })?;
-        let additional = bytes.capacity().checked_sub(size).ok_or(Error::Rejected(
+        let additional = bytes.capacity().checked_sub(size).ok_or(Error::rejected(
             crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricAllocatorCapacity,
             ),
@@ -884,6 +924,7 @@ impl Buffer {
     /// empty source remains a valid owner and cannot release the transferred credit.
     pub(crate) fn take(&mut self) -> Self {
         let credit = Credit {
+            diagnostic: std::mem::take(&mut self._credit.diagnostic),
             last_footprint: AtomicU64::new(0),
             budget: Arc::clone(&self._credit.budget),
             bytes: std::mem::take(&mut self._credit.bytes),
@@ -912,7 +953,7 @@ impl Buffer {
     }
     pub(crate) fn set_length(&mut self, n: usize) -> Result<()> {
         if n > self.capacity {
-            return Err(Error::Rejected(crate::RejectionReason::MemoryAccounting(
+            return Err(Error::rejected(crate::RejectionReason::MemoryAccounting(
                 crate::MemoryAccountingRejection::SymmetricOutputLength,
             )));
         }

@@ -65,7 +65,7 @@ pub(super) fn material(kind: CK_ULONG) -> (&'static [Public], bool) {
 impl Header {
     pub(super) fn from_values(values: impl Values, maximum: usize) -> Result<Step<Self>> {
         if values.len() != FINGERPRINT_HEADER.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintHeaderCount,
             )));
         }
@@ -104,7 +104,7 @@ impl Header {
         let remaining = maximum
             .checked_sub(class.len())
             .and_then(|n| n.checked_sub(kind.len()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintByteBudget,
             )))?;
         Ok(Step::Continue(Self {
@@ -128,7 +128,7 @@ impl DigestState {
     ) -> Result<Step<Self>> {
         let (fields, _) = material(header.kind_value);
         if values.len() != fields.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintMaterialCount,
             )));
         }
@@ -141,7 +141,7 @@ impl DigestState {
                 Ok(bytes) => bytes,
                 Err(status) => return Ok(Step::Complete(status)),
             };
-            remaining = remaining.checked_sub(bytes.len()).ok_or(Error::Rejected(
+            remaining = remaining.checked_sub(bytes.len()).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintByteBudget,
                 ),
@@ -185,7 +185,7 @@ impl DigestState {
         self.remaining = self
             .remaining
             .checked_sub(bytes.len())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintByteBudget,
             )))?;
         if bytes.is_empty() {
@@ -201,7 +201,7 @@ impl DigestState {
     }
     pub(super) fn finish(mut self, values: impl Values) -> Result<ProtectedContent> {
         if values.len() != FINGERPRINT_HEADER.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintHeaderCount,
             )));
         }

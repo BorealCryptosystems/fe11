@@ -33,7 +33,7 @@ impl RuntimeOwner {
     /// waiter must return before changing source. No native function is called.
     pub fn use_foreign_events(&self, participant: &ForeignParticipant) -> Result<()> {
         if !Arc::ptr_eq(&self.module().inner, &participant.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignEventRuntimeMismatch,
             )));
         }
@@ -88,7 +88,7 @@ impl ForeignParticipant {
                     prepared_scope = candidate;
                     break admission;
                 }
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(self.inner.read()?);
                 }
@@ -126,7 +126,7 @@ impl ForeignEvent<'_> {
     /// releases module admission here; its independent event lease remains.
     pub fn dispatched(&mut self) -> Result<()> {
         if self.phase != Phase::Prepared {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignEventAlreadyIssued,
             )));
         }
@@ -147,7 +147,7 @@ impl ForeignEvent<'_> {
     pub unsafe fn returned(mut self, code: u64, slot: u64) -> ForeignReceipt {
         let publication = (|| {
             let rv = fe11_sys::CK_RV::try_from(code).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignEventCodeConversion,
                 ))
             })?;
@@ -156,12 +156,12 @@ impl ForeignEvent<'_> {
                 // justify freeing its arguments. Retain the uncertain lease.
                 self.lease.as_mut().expect("event lease").dispatch();
                 self.phase = Phase::Issued;
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignEventNotDispatched,
                 )));
             }
             if rv == fe11_sys::CKR_PENDING {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignEventCompletionUnproven,
                 )));
             }
@@ -173,7 +173,7 @@ impl ForeignEvent<'_> {
             let observation = if rv == fe11_sys::CKR_OK {
                 fe11_sys::CK_SLOT_ID::try_from(slot)
                     .map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::ExternalExecution(
+                        Error::rejected(crate::RejectionReason::ExternalExecution(
                             crate::ExternalExecutionRejection::ForeignEventSlotConversion,
                         ))
                     })

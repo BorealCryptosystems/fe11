@@ -13,7 +13,7 @@ mod preparation;
 pub(crate) use preparation::Storage;
 fn ulong(value: u64) -> Result<CK_ULONG> {
     CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeExecution(
+        Error::rejected(crate::RejectionReason::NativeExecution(
             crate::NativeExecutionRejection::GenerationScalarAbiWidth,
         ))
     })
@@ -23,7 +23,7 @@ fn add(total: usize, length: usize, copies: usize) -> Result<usize> {
     length
         .checked_mul(copies)
         .and_then(|n| total.checked_add(n))
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
             crate::NativeExecutionRejection::GenerationParameterAccounting,
         )))
 }
@@ -401,7 +401,7 @@ impl Parameters {
                 seed: Seed::Output(seed),
                 ..
             } if raw.ulSeedLen as u128 > seed.as_slice().len() as u128 => {
-                Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::DsaSeedReturnedLength,
                 )))
             }
@@ -418,7 +418,7 @@ impl Parameters {
             } => {
                 graph
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+                    .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::GenerationExtensionOutputTaken,
                     )))?
                     .finish()?;
@@ -439,7 +439,7 @@ impl Parameters {
                 ..
             } => {
                 let length = usize::try_from(raw.ulSeedLen).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::NativeExecution(
+                    Error::rejected(crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::DsaSeedReturnedLength,
                     ))
                 })?;

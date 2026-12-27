@@ -32,7 +32,7 @@ impl DestructionDiagnostic {
         self.completion
             .take()
             .map(|storage| storage.bind("C_DestroyObject"))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DestructionDiagnosticAlreadyConsumed,
             )))
     }
@@ -78,7 +78,7 @@ pub(crate) fn prepare_destruction<'s>(
                     let admitted = required
                         .checked_add(overhead)
                         .and_then(|n| n.checked_add(DestructionDiagnostic::allocation_bytes()))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::DestructionPreparationAccounting,
                         )))?;
                     let Some(mut credit) = crate::advanced::reserve_preparation_while(

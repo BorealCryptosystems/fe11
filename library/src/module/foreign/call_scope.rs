@@ -64,7 +64,7 @@ impl PreparedScope {
             ControlledReservation::Redirect(never) => match never {},
         };
         let node = crate::allocation::boxed(Node { image, next: None }).map_err(|_| {
-            crate::Error::Rejected(crate::RejectionReason::ExternalExecution(
+            crate::Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignCallScopeAllocation,
             ))
         })?;

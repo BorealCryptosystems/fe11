@@ -15,7 +15,7 @@ pub(crate) struct TemplateArray {
 }
 
 pub(crate) fn size<T>(count: usize) -> Result<usize> {
-    count.checked_mul(size_of::<T>()).ok_or(Error::Rejected(
+    count.checked_mul(size_of::<T>()).ok_or(Error::rejected(
         crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::Sp800ArrayStorageOverflow,
         ),
@@ -24,7 +24,7 @@ pub(crate) fn size<T>(count: usize) -> Result<usize> {
 fn sum(parts: &[usize]) -> Result<usize> {
     parts.iter().try_fold(0usize, |n, v| {
         n.checked_add(*v)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::Sp800StorageOverflow,
             )))
     })
@@ -212,7 +212,7 @@ impl Sp800Frame {
     }
 
     pub(crate) fn allocation_bytes(input: &Sp800Request<'_>, outputs: usize) -> Result<usize> {
-        let extra = outputs.checked_sub(1).ok_or(Error::Rejected(
+        let extra = outputs.checked_sub(1).ok_or(Error::rejected(
             crate::RejectionReason::DerivedObjectCreation(
                 crate::DerivedObjectCreationRejection::Sp800PrimaryOutputRequired,
             ),
@@ -261,7 +261,7 @@ impl Sp800Frame {
         mut storage: Sp800Storage<'_>,
     ) -> Result<Self> {
         if templates.values.len() != storage.handles.len() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::Sp800TemplateCountChanged,
             )));
         }
@@ -288,7 +288,7 @@ impl Sp800Frame {
                 None,
             ) => None,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::Sp800IvStorageChanged,
                 )))
             }
@@ -347,7 +347,7 @@ impl Sp800Frame {
     }
     fn bind(&mut self) -> Result<*mut CK_OBJECT_HANDLE> {
         if self.handles.is_empty() || self.handles.len() != self.templates.len() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::Sp800TemplateCountChanged,
             )));
         }
@@ -489,7 +489,7 @@ impl Sp800Frame {
         cleanup: &mut crate::error::CleanupStorage,
     ) -> Result<Completed> {
         let call = MutationCall::Derive;
-        let native = access.native.table.C_DeriveKey.ok_or(Error::Rejected(
+        let native = access.native.table.C_DeriveKey.ok_or(Error::rejected(
             crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             ),
@@ -545,7 +545,7 @@ impl Sp800Frame {
         if !unchanged {
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeDerivation(
+                Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::Sp800NativeInputMutation,
                 )),
             )));
@@ -565,7 +565,7 @@ impl Sp800Frame {
             }
         }
         if source_alias {
-            return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+            return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::Sp800OutputAliasesSource,
                 ),

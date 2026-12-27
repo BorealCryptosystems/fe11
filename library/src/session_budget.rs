@@ -114,12 +114,20 @@ enum Phase {
     Quarantined,
     DeferredClose,
 }
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, Debug)]
 struct Counts {
+    account: Option<crate::OwnerId>,
     total: usize,
     read_write: usize,
 }
 
+// The optional diagnostic key must not participate in ledger validation.
+impl PartialEq for Counts {
+    fn eq(&self, other: &Self) -> bool {
+        self.total == other.total && self.read_write == other.read_write
+    }
+}
+impl Eq for Counts {}
 // These values describe local credit settlement, not native CloseSession.
 // A retained record can outlive quota settlement while its recovery owns data.
 const QUOTA_UNSETTLED: u8 = 0;
@@ -129,6 +137,8 @@ const QUOTA_SETTLED_RETAINED: u8 = 2;
 // Settlement evidence lives with the unique credit and any captured recovery;
 // it is not an unbounded history map. Only the short ledger mutates it.
 struct CreditProof {
+    deferred: crate::owners::Deferred,
+    diagnostic: Option<crate::OwnerId>,
     terminal: AtomicU8,
     ticket: AtomicU64,
     // Withdrawal is not a close receipt. Quota settlement is separately
@@ -136,6 +146,7 @@ struct CreditProof {
     native_retired: std::sync::atomic::AtomicBool,
 }
 struct RecordIdentity {
+    owner: Option<crate::owners::Lease>,
     token: TokenIdentity,
     generation: u64,
     read_write: bool,
@@ -241,6 +252,7 @@ pub(crate) struct LocalCandidate {
 }
 
 pub(crate) struct SessionLedger {
+    index: Arc<crate::owners::Index>,
     // Predecessors are sealed before linkage. Their counts can only decrease;
     // they keep credits and owners without participating in successor dispatch.
     // The link may skip only a permanently empty ledger. Lock nesting follows
@@ -296,3 +308,80 @@ mod recovery;
 mod reservation;
 mod selection;
 mod status;
+
+impl SessionLedger {
+    /// Historical lookup only. Never acquire dispatch, wait on the ledger,
+    /// or infer a retirement from the mere absence of an entry.
+    pub(crate) fn binding_relation(
+        &self,
+        uid: u64,
+        context: crate::OwnerId,
+        authentication: Option<u64>,
+        creator: &crate::managed::ObjectCreator,
+    ) -> crate::ReferenceRelation {
+        use crate::ReferenceRelation::*;
+        if matches!(creator, crate::managed::ObjectCreator::Known(weak) if weak.strong_count() == 0)
+        {
+            return SameRetired;
+        }
+        let Ok(state) = self.state.try_lock() else {
+            return Unobservable;
+        };
+        let (entry, phase) = match state.records.get(&uid) {
+            Some(Record::Live {
+                entry: Some(entry),
+                phase,
+                ..
+            }) => (entry, phase),
+            Some(Record::RetainedWithoutHandle { .. } | Record::RetainedReturned { .. }) => {
+                return SameRetired
+            }
+            _ => return Unobservable,
+        };
+        // Borrow the creator under the ledger guard. Upgrading the Weak
+        // could leave this diagnostic dropping the last session credit.
+        // A readmitted object can have a different creating session.
+        if let crate::managed::ObjectCreator::Known(weak) = creator {
+            if !std::ptr::eq(weak.as_ptr(), Arc::as_ptr(entry)) {
+                let Some(record) = state.records.values().find(|record| {
+                    record
+                        .entry()
+                        .is_some_and(|owner| std::ptr::eq(weak.as_ptr(), Arc::as_ptr(owner)))
+                }) else {
+                    return Unobservable;
+                };
+                let Some(owner) = record.entry() else {
+                    return Unobservable;
+                };
+                if record.phase().is_none()
+                    || owner.closed.load(Ordering::Acquire)
+                    || owner.native_handle_retired()
+                {
+                    return SameRetired;
+                }
+                if !matches!(record.phase(), Some(Phase::Open))
+                    || owner.close_attempted.load(Ordering::Acquire)
+                    || owner.poisoned.load(Ordering::Acquire)
+                {
+                    return Unobservable;
+                }
+            }
+        }
+        let snapshot = &entry.snapshot;
+        if entry.closed.load(Ordering::Acquire)
+            || entry.native_handle_retired()
+            || snapshot.owner_context != Some(context)
+            || authentication.is_some_and(|stamp| stamp != snapshot.authentication_stamp())
+        {
+            return SameRetired;
+        }
+        if !matches!(phase, Phase::Open)
+            || !snapshot.admission_available()
+            || entry.close_attempted.load(Ordering::Acquire)
+            || entry.poisoned.load(Ordering::Acquire)
+        {
+            return Unobservable;
+        }
+        SameHistorical
+    }
+}

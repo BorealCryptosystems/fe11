@@ -85,10 +85,11 @@ impl AdvancedSession {
         &self,
         record: CallerAssertedAuthenticatedRecord,
     ) -> Result<DetachedOperation> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let context = persistence::detached_context(record.bytes.as_slice(), record.limits)?;
         let access = self.session.advanced_access()?;
         if self.mode() != AdvancedSessionMode::Asynchronous {
-            return Err(Error::Rejected(crate::RejectionReason::Persistence(
+            return Err(Error::rejected(crate::RejectionReason::Persistence(
                 crate::PersistenceRejection::AsynchronousRejoinSessionMode,
             )));
         }
@@ -115,11 +116,16 @@ impl AdvancedSession {
         self.session
             .snapshot
             .check_authentication_unchanged(authentication)?;
-        Ok(DetachedOperation {
+        (Ok(DetachedOperation {
             provenance: Some(StateProvenance::Imported),
             record: bytes,
             limits: record.limits,
             _credit: credit,
-        })
+        }))
+        .map(crate::owners::deliver)
     }
 }
+
+crate::owners::identify_by!(DetachedOperationRecord, bytes);
+
+crate::owners::delivers!(DetachedOperationRecord, bytes, _credit);

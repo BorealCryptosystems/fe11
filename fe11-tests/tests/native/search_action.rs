@@ -11,9 +11,10 @@ use std::{io::Write, num::NonZeroUsize};
 fn closed(error: &Error) -> bool {
     matches!(
         error,
-        Error::Rejected(RejectionReason::SessionLifecycle(
-            SessionLifecycleRejection::SessionClosed
-        ))
+        Error::Rejected(
+            RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed),
+            _
+        )
     )
 }
 fn expect_closed<T, W: Write>(
@@ -43,7 +44,7 @@ fn expect_closed_next<T, W: Write>(
             if matches!(&error, Error::CleanupFailed { operation, cleanup }
                 if matches!(operation.as_ref(), Error::Rejected(
                     RejectionReason::SessionLifecycle(
-                        SessionLifecycleRejection::AttributeObservationRetired)))
+                        SessionLifecycleRejection::AttributeObservationRetired), _))
                     && closed(cleanup)) =>
         {
             outcome::record(report, Phase::Body, &Failure::Product(error))
@@ -144,9 +145,12 @@ pub fn execute<W: Write>(
                 "close" => expect_closed(session.close(), report)?,
                 "logout" => match session.logout() {
                     Err(
-                        error @ Error::Rejected(RejectionReason::Authentication(
-                            AuthenticationRejection::LogoutRequiresLiveSession,
-                        )),
+                        error @ Error::Rejected(
+                            RejectionReason::Authentication(
+                                AuthenticationRejection::LogoutRequiresLiveSession,
+                            ),
+                            _,
+                        ),
                     ) => outcome::record(report, Phase::Body, &Failure::Product(error))
                         .map_err(|_| Failure::Input("report_write"))?,
                     Err(error) => return Err(error.into()),

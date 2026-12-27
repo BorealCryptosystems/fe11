@@ -73,7 +73,7 @@ impl<'a> CurveInput<'a> {
         if octet_string {
             OctetStringRef::new(point)
                 .and_then(|point| point.encoded_len())
-                .map_err(|_| Error::Rejected(encoding_error))?;
+                .map_err(|_| Error::rejected(encoding_error))?;
         }
         Ok(Self {
             family,
@@ -136,7 +136,7 @@ impl<'a> VerificationInput<'a> {
                     let encoded = der::Length::try_from(curve.point.len())
                         .map(|length| der::Header::new(der::Tag::OctetString, length))
                         .and_then(|value| value.encode_to_slice(&mut header))
-                        .map_err(|_| Error::Rejected(curve.encoding_error))?;
+                        .map_err(|_| Error::rejected(curve.encoding_error))?;
                     crate::attributes::ByteParts::joined(encoded, curve.point)?
                 } else {
                     curve.point.into()

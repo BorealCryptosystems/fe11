@@ -25,7 +25,7 @@ pub(crate) fn reserve_handles(
     additional: usize,
     mut credit: Option<&mut Credit>,
 ) -> Result<()> {
-    let required = values.len().checked_add(additional).ok_or(Error::Rejected(
+    let required = values.len().checked_add(additional).ok_or(Error::rejected(
         crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::ObjectSearchCountOverflow,
         ),
@@ -36,7 +36,7 @@ pub(crate) fn reserve_handles(
     let bytes =
         growth
             .checked_mul(width)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchCapacityOverflow,
             )))?;
     if let Some(credit) = credit.as_deref_mut() {
@@ -46,14 +46,14 @@ pub(crate) fn reserve_handles(
         if let Some(credit) = credit.as_deref_mut() {
             credit.release(bytes);
         }
-        return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::SearchResultAllocation,
         )));
     }
     if let Some(credit) = credit {
         let extra = (values.capacity() - expected)
             .checked_mul(width)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchCapacityOverflow,
             )))?;
         credit.cover_allocated(extra)?;
@@ -160,7 +160,7 @@ impl SearchCollection {
         let Some(total) = self.handles.len().checked_add(batch.len()) else {
             return Err(self.refuse(
                 batch,
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ObjectSearchCountOverflow,
                 )),
             ));
@@ -172,7 +172,7 @@ impl SearchCollection {
         {
             return Err(self.refuse(
                 batch,
-                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ObjectSearchLimitExceeded,
                 )),
             ));

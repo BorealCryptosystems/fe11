@@ -85,7 +85,7 @@ impl<'a> KeyCreationStorage<'a> {
             .allocated_bytes()?
             .checked_add(self.data.allocated_bytes()?)
             .and_then(|n| n.checked_add(KeyCreation::frame_bytes()))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::KeyTransportStorageAccounting,
                 ),

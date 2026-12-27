@@ -21,7 +21,7 @@ pub(super) fn start(
         key.algorithm(),
         SymmetricAlgorithm::Aes128 | SymmetricAlgorithm::Aes192 | SymmetricAlgorithm::Aes256
     ) {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::AesOperationRequiresAnAesKey,
         )));
     }
@@ -131,12 +131,12 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
     if matches!(parameters, Selection::Aead(_, _))
         && matches!(key, CipherKey::Native(CipherKeyReference::NoKey))
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::AeadRequiresASecretKey,
         )));
     }
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::NativeCipherAsynchronousModeUnavailable,
         )));
     }
@@ -190,7 +190,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
             }
         };
         if !available {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::SelectedCipherFunctionsUnavailable,
             )));
         }
@@ -200,7 +200,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
     let progress = session.init_preflight_at_epoch(authentication, &check_functions)?;
     let request = if input.incremental {
         if route != MessageRoute::Multipart || !parts.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::IncrementalCipherStartsWithoutQueuedInput,
             )));
         }
@@ -223,7 +223,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
         .checked_add(crate::advanced::preparation::Shell::allocation_bytes())
         .and_then(|n| n.checked_add(validation_bytes))
         .and_then(|n| n.checked_add(diagnostic_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherOperationStorageSize,
         )))?;
     let mutates = matches!(parameters, Selection::Extension(source) if source.metadata().mutates_key)
@@ -272,7 +272,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
                         let admitted = bytes
                             .checked_add(revocation_bytes)
                             .and_then(|n| n.checked_add(overhead))
-                            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                                 crate::CipherContinuationRejection::CipherRevocationStorageSize,
                             )))?;
                         let mut prepaid = crate::advanced::preparation::reserve_new_at_epoch(
@@ -313,7 +313,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
                                 )
                             })
                             .and_then(|n| n.checked_add(overhead))
-                            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                                 crate::CipherContinuationRejection::CipherOperationStorageSize,
                             )))?;
                         if actual > admitted {
@@ -324,7 +324,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
                             bytes = actual
                                 .checked_sub(revocation_bytes)
                                 .and_then(|n| n.checked_sub(overhead))
-                                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CipherRevocationStorageSize)))?;
+                                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CipherRevocationStorageSize)))?;
                             continue;
                         }
                         prepaid.release(admitted - actual);
@@ -392,7 +392,7 @@ pub(in crate::advanced::cipher) fn start_retained<'a>(
             session,
             key,
             CK_MECHANISM_TYPE::try_from(parameters.mechanism_number()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::CipherContinuation(
+                Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherMechanismWidth,
                 ))
             })?,

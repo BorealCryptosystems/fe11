@@ -46,7 +46,7 @@ pub(super) struct Storage {
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyAdmission(
+        Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AdmissionMetadataAllocation,
         ))
     })?;
@@ -55,13 +55,13 @@ fn reserve<T>(count: usize) -> Result<Vec<T>> {
 fn handle_bytes(count: usize) -> Result<usize> {
     count
         .checked_mul(size_of::<CK_OBJECT_HANDLE>())
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
         )))
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
         )))
 }
@@ -93,7 +93,7 @@ impl<'a> Plan<'a> {
         } else {
             KeySelectorStorage::requested_bytes(policy.admission_id().len())?
                 .checked_mul(selectors)
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
                 )))?
         };
@@ -178,7 +178,7 @@ impl<'a> Plan<'a> {
 
 impl Storage {
     fn allocated_bytes(&self, fixed: usize) -> Result<usize> {
-        let fixed = fixed.checked_sub(handle_bytes(2)?).ok_or(Error::Rejected(
+        let fixed = fixed.checked_sub(handle_bytes(2)?).ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
             ),
@@ -206,7 +206,7 @@ impl Storage {
     ) -> Result<InitialResources> {
         let metadata_bytes = add(
             add(
-                fixed.checked_sub(handle_bytes(2)?).ok_or(Error::Rejected(
+                fixed.checked_sub(handle_bytes(2)?).ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
                     ),
@@ -247,7 +247,7 @@ impl Storage {
                         * crate::error::PreparedCompletionStorage::allocation_bytes(),
                 )
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionDiagnosticByteCount,
             )))?;
         let metadata = credit.split(metadata_bytes)?;

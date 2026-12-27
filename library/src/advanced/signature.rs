@@ -225,7 +225,7 @@ pub(crate) fn output_alignment(mechanism: u64) -> usize {
 pub(super) fn output_storage_bytes(mechanism: u64, capacity: usize) -> Result<usize> {
     capacity
         .checked_add(output_alignment(mechanism) - 1)
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureOutputAlignmentAccounting,
             ),
@@ -235,7 +235,7 @@ pub(super) fn output_offset(mechanism: u64, output: &mut Buffer) -> Result<usize
     let alignment = output_alignment(mechanism);
     let offset = output.as_mut().as_mut_ptr().align_offset(alignment);
     if offset >= alignment {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureOutputAlignment,
             ),
@@ -307,7 +307,7 @@ impl SignatureOperation {
     }
     pub(super) fn check_key(&self, entry: &SessionEntry) -> Result<()> {
         if !self.own_revocation && self.key.revoked.load(Ordering::Acquire) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::RevokedSignatureKey,
                 ),
@@ -399,7 +399,7 @@ impl SignatureOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.pending() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureAsynchronousModeUnavailable,
                 ),
@@ -408,7 +408,7 @@ impl SignatureOperation {
         loop {
             if self.stage == Stage::Ready && !self.input.is_open() {
                 if self.kind != Kind::Sign && self.signature.is_none() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SignatureContinuation(
                             crate::SignatureContinuationRejection::VerificationSignatureNotSupplied,
                         ),
@@ -426,7 +426,7 @@ impl SignatureOperation {
             let submitted = self.stage == Stage::Update
                 || self.stage == Stage::Terminal && self.route == MessageRoute::Single;
             let submission = if submitted {
-                let fragment = self.fragment.as_ref().ok_or(Error::Rejected(
+                let fragment = self.fragment.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureInputAbsent,
                     ),
@@ -479,7 +479,7 @@ impl SignatureOperation {
             })
             .inspect(|| {
                 if !self.unchanged() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SignatureContinuation(
                             crate::SignatureContinuationRejection::SignatureNativeInputMutation,
                         ),
@@ -525,7 +525,7 @@ impl SignatureOperation {
                 self.stage = Stage::Failed;
                 state.native.mark_uncertain();
                 entry.poisoned.store(true, Ordering::Release);
-                return result.check(true).and(Err(Error::Rejected(
+                return result.check(true).and(Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureNativeTerminationUncertain,
                     ),
@@ -544,7 +544,7 @@ impl SignatureOperation {
                     || rv == CKR_OK && matches!(self.plan, SignatureOutputPlan::LengthOnly))
             {
                 let required = usize::try_from(*self.length).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SignatureContinuation(
+                    Error::rejected(crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureNativeLengthWidth,
                     ))
                 })?;
@@ -676,14 +676,14 @@ impl SignatureOperation {
     }
 
     pub(super) fn output_preparation(&self, capacity: usize) -> Result<SignatureBufferRequest> {
-        let request = self.buffer_request().ok_or(Error::Rejected(
+        let request = self.buffer_request().ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureIsNotWaitingForStorage,
             ),
         ))?;
         bounds::ck_length(capacity)?;
         if capacity > self.maximum_output {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureOutputCeiling,
                 ),
@@ -701,7 +701,7 @@ impl SignatureOperation {
     ) -> Result<Option<Buffer>> {
         self.output_preparation(capacity)?;
         if output.as_slice().len() != self.output_storage_bytes(capacity)? {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignaturePreparedOutputWidth,
                 ),
@@ -718,13 +718,13 @@ impl SignatureOperation {
         // Completed owned output remains evidence of that call, even if
         // the key or context was withdrawn before local publication.
         if !self.complete() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureResultIncomplete,
                 ),
             ));
         }
-        let mut bytes = self.output.take().ok_or(Error::Rejected(
+        let mut bytes = self.output.take().ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureResultAlreadyPublished,
             ),

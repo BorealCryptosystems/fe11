@@ -43,7 +43,7 @@ pub(crate) struct ParameterKeys<'a> {
 }
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::MechanismExtensions(
+    Error::rejected(crate::RejectionReason::MechanismExtensions(
         crate::MechanismExtensionsRejection::TypedParameterKeyBinding,
     ))
 }

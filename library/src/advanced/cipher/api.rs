@@ -43,12 +43,12 @@ impl Session {
         })?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         let OperationBody::Cipher(body) = &mut operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::CipherTicketRequired,
             )));
         };
         if direction.is_some_and(|value| value != body.category()) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::CipherTicketRequired,
             )));
         }
@@ -84,6 +84,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.begin_encrypt_aes_with_output_plan(
             key,
             parameters,
@@ -108,6 +109,7 @@ impl Session {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
@@ -137,6 +139,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.begin_decrypt_aes_with_output_plan(
             key,
             parameters,
@@ -161,6 +164,7 @@ impl Session {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
@@ -180,13 +184,14 @@ impl Session {
     /// Advance only this session's AES ticket to its next publication boundary.
     /// A foreign, stale or different-family ticket is rejected before dispatch.
     pub fn poll_aes(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
-        self.poll_cipher(ticket)
+        (self.poll_cipher(ticket)).map(crate::owners::deliver)
     }
     /// Advance this session's cipher ticket to the next output boundary.
     /// Preserves the native size report when explicit buffer selection is needed.
     pub fn poll_cipher(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if !Arc::ptr_eq(&ticket.owner, &self.inner) || ticket.uid != self.uid || ticket.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedCipherTicket,
             )));
         }
@@ -202,12 +207,13 @@ impl Session {
             )?;
             let operation = held.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != ticket.id || !matches!(&operation.body, OperationBody::Cipher(_)) {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::CipherTicketRequired,
                 )));
             }
         }
-        poll::poll_with_access(self, ticket, &access, OperationPacing::Eager, &mut released)
+        (poll::poll_with_access(self, ticket, &access, OperationPacing::Eager, &mut released))
+            .map(crate::owners::deliver)
     }
 }
 impl AdvancedSession {
@@ -237,6 +243,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_encrypt_aes_with_output_plan(
             key,
             parameters,
@@ -261,6 +268,7 @@ impl AdvancedSession {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
@@ -290,6 +298,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_decrypt_aes_with_output_plan(
             key,
             parameters,
@@ -314,6 +323,7 @@ impl AdvancedSession {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start(
@@ -353,7 +363,7 @@ pub(crate) fn encrypt_synchronous(
     )?;
     facade.poll(session, |progress| match progress {
         OperationProgress::CipherEncrypted(output) => Ok(output),
-        _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::SynchronousAesEncryptionDidNotComplete,
         ))),
     })
@@ -379,7 +389,7 @@ pub(crate) fn decrypt_synchronous(
     )?;
     facade.poll(session, |progress| match progress {
         OperationProgress::CipherDecrypted(output) => Ok(output),
-        _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::SynchronousAesDecryptionDidNotComplete,
         ))),
     })
@@ -405,6 +415,7 @@ impl Session {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
@@ -437,6 +448,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Ciphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
@@ -449,12 +461,13 @@ impl Session {
             limits,
             &mut retirement,
         )?;
-        facade.poll(self, |progress| match progress {
+        (facade.poll(self, |progress| match progress {
             OperationProgress::CipherEncrypted(output) => Ok(output),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::SynchronousCipherDidNotComplete,
             ))),
-        })
+        }))
+        .map(crate::owners::deliver)
     }
     /// Initialize native cipher decryption and stop after Init.
     /// The key argument is explicit; the module decides whether it is accepted.
@@ -471,6 +484,7 @@ impl Session {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
@@ -503,6 +517,7 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::UnauthenticatedCipherPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         let mut facade = super::synchronous::Facade::start(
@@ -515,12 +530,13 @@ impl Session {
             limits,
             &mut retirement,
         )?;
-        facade.poll(self, |progress| match progress {
+        (facade.poll(self, |progress| match progress {
             OperationProgress::CipherDecrypted(output) => Ok(output),
-            _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::SynchronousCipherDidNotComplete,
             ))),
-        })
+        }))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -544,6 +560,7 @@ impl AdvancedSession {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
@@ -573,8 +590,10 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Ciphertext> {
-        self.session
-            .encrypt_cipher(key, parameters, route, parts, resources)
+        (self
+            .session
+            .encrypt_cipher(key, parameters, route, parts, resources))
+        .map(crate::owners::deliver)
     }
     /// Start the selected native cipher with this facade's pacing and validation.
     /// Generic poll returns CipherEncrypted, CipherDecrypted or CipherBufferRequired.
@@ -591,6 +610,7 @@ impl AdvancedSession {
         output: CipherOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         start_common(
@@ -620,8 +640,10 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::UnauthenticatedCipherPlaintext> {
-        self.session
-            .decrypt_cipher(key, parameters, route, parts, resources)
+        (self
+            .session
+            .decrypt_cipher(key, parameters, route, parts, resources))
+        .map(crate::owners::deliver)
     }
 }
 

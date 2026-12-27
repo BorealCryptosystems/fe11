@@ -99,7 +99,7 @@ impl ExternalInitialization {
             || self.identity.function_list_version != (table.version.major, table.version.minor)
             || self.identity.interface_flags != interface_flags
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ExternalInitializationIdentityMismatch,
             )));
         }

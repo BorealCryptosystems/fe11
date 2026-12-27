@@ -171,7 +171,7 @@ pub fn execute<W: Write>(
                 )
             };
             match action::invoke(receiver, &case.method, ticket, &pins.user) {
-                Err(Failure::Product(Error::Rejected(reason))) if reason == expected => (),
+                Err(Failure::Product(Error::Rejected(reason, _))) if reason == expected => (),
                 Err(error) => return Err(error),
                 Ok(()) => return Err(Failure::Oracle("foreign_or_consumed_ticket_accepted")),
             }

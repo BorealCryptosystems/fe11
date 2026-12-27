@@ -20,10 +20,11 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeMac> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.compute_native_mac_with_diagnostics(
+        (self.compute_native_mac_with_diagnostics(
             key,
             parameters,
             route,
@@ -32,7 +33,8 @@ impl Session {
             output_capacity,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -55,7 +57,7 @@ impl Session {
         let (input, operation) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeMac(
+                    return Err(Error::rejected(crate::RejectionReason::NativeMac(
                         crate::NativeMacRejection::SinglePartMacRequiresOneInput,
                     )));
                 }
@@ -88,7 +90,7 @@ impl Session {
                 [None; 4],
                 |result| {
                     if expected.is_some_and(|length| result.as_bytes().len() != length) {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::NativeMac(crate::NativeMacRejection::NativeMacOutputLengthDiffersFromSelectedParameters),
                         ));
                     }
@@ -121,6 +123,7 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -152,7 +155,7 @@ impl Session {
         let (input, operation) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeMac(
+                    return Err(Error::rejected(crate::RejectionReason::NativeMac(
                         crate::NativeMacRejection::SinglePartMacRequiresOneInput,
                     )));
                 }
@@ -202,13 +205,14 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
         let (input, operation) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeMac(
+                    return Err(Error::rejected(crate::RejectionReason::NativeMac(
                         crate::NativeMacRejection::SinglePartMacRequiresOneInput,
                     )));
                 }
@@ -259,10 +263,11 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeMac> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.compute_native_mac_with_diagnostics(
+        (self.session.compute_native_mac_with_diagnostics(
             key,
             parameters,
             route,
@@ -271,7 +276,8 @@ impl crate::AdvancedSession {
             output_capacity,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Synchronous verification; no asynchronous PKCS#11 operation is introduced.
     /// # Resources read
@@ -287,6 +293,7 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -319,12 +326,13 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Option<crate::ValidationReport>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut signature_diagnostics = crate::advanced::signature::batch::Invocation::default();
         let (input, operation) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeMac(
+                    return Err(Error::rejected(crate::RejectionReason::NativeMac(
                         crate::NativeMacRejection::SinglePartMacRequiresOneInput,
                     )));
                 }
@@ -346,7 +354,7 @@ impl crate::AdvancedSession {
                 ExtensionOperation::VerifySignatureMultipart,
             ),
         };
-        with_parameters(&self.session, parameters, operation, |request| {
+        (with_parameters(&self.session, parameters, operation, |request| {
             self.execute_signature_batch(
                 request,
                 input,
@@ -355,6 +363,7 @@ impl crate::AdvancedSession {
                 &mut signature_diagnostics,
             )
             .map(|(_result, report)| report)
-        })
+        }))
+        .map(crate::owners::deliver)
     }
 }

@@ -23,7 +23,7 @@ impl SecretBytes {
     pub fn new(length: usize) -> Result<Self> {
         let mut bytes = Vec::new();
         bytes.try_reserve_exact(length).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::RandomGeneration(
+            Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::SecretBufferAllocation,
             ))
         })?;
@@ -37,14 +37,14 @@ impl SecretBytes {
 
     pub(crate) fn bind_prepaid(mut self, prepaid: &mut Credit) -> Result<Self> {
         if self.credit.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            return Err(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::SecretBufferAlreadyCredited,
             )));
         }
         let amount = self
             .allocated_bytes()
             .checked_add(size_of::<Self>())
-            .ok_or(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            .ok_or(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::SecretBufferAccounting,
             )))?;
         self.credit = Some(prepaid.split(amount)?);
@@ -54,7 +54,7 @@ impl SecretBytes {
     /// Only its independent allocation follows the completed output here.
     pub(crate) fn bind_prepaid_payload(mut self, prepaid: &mut Credit) -> Result<Self> {
         if self.credit.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            return Err(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::SecretBufferAlreadyCredited,
             )));
         }
@@ -90,7 +90,7 @@ impl SecretBytes {
     // the discarded initialized tail immediately, not merely when the owner drops.
     pub(crate) fn truncate(&mut self, length: usize) -> Result<()> {
         if length > self.length {
-            return Err(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            return Err(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::SecretLengthExceedsCapacity,
             )));
         }
@@ -134,10 +134,10 @@ impl RandomOutput {
         let fixed = size_of::<Self>()
             .checked_add(crate::native::frame::SessionFrame::<Self>::allocation_bytes())
             .and_then(|n| n.checked_add(crate::error::CompletionStorage::allocation_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            .ok_or(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::RandomOutputAccounting,
             )))?;
-        let mut required = length.checked_add(fixed).ok_or(Error::Rejected(
+        let mut required = length.checked_add(fixed).ok_or(Error::rejected(
             crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::RandomOutputAccounting,
             ),
@@ -149,7 +149,7 @@ impl RandomOutput {
             let actual = output
                 .allocated_bytes()
                 .checked_add(fixed)
-                .ok_or(Error::Rejected(crate::RejectionReason::RandomGeneration(
+                .ok_or(Error::rejected(crate::RejectionReason::RandomGeneration(
                     crate::RandomGenerationRejection::RandomOutputAccounting,
                 )))?;
             if actual > required {
@@ -180,12 +180,14 @@ impl Session {
     /// The module's byte credit remains attached to the returned SecretBytes
     /// until it is dropped; retaining outputs therefore retains their credit.
     pub fn generate_random(&self, length: usize) -> Result<SecretBytes> {
+        let _origin = crate::owners::enter(self.owner_origin());
         bounds::ck_length(length)?;
         let progress = crate::session::AdmissionProgress::default();
         let (prepared, access) = self.prepare_with_roles([], false, &progress, || {
             RandomOutput::prepare(self, length, &progress)
         })?;
-        self.generate_random_prepared(&access, prepared.output, prepared.diagnostic.cell())
+        (self.generate_random_prepared(&access, prepared.output, prepared.diagnostic.cell()))
+            .map(crate::owners::deliver)
     }
 
     // Retain the exact outer access owner without another session lock or
@@ -198,7 +200,7 @@ impl Session {
     ) -> Result<SecretBytes> {
         let native_length = bounds::ck_length(output.output.len())?;
         let handle = self.entry(access)?.handle;
-        let call = access.native.table.C_GenerateRandom.ok_or(Error::Rejected(
+        let call = access.native.table.C_GenerateRandom.ok_or(Error::rejected(
             crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::CGenerateRandomUnavailable,
             ),
@@ -228,9 +230,10 @@ impl Session {
         }
         let completed = frame.into_inner()?;
 
+        let result = completed.data.into_inner().output;
         diagnostic.finish(
             "C_GenerateRandom",
-            self.public_result(&completed.access, Ok(completed.data.into_inner().output)),
+            self.public_result(&completed.access, Ok(result)),
         )
     }
 
@@ -238,6 +241,7 @@ impl Session {
     /// Consumed seed storage is erased on ordinary release; an uncompleted
     /// native call keeps its frame and session ownership until safe termination.
     pub fn seed_random(&self, seed: SecretBytes) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         struct SeedCall {
             seed: SecretBytes,
             // Freed after the seed, and retained with it on uncertain completion.
@@ -257,7 +261,7 @@ impl Session {
             .and_then(|n| {
                 n.checked_add(crate::native::frame::SessionFrame::<SeedCall>::allocation_bytes())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            .ok_or(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::SeedOwnershipAccounting,
             )))?;
         let retained = crate::symmetric::memory::RetainedBytes::measure(budget, |retained| {
@@ -289,7 +293,7 @@ impl Session {
                             )
                         })
                         .and_then(|n| n.checked_add(storage.allocated()))
-                        .ok_or(Error::Rejected(crate::RejectionReason::RandomGeneration(
+                        .ok_or(Error::rejected(crate::RejectionReason::RandomGeneration(
                             crate::RandomGenerationRejection::SeedOwnershipAccounting,
                         )))?;
                     if actual > required {
@@ -312,7 +316,7 @@ impl Session {
             _credit: prepaid,
         };
         let handle = self.entry(&access)?.handle;
-        let call = access.native.table.C_SeedRandom.ok_or(Error::Rejected(
+        let call = access.native.table.C_SeedRandom.ok_or(Error::rejected(
             crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::CSeedRandomUnavailable,
             ),
@@ -493,12 +497,14 @@ impl Module {
     /// Observe local waiter/finalization ownership even while Finalize is in
     /// progress or after close. No provider call or module-admission guard is used.
     pub fn slot_event_status(&self) -> Result<crate::SlotEventStatus> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.inner.slot_events.status()
     }
 
     /// Poll exactly once with CKF_DONT_BLOCK. No retry or rediscovery occurs.
     /// Poll and blocking waits share one per-module admission reservation.
     pub fn poll_slot_event(&self) -> Result<SlotEvent> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.slot_event(crate::native::events::EventMode::Poll, &mut diagnostics)
     }
@@ -511,6 +517,7 @@ impl Module {
     /// The image and its exclusive initialization reservation remain owned until
     /// the waiter returns. Finalize refusal does not guarantee that it will return.
     pub fn wait_slot_event(&self) -> Result<SlotEvent> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.slot_event(crate::native::events::EventMode::Blocking, &mut diagnostics)
     }
@@ -531,7 +538,7 @@ impl Module {
             .native
             .table
             .C_WaitForSlotEvent
-            .ok_or(Error::Rejected(crate::RejectionReason::RandomGeneration(
+            .ok_or(Error::rejected(crate::RejectionReason::RandomGeneration(
                 crate::RandomGenerationRejection::CWaitForSlotEventUnavailable,
             )))?;
         let mut slot = NativeFrame::new(SlotEventOutput {
@@ -617,3 +624,12 @@ impl Module {
         Ok(SlotEvent::Changed(slot.slot as u64))
     }
 }
+
+impl crate::owners::sealed::Sealed for SecretBytes {}
+impl crate::ResourceIdentity for SecretBytes {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(self.credit.as_ref()?)
+    }
+}
+
+crate::owners::delivers!(SecretBytes, credit);

@@ -41,19 +41,20 @@ pub(super) enum ResourceCause {
 impl ResourceCause {
     pub(super) fn from_error(error: &Error) -> Option<Self> {
         match error {
-            Error::Busy(reason) => Some(Self::Busy(*reason)),
+            Error::Busy(reason, _) => Some(Self::Busy(*reason)),
             Error::ResourceLimitExceeded {
                 resource,
                 requested,
                 limit,
+                ..
             } => Some(Self::Limit {
                 resource: *resource,
                 requested: *requested,
                 limit: *limit,
             }),
-            Error::AdmissionDeadline => Some(Self::Deadline),
-            Error::AdmissionCancelled => Some(Self::Cancelled),
-            Error::Rejected(reason) => Some(Self::Rejected(*reason)),
+            Error::AdmissionDeadline(_) => Some(Self::Deadline),
+            Error::AdmissionCancelled(_) => Some(Self::Cancelled),
+            Error::Rejected(reason, _) => Some(Self::Rejected(*reason)),
             _ => None,
         }
     }
@@ -125,7 +126,7 @@ impl Leaf {
     pub(super) fn install(&self, ticket: u64) -> Result<()> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if ticket == 0 || state.lifecycle == Lifecycle::Live {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationProgressIdentity,
             )));
         }
@@ -153,7 +154,7 @@ impl Leaf {
     pub(super) fn replace(&self, ticket: u64) -> Result<()> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if ticket == 0 || state.lifecycle != Lifecycle::Live || ticket == state.ticket {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationProgressIdentity,
             )));
         }
@@ -189,11 +190,11 @@ impl Leaf {
     pub(super) fn claim(&self, ticket: u64) -> Result<Stamp> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if state.lifecycle != Lifecycle::Live || state.ticket != ticket {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
-        let revision = state.revision.checked_add(1).ok_or(Error::Rejected(
+        let revision = state.revision.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationProgressRevisionExhausted,
             ),
@@ -210,7 +211,7 @@ impl Leaf {
     pub(crate) fn observe_revision(&self, ticket: u64) -> Result<Stamp> {
         let state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if state.lifecycle != Lifecycle::Live || state.ticket != ticket {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
@@ -220,11 +221,11 @@ impl Leaf {
     pub(super) fn register(&self, ticket: u64) -> Result<Stamp> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if state.lifecycle != Lifecycle::Live || state.ticket != ticket {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
-        state.waiters = state.waiters.checked_add(1).ok_or(Error::Rejected(
+        state.waiters = state.waiters.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationWaiterCount,
             ),
@@ -244,7 +245,7 @@ impl Leaf {
         if !state.current(stamp) {
             return Ok(false);
         }
-        let waiters = state.waiters.checked_sub(1).ok_or(Error::Rejected(
+        let waiters = state.waiters.checked_sub(1).ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationWaiterCount,
             ),
@@ -329,7 +330,7 @@ impl FailureDiagnostics {
     ) -> Result<Self> {
         use crate::symmetric::memory::ControlledReservation;
         if !budget.same_account(&session.inner.symmetric_budget) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignDiagnosticPreparationBudget,
             )));
         }
@@ -342,7 +343,7 @@ impl FailureDiagnostics {
             || {
                 super::preparation::context(session)?;
                 if !session.entry.advanced_progress.contains(ticket) {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     )));
                 }
@@ -376,12 +377,12 @@ impl FailureDiagnostics {
         use crate::symmetric::memory::ControlledReservation;
         let budget = &session.inner.symmetric_budget;
         if !owner.same_account(budget) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignDiagnosticPreparationBudget,
             )));
         }
         let bytes = Self::allocation_bytes();
-        let intrinsic = bytes.checked_add(retained_bytes).ok_or(Error::Rejected(
+        let intrinsic = bytes.checked_add(retained_bytes).ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::PollDiagnosticByteCount,
             ),
@@ -396,7 +397,7 @@ impl FailureDiagnostics {
                 owner.check_request(intrinsic)?;
                 crate::session::activity::context_admitted(session, admission)?;
                 if !session.entry.advanced_progress.contains(ticket) {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     )));
                 }

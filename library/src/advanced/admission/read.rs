@@ -102,7 +102,7 @@ fn decoded_bytes(length: usize, selected: bool) -> Result<usize> {
     }
     (length / width)
         .checked_mul(std::mem::size_of::<u64>())
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::MechanismProjectionStorageSize,
         )))
 }
@@ -133,11 +133,11 @@ impl ReadCandidate {
                     plan.lengths
                         .len()
                         .checked_mul(std::mem::size_of::<Slot>())
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                         )))?,
                 )
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                 )))?,
             ReadNeed::Value {
@@ -146,7 +146,7 @@ impl ReadCandidate {
                 ..
             } => length
                 .checked_add(decoded_bytes(*length, *decode_mechanisms)?)
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                 )))?,
         };
@@ -167,14 +167,14 @@ impl ReadCandidate {
                     ReadNeed::Sizes(plan) => {
                         let mut slots = Vec::new();
                         slots.try_reserve_exact(plan.lengths.len()).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::OwnedAttributeAllocation,
                             ))
                         })?;
                         let mut allocated = slots
                             .capacity()
                             .checked_mul(std::mem::size_of::<Slot>())
-                            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                             )))?;
                         for length in &plan.lengths {
@@ -184,7 +184,7 @@ impl ReadCandidate {
                                     let value = AlignedOutput::new(*length)?;
                                     allocated = allocated
                                         .checked_add(value.allocated_bytes()?)
-                                        .ok_or(Error::Rejected(
+                                        .ok_or(Error::rejected(
                                         crate::RejectionReason::AttributePreparation(
                                             crate::AttributePreparationRejection::AttributeTotal,
                                         ),
@@ -207,7 +207,7 @@ impl ReadCandidate {
                     } => {
                         let mut value = Vec::new();
                         value.try_reserve_exact(*length).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::OwnedAttributeAllocation,
                             ))
                         })?;
@@ -218,7 +218,7 @@ impl ReadCandidate {
                                     / std::mem::size_of::<u64>(),
                             )
                             .map_err(|_| {
-                                Error::Rejected(crate::RejectionReason::KeyAdmission(
+                                Error::rejected(crate::RejectionReason::KeyAdmission(
                                     crate::KeyAdmissionRejection::MechanismProjectionAllocation,
                                 ))
                             })?;
@@ -226,7 +226,7 @@ impl ReadCandidate {
                             .capacity()
                             .checked_mul(std::mem::size_of::<u64>())
                             .and_then(|bytes| bytes.checked_add(value.capacity()))
-                            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::MechanismProjectionStorageSize,
                             )))?;
                         value.resize(*length, 0);
@@ -292,7 +292,7 @@ impl ReadFrame {
         values: &crate::attributes::ObservedAttributes,
     ) -> Result<crate::attributes::owned::resident::MechanismValues> {
         if !self.decode_mechanisms || !matches!(self.stage, ReadStage::Consumed) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::MechanismProjectionPhase,
             )));
         }
@@ -302,7 +302,7 @@ impl ReadFrame {
         let observation = match values.bytes(fe11_sys::CKA_ALLOWED_MECHANISMS) {
             crate::Observation::Unavailable(cause) => crate::Observation::Unavailable(cause),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::MechanismProjectionAbsent,
                 )))
             }
@@ -325,13 +325,13 @@ impl ReadFrame {
     /// acceptance can finish or an ordinary native error can escape.
     pub(super) fn validate_identity(&mut self) -> Result<()> {
         if self.attrs.len() != self.indices.len() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeDescriptorChanged,
             )));
         }
         for (attr, &index) in self.attrs.iter().zip(&self.indices) {
             if index >= self.kinds.len() || attr.r#type != self.kinds[index] {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributeDescriptorChanged,
                 )));
             }
@@ -339,20 +339,20 @@ impl ReadFrame {
                 ReadStage::Size => std::ptr::null_mut(),
                 ReadStage::Values => {
                     let Some(Slot::Live(buffer)) = self.slots.get_mut(index) else {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AttributeOwnerAbsent,
                         )));
                     };
                     buffer.value.pointer()
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeReadIncomplete,
                     )))
                 }
             };
             if attr.pValue != pointer {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributeDescriptorChanged,
                 )));
             }
@@ -364,21 +364,21 @@ impl ReadFrame {
     // allocated, or accepted until every pointer, type and length is valid.
     fn validate_return(&mut self) -> Result<()> {
         if self.attrs.len() != self.indices.len() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeDescriptorChanged,
             )));
         }
         let mut total = 0usize;
         for (attr, &index) in self.attrs.iter().zip(&self.indices) {
             if index >= self.kinds.len() || attr.r#type != self.kinds[index] {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributeDescriptorChanged,
                 )));
             }
             let length = match self.stage {
                 ReadStage::Size => {
                     if !attr.pValue.is_null() {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AttributeDescriptorChanged,
                         )));
                     }
@@ -389,12 +389,12 @@ impl ReadFrame {
                 }
                 ReadStage::Values => {
                     let Some(Slot::Live(buffer)) = self.slots.get_mut(index) else {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AttributeOwnerAbsent,
                         )));
                     };
                     if attr.pValue != buffer.value.pointer() {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AttributeDescriptorChanged,
                         )));
                     }
@@ -402,14 +402,14 @@ impl ReadFrame {
                         continue;
                     }
                     if attr.ulValueLen as u128 > buffer.value.capacity as u128 {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::AttributeLengthExceedsAllocatedValueBuffer),
                         ));
                     }
                     bounds::final_length(attr.ulValueLen, buffer.value.capacity)?
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeReadIncomplete,
                     )))
                 }
@@ -417,7 +417,7 @@ impl ReadFrame {
             total = total
                 .checked_add(length)
                 .filter(|n| *n <= self.limit)
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::AttributeTotal,
                     ),
@@ -434,7 +434,7 @@ impl ReadFrame {
             return check(rv, "C_GetAttributeValue", false);
         }
         if !matches!(self.stage, ReadStage::Size | ReadStage::Values) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DuplicateAdmissionCompletion,
             )));
         }
@@ -450,7 +450,7 @@ impl ReadFrame {
         self.validate_return()?;
         match self.stage {
             ReadStage::Size => {
-                let plan = Arc::get_mut(&mut self.sizes).ok_or(Error::Rejected(
+                let plan = Arc::get_mut(&mut self.sizes).ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeSizingOwnerShared,
                     ),
@@ -459,13 +459,13 @@ impl ReadFrame {
                 for (attr, &index) in self.attrs.iter().zip(&self.indices) {
                     if attr.ulValueLen != CK_UNAVAILABLE_INFORMATION {
                         let length = bounds::count(attr.ulValueLen, self.limit)?;
-                        let aligned = length.checked_add(width - 1).ok_or(Error::Rejected(
+                        let aligned = length.checked_add(width - 1).ok_or(Error::rejected(
                             crate::RejectionReason::AttributePreparation(
                                 crate::AttributePreparationRejection::AttributeAlignmentSize,
                             ),
                         ))? / width
                             * width;
-                        plan.bytes = plan.bytes.checked_add(aligned).ok_or(Error::Rejected(
+                        plan.bytes = plan.bytes.checked_add(aligned).ok_or(Error::rejected(
                             crate::RejectionReason::AttributePreparation(
                                 crate::AttributePreparationRejection::AttributeTotal,
                             ),
@@ -498,7 +498,7 @@ impl ReadFrame {
 
     pub(super) fn attach(&mut self, mut candidate: ReadCandidate) -> Result<()> {
         if !self.need().is_some_and(|need| need.same(candidate.need())) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributePreparationChanged,
             )));
         }
@@ -522,7 +522,7 @@ impl ReadFrame {
                             self.values[index] = Some(PreciseAttributeValue::Indeterminate)
                         }
                         Slot::Accepted => {
-                            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::AttributePreparationChanged,
                             )))
                         }
@@ -540,12 +540,12 @@ impl ReadFrame {
             ) => {
                 let index = self.indices[accepted];
                 let Slot::Live(buffer) = &self.slots[index] else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeOwnerAbsent,
                     )));
                 };
                 if self.retained.len() == self.retained.capacity() {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AdmissionObservationPlanExceeded,
                     )));
                 }
@@ -555,7 +555,7 @@ impl ReadFrame {
                         decoded
                             .capacity()
                             .checked_mul(std::mem::size_of::<u64>())
-                            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::MechanismProjectionStorageSize,
                             )))?;
                     self.mechanisms = Some(
@@ -579,7 +579,7 @@ impl ReadFrame {
                 self.advance_indeterminate()?;
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributePreparationChanged,
                 )))
             }
@@ -611,7 +611,7 @@ impl ReadFrame {
 
     pub(super) fn take(&mut self) -> Result<crate::attributes::ObservedAttributes> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeReadIncomplete,
             )));
         }
@@ -621,7 +621,7 @@ impl ReadFrame {
             self.output.push(
                 value
                     .take()
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeValueAlreadyConsumed,
                     )))?
                     .public(),
@@ -638,7 +638,7 @@ impl ReadFrame {
                     .checked_mul(std::mem::size_of::<crate::AttributeValue>())
                     .and_then(|more| bytes.checked_add(more))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
             )))?;
         let mut credit = self._credit.split(metadata)?;
@@ -655,5 +655,3 @@ impl ReadFrame {
         ))
     }
 }
-
-

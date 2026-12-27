@@ -163,6 +163,7 @@ pub fn execute<W: Write>(
                         RejectionReason::ModuleConfiguration(
                             ModuleConfigurationRejection::ModuleDigestMismatch,
                         ),
+                        _,
                     ))) => (),
                     Err(error) => return Err(error),
                     Ok(_) => return Err(Failure::Oracle("mismatched_engine_identity_accepted")),
@@ -191,9 +192,12 @@ pub fn execute<W: Write>(
             )
             .open();
             return match result {
-                Err(Error::Rejected(RejectionReason::VerificationEngine(
-                    VerificationEngineRejection::VerificationEngineInterfaceExport,
-                ))) => Ok(()),
+                Err(Error::Rejected(
+                    RejectionReason::VerificationEngine(
+                        VerificationEngineRejection::VerificationEngineInterfaceExport,
+                    ),
+                    _,
+                )) => Ok(()),
                 Err(error) => Err(error.into()),
                 Ok(_) => Err(Failure::Oracle("pkcs11_image_accepted_as_engine")),
             };

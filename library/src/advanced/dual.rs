@@ -219,7 +219,7 @@ fn check_dual_functions(state: &crate::module::State, mode: Mode) -> Result<()> 
         Mode::DecryptVerify => t.C_DecryptVerifyUpdate.is_some(),
     };
     if !cipher_available || !auth_available || !update_available {
-        return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+        return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
             crate::CombinedOperationsRejection::DualNativeFunctionsUnavailable,
         )));
     }
@@ -263,12 +263,12 @@ impl DualStorage {
         if mode.mac() != authentication.mac().is_some()
             || (mode == Mode::DecryptVerify) != expected.is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAuthenticationOwner,
             )));
         }
         if expected.is_some_and(|v| v.len() != authentication.length()) {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualFullMacLength,
             )));
         }
@@ -285,10 +285,10 @@ impl DualStorage {
                         + 2 * std::mem::size_of::<CK_ULONG>(),
                 )
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualMetadataOverflow,
             )))?;
-        let capacity = input.checked_add(32).ok_or(Error::Rejected(
+        let capacity = input.checked_add(32).ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOutputOverflow,
             ),
@@ -302,7 +302,7 @@ impl DualStorage {
             .and_then(|n| n.checked_add(layout))
             .and_then(|n| n.checked_add(capacity))
             .and_then(|n| n.checked_add(authentication.length()))
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOperationStorageSize,
             )))?;
         Ok(Self { metadata, total })
@@ -424,7 +424,7 @@ impl PreparedDual {
             "C_DigestUpdate" | "C_VerifyUpdate" => DualStep::Residual,
             "C_DigestFinal" | "C_SignFinal" | "C_VerifyFinal" => DualStep::AuthFinal,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::ReconstructionDualPhase,
                 )))
             }
@@ -438,7 +438,7 @@ impl PreparedDual {
         body.residual_start = m.residual_start;
         body.residual_length = m.residual_length;
         body.active_flags = d.active_flags.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::CombinedOperations(
+            Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::ReconstructionActiveFlagsWidth,
             ))
         })?;
@@ -451,3 +451,42 @@ mod operation;
 mod return_size;
 
 mod resolved_call;
+
+crate::owners::identify_by!(DualCiphertext, 0);
+
+crate::owners::identify_by!(DualAuthenticatedPlaintext, 0);
+
+crate::owners::identify_by!(UnauthenticatedPlaintext, 0);
+
+crate::owners::identify_by!(DualMac, bytes);
+
+crate::owners::delivers!(DualMac, bytes);
+
+crate::owners::delivers!(DualCiphertext, 0);
+
+crate::owners::delivers!(DualAuthenticatedPlaintext, 0);
+
+crate::owners::delivers!(UnauthenticatedPlaintext, 0);
+
+impl crate::owners::Delivered for DualResult {
+    fn delivered(&mut self) {
+        use DualResult::*;
+        match self {
+            DigestEncryptedWithAlgorithm { ciphertext, .. }
+            | DigestEncrypted { ciphertext, .. }
+            | MacEncrypted { ciphertext, .. } => ciphertext.delivered(),
+            MacEncryptedWithAlgorithm { ciphertext, mac } => {
+                ciphertext.delivered();
+                mac.delivered();
+            }
+            DigestDecryptedWithAlgorithm { plaintext, .. } | DigestDecrypted { plaintext, .. } => {
+                match plaintext {
+                    DigestPlaintext::Authenticated(v) => v.delivered(),
+                    DigestPlaintext::Unauthenticated(v) => v.delivered(),
+                }
+            }
+            MacDecrypted(v) => v.delivered(),
+            Invalid => {}
+        }
+    }
+}

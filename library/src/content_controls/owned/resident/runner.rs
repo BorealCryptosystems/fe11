@@ -38,7 +38,7 @@ pub(crate) fn value_with<T>(
         std::mem::size_of::<ValueCall>() + SessionFrame::<'static, ValueCall>::allocation_bytes();
     let required = frame_bytes
         .checked_add(Prepared::allocation_bytes())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
             crate::ObjectContentRejection::ContentObservationStorageSize,
         )))?;
     let (coordination, access) = loop {
@@ -75,7 +75,7 @@ pub(crate) fn value_with<T>(
                     .publish(registry.bind_content(owner))?;
                 break (coordination, access);
             }
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(call);
                 drop(registry);
                 drop(credit);
@@ -93,7 +93,7 @@ pub(crate) fn value_with<T>(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::ContentPossessionAbsent,
                 )))?;
         let handle = session.managed_handle(&owned_access, object)?;
@@ -105,7 +105,7 @@ pub(crate) fn value_with<T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::ContentOwnerAbsent,
             )))?
             .content_mut()?;
@@ -120,7 +120,7 @@ pub(crate) fn value_with<T>(
         }
         let length = owner
             .need()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::ContentValueNeedAbsent,
             )))?;
         drop(payload);
@@ -131,7 +131,7 @@ pub(crate) fn value_with<T>(
             waiter.check()?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(output);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -148,7 +148,7 @@ pub(crate) fn value_with<T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::ContentOwnerAbsent,
                 )))?
                 .content_mut()?

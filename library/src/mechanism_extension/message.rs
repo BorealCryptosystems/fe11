@@ -52,7 +52,7 @@ pub struct NativeMessageResult {
 impl NativeMessageResult {
     pub(crate) fn from_messages(body: crate::NativeMessageResults) -> Result<Self> {
         if body.len() != 1 {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::SingleMessageFacadeResultShape,
                 ),
@@ -114,3 +114,6 @@ pub(crate) fn operation_kind(signing: bool, multipart: bool) -> ExtensionOperati
         (false, true) => ExtensionOperation::VerifyMessageMultipart,
     }
 }
+
+crate::owners::delivers!(NativeMessageResult, body);
+crate::owners::identify_by!(NativeMessageResult, body);

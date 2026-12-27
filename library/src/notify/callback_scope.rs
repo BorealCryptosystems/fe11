@@ -37,6 +37,10 @@ thread_local! {
     static IMAGES: RefCell<Images> = const { RefCell::new(Images { head: None }) };
 }
 
+pub(crate) fn callback_depth() -> usize {
+    DEPTH.with(Cell::get)
+}
+
 pub(crate) fn in_callback() -> bool {
     DEPTH.with(|depth| depth.get() != 0)
 }

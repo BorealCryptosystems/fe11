@@ -90,9 +90,10 @@ fn close(session: &mut Option<Session>) -> std::result::Result<(), Failure> {
 
 fn closed<T>(result: fe11::Result<T>) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(RejectionReason::SessionLifecycle(
-            SessionLifecycleRejection::SessionClosed,
-        ))) => Ok(()),
+        Err(Error::Rejected(
+            RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed),
+            _,
+        )) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("closed_session_accepted")),
     }
@@ -189,9 +190,12 @@ fn check(
             if action == "capacity" {
                 let before = module.call_counts()?;
                 match context.open_session(true) {
-                    Err(Error::Rejected(RejectionReason::SessionAccounting(
-                        SessionAccountingRejection::SessionLimit,
-                    ))) => (),
+                    Err(Error::Rejected(
+                        RejectionReason::SessionAccounting(
+                            SessionAccountingRejection::SessionLimit,
+                        ),
+                        _,
+                    )) => (),
                     Err(error) => return Err(error.into()),
                     Ok(value) => {
                         *second = Some(value);

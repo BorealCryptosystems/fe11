@@ -49,6 +49,7 @@ impl Session {
         authentication: Option<ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -80,7 +81,7 @@ impl Session {
         let (input, function) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeSignature(
+                    return Err(Error::rejected(crate::RejectionReason::NativeSignature(
                         crate::NativeSignatureRejection::SingleVerificationRequiresOneInput,
                     )));
                 }
@@ -193,6 +194,7 @@ impl crate::AdvancedSession {
         authentication: Option<ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();

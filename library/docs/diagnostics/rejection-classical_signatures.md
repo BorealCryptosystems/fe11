@@ -750,6 +750,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
+- `Signer::profile` and `Check::request` via `mismatch` — `src/crypto/binding/classical.rs`. Check the supplied SPKI, key algorithm, signature scheme and parameter representation before signing.
 - `ClassicalPublicMaterial::new` — `src/crypto/signing/owned.rs`. Enclosing true branch: `!matches!( (algorithm, observed), ( ClassicalKeyAlgorithm::Rsa { .. }, ClassicalKeyAlgorithm::Rsa { .. } ) ) && observed != algorithm`.
 
 
@@ -1073,7 +1074,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `dsa_der` (module-level helper) — `src/crypto/dsa.rs`. Enclosing true branch: `!super::canonical::matches(&spki, bytes).map_err(|_| { Error::Rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::DsaSpkiEncoding, )) })?`.
+- `dsa_der` (module-level helper) — `src/crypto/dsa.rs`. Enclosing true branch: `!super::canonical::matches(&spki, bytes).map_err(|_| { Error::rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::DsaSpkiEncoding, )) })?`.
 
 
 <a id="cause-NoncanonicalDsaPublicValue"></a>
@@ -1083,7 +1084,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `dsa_der` (module-level helper) — `src/crypto/dsa.rs`. Enclosing true branch: `!super::canonical::matches(&y, raw).map_err(|_| { Error::Rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::DsaPublicEncoding, )) })?`.
+- `dsa_der` (module-level helper) — `src/crypto/dsa.rs`. Enclosing true branch: `!super::canonical::matches(&y, raw).map_err(|_| { Error::rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::DsaPublicEncoding, )) })?`.
 
 
 <a id="cause-NoncanonicalDsaSignature"></a>
@@ -1093,7 +1094,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `VerificationKey::dsa_signature_from_der` — `src/crypto/signature_encoding.rs`. Enclosing true branch: `!super::canonical::matches(&scalars, bytes).map_err(|_| { Error::Rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::DsaSignatureEncoding, )) })?`.
+- `VerificationKey::dsa_signature_from_der` — `src/crypto/signature_encoding.rs`. Enclosing true branch: `!super::canonical::matches(&scalars, bytes).map_err(|_| { Error::rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::DsaSignatureEncoding, )) })?`.
 
 
 <a id="cause-NoncanonicalEcdsaDer"></a>
@@ -1103,7 +1104,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `from_der` (module-level helper) — `src/crypto/signature_encoding.rs`. Enclosing true branch: `!super::canonical::matches(&scalars, der).map_err(|_| { Error::Rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::EcdsaDerEncoding, )) })?`.
+- `from_der` (module-level helper) — `src/crypto/signature_encoding.rs`. Enclosing true branch: `!super::canonical::matches(&scalars, der).map_err(|_| { Error::rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::EcdsaDerEncoding, )) })?`.
 
 
 <a id="cause-NoncanonicalNativePoint"></a>
@@ -1113,7 +1114,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `PublicEncoding<'a>::new` — `src/crypto/signing/public_encoding.rs`. Enclosing true branch: `!crate::crypto::canonical::matches(&point, encoded).map_err(|_| { Error::Rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::NativePointEncoding, )) })?`.
+- `PublicEncoding<'a>::new` — `src/crypto/signing/public_encoding.rs`. Enclosing true branch: `!crate::crypto::canonical::matches(&point, encoded).map_err(|_| { Error::rejected(crate::RejectionReason::ClassicalSignatures( crate::ClassicalSignaturesRejection::NativePointEncoding, )) })?`.
 
 
 <a id="cause-NotADsaReference"></a>

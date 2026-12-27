@@ -185,12 +185,12 @@ fn validate_messages(
 ) -> Result<()> {
     limits.validate(ceiling, &[])?;
     if messages.is_empty() || messages.len() > limits.maximum_parts {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageCount,
         )));
     }
     if expected.is_some_and(|e| e.len() != messages.len()) {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageSignatureCount,
         )));
     }
@@ -200,11 +200,11 @@ fn validate_messages(
         limits.validate(ceiling, message.parts)?;
         parts = parts
             .checked_add(message.parts.len().max(1))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessagePartOverflow,
             )))?;
         for part in message.parts {
-            bytes = bytes.checked_add(part.len()).ok_or(Error::Rejected(
+            bytes = bytes.checked_add(part.len()).ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageByteOverflow,
                 ),
@@ -214,7 +214,7 @@ fn validate_messages(
     if let Some(expected) = expected {
         for signature in expected {
             bounds::ck_length(signature.len())?;
-            bytes = bytes.checked_add(signature.len()).ok_or(Error::Rejected(
+            bytes = bytes.checked_add(signature.len()).ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageByteOverflow,
                 ),
@@ -222,7 +222,7 @@ fn validate_messages(
         }
     }
     if parts > limits.maximum_parts || bytes > limits.maximum_total_bytes {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::MessageInputCeiling,
         )));
     }
@@ -237,7 +237,7 @@ impl OperationTicket {
         &self,
     ) -> Result<(crate::StreamInputStatus, crate::StreamProgress)> {
         if self.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::ConsumedMessageTicket,
             )));
         }
@@ -251,14 +251,14 @@ impl OperationTicket {
         )?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::StaleMessageTicket,
             )));
         }
         match &operation.body {
             OperationBody::Messages(body) => Ok((body.input.status, body.input.progress)),
             OperationBody::NativeMessages(body) => Ok(body.input_progress()),
-            _ => Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            _ => Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSignatureTicketRequired,
             ))),
         }
@@ -281,7 +281,7 @@ impl MacStorage {
         pss: bool,
     ) -> Result<Self> {
         if expected.is_some_and(|values| values.len() != messages.len()) {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSignatureCount,
             )));
         }
@@ -294,7 +294,7 @@ impl MacStorage {
                     m.parts.len().max(1)
                 })
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessagePartOverflow,
             )))?;
         let mut total = 0usize;
@@ -303,7 +303,7 @@ impl MacStorage {
                 .parts
                 .iter()
                 .try_fold(0usize, |n, part| n.checked_add(part.len()))
-                .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageByteOverflow,
                 )))?;
             if route == MessageRoute::Single {
@@ -320,7 +320,7 @@ impl MacStorage {
                 .checked_add(input)
                 .and_then(|n| n.checked_add(output))
                 .and_then(|n| n.checked_add(layout))
-                .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageByteOverflow,
                 )))?;
         }
@@ -349,7 +349,7 @@ impl MacStorage {
                 .and_then(|m| n.checked_add(m))
             })
             .and_then(|n| n.checked_add(fixed))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageMetadataOverflow,
             )))?;
         let results = rows
@@ -357,13 +357,13 @@ impl MacStorage {
                 std::mem::size_of::<Buffer>()
                     + std::mem::size_of::<Option<crate::NativeMessageRejection>>(),
             )
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultMetadata,
             )))?;
         let total = metadata
             .checked_add(results)
             .and_then(|n| n.checked_add(buffers))
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageByteOverflow,
             )))?;
         Ok(Self {
@@ -465,3 +465,10 @@ mod api;
 mod operation;
 mod progression;
 mod resolved_call;
+
+crate::owners::identify_by!(MessageSignatures, _metadata);
+
+crate::owners::delivers!(MessageSignatures, bytes, _metadata);
+
+crate::owners::delivers!(MessageVerificationDetails, results);
+crate::owners::identify_by!(MessageVerificationDetails, results);

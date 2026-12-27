@@ -195,7 +195,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `KemPublicKey::borrow_spki` — `src/crypto/kem/encoding.rs`. Enclosing true branch: `spki.to_der().map_err(|_| { Error::Rejected(crate::RejectionReason::KeyEncapsulation( crate::KeyEncapsulationRejection::MlKemSpkiEncoding, )) })? != bytes`.
+- `KemPublicKey::borrow_spki` — `src/crypto/kem/encoding.rs`. Enclosing true branch: `spki.to_der().map_err(|_| { Error::rejected(crate::RejectionReason::KeyEncapsulation( crate::KeyEncapsulationRejection::MlKemSpkiEncoding, )) })? != bytes`.
 
 
 <a id="cause-MlKemPairObservationBudget"></a>

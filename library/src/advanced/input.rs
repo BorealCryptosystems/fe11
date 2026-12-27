@@ -80,7 +80,7 @@ impl InputState {
                     .progress
                     .submissions
                     .checked_add(1)
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StreamSubmissionCounterExhausted,
                     )))?;
         }
@@ -91,7 +91,7 @@ impl InputState {
             .progress
             .input_bytes
             .checked_add(bytes as u128)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StreamInputCounterExhausted,
             )))?;
         if key {
@@ -100,7 +100,7 @@ impl InputState {
                     .progress
                     .key_inputs
                     .checked_add(1)
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StreamKeyCounterExhausted,
                     )))?;
         }
@@ -115,7 +115,7 @@ impl InputState {
             next.progress
                 .input_bytes
                 .checked_add(bytes as u128)
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StreamInputCounterExhausted,
                 )))?;
         if key {
@@ -123,7 +123,7 @@ impl InputState {
                 next.progress
                     .key_inputs
                     .checked_add(1)
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StreamKeyCounterExhausted,
                     )))?;
         }
@@ -136,7 +136,7 @@ impl InputState {
             .progress
             .output_bytes
             .checked_add(bytes as u128)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StreamOutputCounterExhausted,
             )))?;
         Ok(next)
@@ -149,7 +149,7 @@ impl InputState {
             .delivered_bytes
             .checked_add(bytes as u128)
             .filter(|n| *n <= self.progress.output_bytes)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StreamOutputDeliveryPosition,
             )))?;
         Ok(next)
@@ -184,7 +184,7 @@ impl InputState {
             0 => StreamInputStatus::Closed,
             1 => StreamInputStatus::Open,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StreamInputClosureEncoding,
                 )))
             }
@@ -196,7 +196,7 @@ impl InputState {
             crate::OperationOwnershipRejection::StreamRetainedInput,
         ))?;
         if status == StreamInputStatus::Open && !incremental {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OpenCompleteInputStream,
             )));
         }
@@ -210,7 +210,7 @@ impl InputState {
             || counts[2] > counts[1]
             || retained_submission && submissions == 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StreamProgressEncoding,
             )));
         }

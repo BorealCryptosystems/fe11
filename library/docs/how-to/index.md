@@ -1,6 +1,6 @@
 # How To
 
-These recipes use the Fe11 0.2.1 public API. Each explains the application inputs,
+These recipes use the Fe11 public API. Each explains the application inputs,
 the native operation, the result and the ownership needed to handle failure.
 The complete Rust sources are in [examples/how_to.rs](../../examples/how_to.rs)
 and its modules: [setup](../../examples/how_to/setup.rs),
@@ -17,6 +17,7 @@ only when your application calls them.
 | Authenticate and preserve cleanup errors | [Authentication and lifecycle](authentication.md) |
 | Hash messages and obtain random bytes | [Hashing and random data](hashing.md) |
 | Find RSA objects, generate a pair and sign | [Keys and signatures](keys-and-signatures.md) |
+| Check a private key against an independently supplied SPKI | [Key binding](key-binding.md) |
 | Encrypt and authenticate application records | [AES-GCM](aes-gcm.md) |
 | Generate ML-DSA or SLH-DSA keys and sign | [PQC signatures](pqc-signatures.md) |
 | Select external prehash or native message hashing | [PQC prehash modes](pqc-prehash.md) |
@@ -30,8 +31,8 @@ An application using all examples can declare:
 
 ```toml
 [dependencies]
-fe11 = "=0.2.1"
-fe11-sys = "=0.2.1"
+fe11 = "=0.3.0"
+fe11-sys = "=0.3.0"
 ```
 
 The direct `fe11-sys` dependency supplies standardized attribute constants in the

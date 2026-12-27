@@ -15,7 +15,7 @@ import subprocess
 from urllib.parse import unquote, urlsplit
 from portable_api import normalize_tree
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 SITE = "https://borealcryptosystems.github.io/fe11/"
 STYLE = """<style>
 :root{color-scheme:light dark;--accent:#176e69;--border:#c5d5d3}
@@ -151,12 +151,12 @@ def main():
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<title>Fe11 documentation</title>' + STYLE + '<body><h1>Fe11 documentation</h1>'
         '<p>Rust PKCS#11 interfaces, usage recipes and API reference.</p>'
-        '<p><a href="0.2.1/index.html">Fe11 0.2.1 documentation</a> · '
+        '<p><a href="0.3.0/index.html">Fe11 0.3.0 documentation</a> · '
         '<a href="0.2.0/index.html">Fe11 0.2.0 documentation</a> · '
         '<a href="0.1.1/index.html">Fe11 0.1.1 documentation</a> · '
         '<a href="0.1.0/index.html">Fe11 0.1.0 documentation</a></p>'
-        '<p><a href="0.2.1/library/docs/how-to/index.html">How To</a> · '
-        '<a href="0.2.1/api/index.html">API reference</a></p></body></html>', encoding="utf8")
+        '<p><a href="0.3.0/library/docs/how-to/index.html">How To</a> · '
+        '<a href="0.3.0/api/index.html">API reference</a></p></body></html>', encoding="utf8")
     # Only the known, newly-created renderer scratch directory is removed.
     if work.resolve().parent != output:
         raise ValueError("Unexpected scratch location")

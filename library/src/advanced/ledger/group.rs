@@ -32,7 +32,7 @@ impl SessionOwners {
 
     pub(super) fn reserve_member(&mut self) -> Result<()> {
         self.companions.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(RejectionReason::OperationOwnership(
+            Error::rejected(RejectionReason::OperationOwnership(
                 OperationOwnershipRejection::OperationRegistryAllocation,
             ))
         })
@@ -104,7 +104,7 @@ impl super::Ledger {
                 || peer.transfer.is_some()
                 || peer.cancel.is_submitted()
             {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::OperationStateControl,
                 )));
             }
@@ -155,13 +155,13 @@ impl super::Ledger {
 }
 
 fn ambiguous_key() -> Error {
-    Error::Rejected(RejectionReason::Authentication(
+    Error::rejected(RejectionReason::Authentication(
         crate::AuthenticationRejection::AmbiguousContextKey,
     ))
 }
 
 fn registry_error() -> Error {
-    Error::Rejected(RejectionReason::OperationOwnership(
+    Error::rejected(RejectionReason::OperationOwnership(
         OperationOwnershipRejection::OperationRegistryAllocation,
     ))
 }
@@ -292,7 +292,7 @@ impl super::Ledger {
         let cells = self.live_cells(uid)?;
         let mut live = cells.iter().flatten();
         let absent = || {
-            Error::Rejected(RejectionReason::OperationOwnership(
+            Error::rejected(RejectionReason::OperationOwnership(
                 OperationOwnershipRejection::OperationAbsent,
             ))
         };
@@ -304,7 +304,7 @@ impl super::Ledger {
         for cell in cells.iter().flatten() {
             let operation = cell.lock().map_err(|_| Error::Poisoned)?;
             if matches(&operation) && selected.replace(cell.clone()).is_some() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 )));
             }

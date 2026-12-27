@@ -20,7 +20,7 @@ Local detection/handling phase and implementation owner:
 - `PreparedReader::acquire_ready` — `src/registry.rs`. Enclosing true branch: `state.writer`.
 - `PreparedReader::wait_on` — `src/registry.rs`. Enclosing true branch: `state.writer`.
 - `ReadPermit::duplicate` — `src/registry.rs`. Enclosing true branch: `state.writer`.
-- `Admission::new` — `src/advanced/admission/preparation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ReferenceRegistry( crate::ReferenceRegistryBusy::ObjectMutation, )))`.
+- `Admission::new` — `src/advanced/admission/preparation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ReferenceRegistry( crate::ReferenceRegistryBusy::ObjectMutation, ), _))`.
 - `Catalog::begin_select` — `src/managed/mutations/inventory.rs`. Enclosing true branch: `keys .iter() .any(|k| self.occupied.iter().any(|o| k.overlaps(o)))`.
 
 

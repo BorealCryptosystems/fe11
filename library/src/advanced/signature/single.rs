@@ -23,6 +23,7 @@ impl Session {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -57,6 +58,7 @@ impl Session {
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             self,
@@ -92,6 +94,7 @@ impl Session {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -121,6 +124,7 @@ impl Session {
         key: &NativeObjectRef,
         parameters: crate::NativeMacParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             self,
@@ -157,6 +161,7 @@ impl Session {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -168,7 +173,7 @@ impl Session {
             ExtensionOperation::Verify => Kind::Verify,
             ExtensionOperation::VerifySignature => Kind::VerifySignature,
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SingleSignatureExtensionRoute,
                     ),
@@ -207,10 +212,11 @@ impl Session {
         signature: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        change(
+        (change(
             self,
             ticket,
             Change::Single { data, signature },
@@ -218,7 +224,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -234,6 +241,7 @@ impl AdvancedSession {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -268,6 +276,7 @@ impl AdvancedSession {
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             &self.session,
@@ -303,6 +312,7 @@ impl AdvancedSession {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -337,6 +347,7 @@ impl AdvancedSession {
         key: &NativeObjectRef,
         parameters: crate::NativeMacParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             &self.session,
@@ -373,6 +384,7 @@ impl AdvancedSession {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -384,7 +396,7 @@ impl AdvancedSession {
             ExtensionOperation::Verify => Kind::Verify,
             ExtensionOperation::VerifySignature => Kind::VerifySignature,
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SingleSignatureExtensionRoute,
                     ),
@@ -423,10 +435,11 @@ impl AdvancedSession {
         signature: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        change(
+        (change(
             &self.session,
             ticket,
             Change::Single { data, signature },
@@ -434,6 +447,7 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }

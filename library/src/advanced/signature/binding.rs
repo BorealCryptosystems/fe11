@@ -21,7 +21,7 @@ pub(in crate::advanced) struct Binding {
 impl Binding {
     pub(in crate::advanced) fn check(&self, entry: &crate::module::SessionEntry) -> Result<()> {
         if self.key.revoked.load(Ordering::Acquire) && !self.own_revocation {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::RevokedSignatureDestination,
                 ),
@@ -35,7 +35,7 @@ impl Binding {
     }
     pub(in crate::advanced) fn duplicate(&self) -> Result<Self> {
         if self.revocation.is_some() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::UnsubmittedSignatureBindingCannotBeDuplicated),
             ));
         }
@@ -91,7 +91,7 @@ impl<'a> Source<'a> {
     fn roles(self) -> Result<&'a crate::advanced::key_roles::Roles> {
         match self {
             Self::Signature(source) => Ok(&source._roles),
-            Self::Cipher(source) => source.writer_roles().ok_or(Error::Rejected(
+            Self::Cipher(source) => source.writer_roles().ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherWriterPermissionAbsent,
                 ),
@@ -128,7 +128,7 @@ impl<'a> Destination<'a> {
 
     fn cipher_key(keys: StateRestoreKeys<'a>) -> Result<&'a NativeObjectRef> {
         if keys.authentication.is_some() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::CipherAuthenticationRoleAbsent,
                 ),
@@ -136,7 +136,7 @@ impl<'a> Destination<'a> {
         }
         match keys.encryption.map(|key| key.reference) {
             Some(StateKeyReference::NativeSecret(key)) => Ok(key),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::NativeCipherWriterDestinationRequired,
                 ),
@@ -156,7 +156,7 @@ impl<'a> Destination<'a> {
             source,
             keys.extension,
         )?
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::CipherWriterDeclarationAbsent,
             ),
@@ -168,7 +168,7 @@ impl<'a> Destination<'a> {
             || key.identity.slot != session.entry.slot
             || key.identity.generation != session.snapshot.generation
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::ForeignCipherDestination,
                 ),
@@ -217,13 +217,13 @@ impl<'a> Destination<'a> {
             messages,
             keys.extension,
         )?
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::CipherWriterDeclarationAbsent,
             ),
         ))?;
         if !contract.mutates_key() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::CipherWriterDeclarationRequired,
             )));
         }
@@ -243,7 +243,7 @@ impl<'a> Destination<'a> {
         keys: StateRestoreKeys<'a>,
     ) -> Result<(&'a NativeObjectRef, Option<&'a MechanismExtension>)> {
         if keys.encryption.is_some() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureHasNoCipherKeyRole,
                 ),
@@ -251,7 +251,7 @@ impl<'a> Destination<'a> {
         }
         match keys.authentication.map(|key| key.reference) {
             Some(StateKeyReference::NativeSignature { key, extension }) => Ok((key, extension)),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::NativeSignatureDestinationRequired,
                 ),
@@ -276,7 +276,7 @@ impl<'a> Destination<'a> {
                 || extension.constants_edition() != source.contract.constants_edition()
                 || extension.mutates_key() != source.contract.mutates_key()
             {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureDestinationDeclarationChanged)));
+                return Err(Error::rejected(crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureDestinationDeclarationChanged)));
             }
         }
         if !Arc::ptr_eq(&session.inner, &key.inner)
@@ -284,7 +284,7 @@ impl<'a> Destination<'a> {
             || key.identity.slot != session.entry.slot
             || key.identity.generation != session.snapshot.generation
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::ForeignSignatureDestination,
                 ),
@@ -331,12 +331,12 @@ impl<'a> Destination<'a> {
         authentication: u64,
     ) -> Result<Self> {
         let (key, extension) = Self::selection(keys)?;
-        let message = messages.iter().next().ok_or(Error::Rejected(
+        let message = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureMessageAbsent,
             ),
         ))??;
-        let parameters = message.params.signature.ok_or(Error::Rejected(
+        let parameters = message.params.signature.ok_or(Error::rejected(
             crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureParametersAbsent,
             ),
@@ -350,7 +350,7 @@ impl<'a> Destination<'a> {
             || descriptor.mechanism == fe11_sys::CKM_SHA512_T_HMAC_GENERAL as u64
         {
             let declaration =
-                extension.ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                extension.ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::ImportRequiresADestinationAbiDeclaration,
                 )))?;
             declaration.check(&session.inner, operation)?;
@@ -362,7 +362,7 @@ impl<'a> Destination<'a> {
             MechanismExtension::standard(
                 &session.inner,
                 fe11_sys::CK_MECHANISM_TYPE::try_from(descriptor.mechanism).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::OperationRecord(
+                    Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::SignatureMechanismWidth,
                     ))
                 })?,
@@ -373,7 +373,7 @@ impl<'a> Destination<'a> {
             || contract.constants_edition() != parameters.edition
             || contract.mutates_key() != parameters.mutates_key
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureImportDeclarationMismatch,
                 ),
@@ -385,7 +385,7 @@ impl<'a> Destination<'a> {
                 || extension.constants_edition() != parameters.edition
                 || extension.mutates_key() != parameters.mutates_key
             {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::ExplicitSignatureDeclarationMismatch,
                     ),
@@ -463,7 +463,7 @@ impl<'a> Destination<'a> {
             || self.storage.transfers[1..].iter().any(Option::is_some)
             || self.roles.is_some() != self.storage.permissions.is_some()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::NativeDestinationStorageNotPrepared,
                 ),
@@ -474,7 +474,7 @@ impl<'a> Destination<'a> {
         let revocation;
         let binding;
         let access = if let Some(roles) = &self.roles {
-            let permissions = self.storage.permissions.take().ok_or(Error::Rejected(
+            let permissions = self.storage.permissions.take().ok_or(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::NativeDestinationPermissionsAbsent,
                 ),
@@ -488,7 +488,7 @@ impl<'a> Destination<'a> {
         } else if self.source.is_some() {
             session.try_advanced_access_progress(progress)?
         } else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureRolesNotPrepared,
                 ),
@@ -499,7 +499,7 @@ impl<'a> Destination<'a> {
             .revocation
             .as_mut()
             .map(|prepared| {
-                prepared.bind(&access)?.ok_or(Error::Busy(
+                prepared.bind(&access)?.ok_or(Error::busy(
                     crate::BusyReason::SignatureContinuation(
                         crate::SignatureContinuationBusy::SignatureRevocationCapacityChanged,
                     ),
@@ -516,7 +516,7 @@ impl<'a> Destination<'a> {
                 authentication: source.authentication(),
                 roles: match &self.transfer {
                     Some(transfer) => transfer.bind(
-                        self.storage.transfers[0].as_ref().ok_or(Error::Rejected(
+                        self.storage.transfers[0].as_ref().ok_or(Error::rejected(
                             crate::RejectionReason::SignatureContinuation(
                                 crate::SignatureContinuationRejection::NativeTransferStorageAbsent,
                             ),
@@ -552,7 +552,7 @@ impl<'a> Destination<'a> {
     ) -> Result<()> {
         self.storage = crate::advanced::key_storage::Ready::default();
         let policy = crate::admission_wait::current();
-        if !matches!(error, Error::Busy(_))
+        if !matches!(error, Error::Busy(_, _))
             || (matches!(policy, crate::ResourceAdmission::Immediate)
                 && matches!(session.admission(), crate::ResourceAdmission::Immediate))
         {
@@ -585,7 +585,7 @@ impl<'a> Destination<'a> {
             self.attach_storage(storage);
             match self.try_access(session, progress) {
                 Ok((access, binding)) => return Ok((candidate, access, binding)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(candidate);
                     self.wait_after_contention(session, progress, authentication, error)?;
                 }

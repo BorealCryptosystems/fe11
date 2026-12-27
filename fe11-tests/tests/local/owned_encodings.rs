@@ -36,9 +36,12 @@ fn pqc_signature_bytes_keep_the_supplied_parameter_set() {
             assert!(
                 matches!(
                     PqcSignature::from_bytes(algorithm, &distinct_bytes(invalid)),
-                    Err(Error::Rejected(RejectionReason::PostQuantumKeys(
-                        PostQuantumKeysRejection::PqcSignatureLength
-                    )))
+                    Err(Error::Rejected(
+                        RejectionReason::PostQuantumKeys(
+                            PostQuantumKeysRejection::PqcSignatureLength
+                        ),
+                        _
+                    ))
                 ),
                 "{algorithm:?} at {invalid}"
             );
@@ -58,9 +61,12 @@ fn historical_digest_preserves_declared_hash_and_input() {
         for invalid in [0, 1, width - 1, width + 1] {
             assert!(matches!(
                 HistoricalDigest::from_bytes(algorithm, &distinct_bytes(invalid)),
-                Err(Error::Rejected(RejectionReason::ClassicalSignatures(
-                    ClassicalSignaturesRejection::HistoricalDigestWidth
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::ClassicalSignatures(
+                        ClassicalSignaturesRejection::HistoricalDigestWidth
+                    ),
+                    _
+                ))
             ));
         }
     }
@@ -85,9 +91,12 @@ fn dsa_verification_digest_preserves_declared_hash_and_input() {
         for invalid in [0, 1, width - 1, width + 1] {
             assert!(matches!(
                 DsaVerificationDigest::from_bytes(algorithm, &distinct_bytes(invalid)),
-                Err(Error::Rejected(RejectionReason::ClassicalSignatures(
-                    ClassicalSignaturesRejection::DsaDigestWidth
-                )))
+                Err(Error::Rejected(
+                    RejectionReason::ClassicalSignatures(
+                        ClassicalSignaturesRejection::DsaDigestWidth
+                    ),
+                    _
+                ))
             ));
         }
     }

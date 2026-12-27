@@ -50,7 +50,7 @@ impl Binding {
         let candidate =
             primary
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeMessages(
                     crate::NativeMessagesRejection::MessagePrimaryBindingAbsent,
                 )))?;
         let mut auxiliary = std::array::from_fn(|_| None);
@@ -93,7 +93,7 @@ impl Binding {
             let own_revocation = auxiliary.authority.own_revocation
                 || (self.primary.own_revocation && same_resource(key, &self.primary.key)?);
             if key.revoked.load(Ordering::Acquire) && !own_revocation {
-                return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                     crate::NativeMessagesRejection::RevokedMessageAuxiliaryKey,
                 )));
             }

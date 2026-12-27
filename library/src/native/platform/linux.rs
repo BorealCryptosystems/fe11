@@ -28,7 +28,7 @@ pub(super) fn loader_path(file: &File, identity: FileIdentity) -> Result<PathBuf
             // No library load, native callback or cryptographic call occurs under
             // the registry lock. The duplicate is used only as a loader name.
             let retained = file.try_clone().map_err(|_| {
-                Error::Rejected(RejectionReason::NativeLoading(
+                Error::rejected(RejectionReason::NativeLoading(
                     NativeLoadingRejection::ModuleFile,
                 ))
             })?;

@@ -11,7 +11,7 @@ use crate::{
 };
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::KeyReadmissionStorageSize,
         )))
 }
@@ -46,7 +46,7 @@ pub(crate) fn observe<T>(
         check,
         |key, evidence, public| {
             let Evidence::Signing(evidence) = evidence else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::SigningEvidenceAbsent,
                 )));
             };
@@ -78,7 +78,7 @@ pub(crate) fn observe_public<T>(
         check,
         |key, evidence, public| {
             let Evidence::Public(mechanisms) = evidence else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicKeyEvidenceAbsent,
                 )));
             };
@@ -109,7 +109,7 @@ pub(crate) fn observe_private_rsa<T>(
         check,
         |key, evidence, public| {
             let Evidence::PrivateRsa(evidence) = evidence else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::RsaPrivateEvidenceAbsent,
                 )));
             };
@@ -249,7 +249,7 @@ fn run<T>(
             .transpose()?;
         let access = match session.try_operation_access_progress(contextual, progress) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(search_cleanup);
                 drop((selection, second_selection));
                 drop((search, second_search, evidence, reference, public, registry));
@@ -309,7 +309,7 @@ fn run<T>(
         let held =
             access
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyReadmissionPossessionAbsent,
                 )))?;
         let slot = session
@@ -320,7 +320,7 @@ fn run<T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::KeyReadmissionOwnerAbsent,
             )))?
             .key_readmission_mut()?;
@@ -343,7 +343,7 @@ fn run<T>(
         let need =
             owner
                 .need()?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyReadmissionNeedAbsent,
                 )))?;
         if need == Need::SecondSelection {
@@ -369,14 +369,14 @@ fn run<T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyReadmissionOwnerAbsent,
                 )))?
                 .key_readmission_mut()?;
             let selection = owner
                 .second_selection
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::SecondSelectionPreparationAbsent,
                 )))?
                 .select(session)?
@@ -393,7 +393,7 @@ fn run<T>(
             let candidate = prepare(need, class, admission, session, &policy, &waiter)?;
             let resumed = match session.try_operation_access_progress(contextual, progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(acquire()?);
                     continue;
@@ -410,7 +410,7 @@ fn run<T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyReadmissionOwnerAbsent,
                 )))?
                 .key_readmission_mut()?;
@@ -454,7 +454,7 @@ fn prepare(
     waiter: &Waiting<'_>,
 ) -> Result<Candidate> {
     match need {
-        Need::SecondSelection => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        Need::SecondSelection => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::SelectionIsNotAStorageRequest,
         ))),
         Need::RsaDiscovery(need) => {
@@ -509,7 +509,7 @@ fn prepare(
 }
 fn attach(owner: &mut Owner, need: Need, candidate: Candidate) -> Result<()> {
     if owner.need()? != Some(need) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::KeyReadmissionContinuationChanged,
         )));
     }
@@ -547,7 +547,7 @@ fn attach(owner: &mut Owner, need: Need, candidate: Candidate) -> Result<()> {
         (Phase::Admission { read, .. }, Need::Admission(need), Candidate::Admission(candidate)) => {
             read.attach(need, candidate)
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::KeyReadmissionCandidateKind,
         ))),
     }

@@ -30,7 +30,7 @@ pub(crate) enum Need {
 impl Need {
     fn recipe(self, clarification: crate::AttributeClarification) -> Result<Recipe<'static>> {
         let Self::Metadata { phase, maximum } = self else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintMetadataNeed,
             )));
         };
@@ -153,7 +153,7 @@ impl FingerprintOwner {
         handle: CK_OBJECT_HANDLE,
     ) -> Result<()> {
         if handle != self.handle {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintSourceChanged,
             )));
         }
@@ -173,7 +173,7 @@ impl FingerprintOwner {
             | State::NeedAfter(_)
             | State::Complete(_) => return Ok(()),
             State::Stopped => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintContinuationStopped,
                 )))
             }
@@ -213,7 +213,7 @@ impl FingerprintOwner {
                 )
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintCompletionPhase,
                 )))
             }
@@ -222,7 +222,7 @@ impl FingerprintOwner {
     }
     pub(crate) fn attach(&mut self, need: Need, candidate: Candidate) -> Result<()> {
         if self.need() != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintPreparationChanged,
             )));
         }
@@ -231,14 +231,14 @@ impl FingerprintOwner {
                 State::Header(read) | State::Material { read, .. } | State::After { read, .. } => {
                     read.attach(need, value)
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintPublicValuePhase,
                 ))),
             },
             (Need::SecretValue { length }, Candidate::SecretValue(value)) => {
                 match &mut self.state {
                     State::Value { read, .. } => read.attach(length, value),
-                    _ => Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                    _ => Err(Error::rejected(crate::RejectionReason::ObjectContent(
                         crate::ObjectContentRejection::FingerprintProtectedValuePhase,
                     ))),
                 }
@@ -255,7 +255,7 @@ impl FingerprintOwner {
                     State::NeedMaterial(header) => State::Material {
                         header,
                         read,
-                        digest: digest.ok_or(Error::Rejected(
+                        digest: digest.ok_or(Error::rejected(
                             crate::RejectionReason::ObjectContent(
                                 crate::ObjectContentRejection::FingerprintDigestPreparation,
                             ),
@@ -263,7 +263,7 @@ impl FingerprintOwner {
                     },
                     State::NeedAfter(digest) => State::After { digest, read },
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                             crate::ObjectContentRejection::FingerprintMetadataPhase,
                         )))
                     }
@@ -280,14 +280,14 @@ impl FingerprintOwner {
                 )?;
                 let State::NeedValue(digest) = std::mem::replace(&mut self.state, State::Stopped)
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                         crate::ObjectContentRejection::FingerprintProtectedCallPhase,
                     )));
                 };
                 self.state = State::Value { digest, read };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintCandidateKind,
             ))),
         }
@@ -299,7 +299,7 @@ impl FingerprintOwner {
         finish: impl FnOnce(ProtectedContent) -> Result<T>,
     ) -> Result<T> {
         let State::Complete(content) = std::mem::replace(&mut self.state, State::Stopped) else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::FingerprintObservationIncomplete,
                 ),

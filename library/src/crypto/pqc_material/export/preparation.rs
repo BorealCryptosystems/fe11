@@ -27,13 +27,13 @@ impl Storage {
             PqcPrivateEncoding::SeedAndValue => algorithm
                 .seed_length()
                 .checked_add(algorithm.value_length())
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcExportStorageSize,
                 )))?,
         };
         bytes
             .checked_add(ExportCall::allocation_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportStorageSize,
             )))
     }
@@ -65,13 +65,13 @@ impl Storage {
             EmptyComponents::Both { seed, value } => seed
                 .allocated()
                 .checked_add(value.allocated())
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcExportStorageSize,
                 )))?,
         };
         bytes
             .checked_add(ExportCall::allocation_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportStorageSize,
             )))
     }

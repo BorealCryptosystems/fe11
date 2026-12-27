@@ -12,7 +12,7 @@ fn all_bits_obey_the_native_width_before_category_validation() {
         CancellationRejection::CancellationFlagCategory
     };
     match CancellationFlags::from_bits(u64::MAX) {
-        Err(Error::Rejected(RejectionReason::Cancellation(actual))) => {
+        Err(Error::Rejected(RejectionReason::Cancellation(actual), _)) => {
             assert_eq!(actual, expected);
         }
         Err(error) => panic!("unexpected cancellation diagnostic: {error}"),

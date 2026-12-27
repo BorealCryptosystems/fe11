@@ -242,7 +242,7 @@ impl SetAttributesOwner {
                 }
                 Phase::NeedReference(_) | Phase::Complete(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::AttributeMutationStopped,
                     )))
                 }
@@ -315,7 +315,7 @@ impl SetAttributesOwner {
                             ContentObservation::NotRequested,
                         );
                         let content = check.observe_with(|_| {
-                            Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                            Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                                 crate::ObjectMutationRejection::UnselectedMutationContent,
                             )))
                         })?;
@@ -394,7 +394,7 @@ impl SetAttributesOwner {
                     })
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::AttributeMutationCompletionPhase,
                     )))
                 }
@@ -432,7 +432,7 @@ impl SetAttributesOwner {
                 self.visibility_changes,
             )?;
         let PreparedSetInput { template, targets } = self.future.input.take().ok_or(
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationAlreadyDispatched,
             )),
         )?;
@@ -466,7 +466,7 @@ impl SetAttributesOwner {
         }
         let native = session.mutation_result(access, MutationCall::Set, returned.code);
         let local = if returned.inputs_changed() {
-            let alteration = Error::Rejected(crate::RejectionReason::ObjectMutation(
+            let alteration = Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationInputChanged,
             ));
             Err(match bookkeeping {
@@ -501,7 +501,7 @@ impl SetAttributesOwner {
         access: &SessionAccess<'_>,
     ) -> Result<AttributeMutationReport> {
         let Phase::Complete(report) = self.phase else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationIncomplete,
             )));
         };

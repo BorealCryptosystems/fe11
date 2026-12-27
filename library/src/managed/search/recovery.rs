@@ -51,7 +51,7 @@ pub(crate) fn finish_failed_search<'a, T>(
         let owner =
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchCleanupOwnerAbsent,
                 )))?;
         finish(owner, &access)

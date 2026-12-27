@@ -11,7 +11,7 @@ mod reconstruction;
 pub(in crate::advanced) use reconstruction::{RecordPlan, Storage};
 
 fn unavailable() -> Error {
-    Error::Rejected(crate::RejectionReason::AeadMessages(
+    Error::rejected(crate::RejectionReason::AeadMessages(
         crate::AeadMessagesRejection::AeadStreamCheckpointBoundary,
     ))
 }
@@ -217,7 +217,7 @@ impl AeadMessageOperation {
     ) -> Result<()> {
         extension::ensure_standard(&self.init)?;
         if !self.decrypt {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::RecoveryRequiresAeadMessageDecryption,
             )));
         }
@@ -244,24 +244,24 @@ impl AeadMessageOperation {
             || self.step == AeadStep::Failed
             || !matches!(self.outcome, AeadOutcome::Nominal)
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageMessageCheckpointUnavailable,
             )));
         }
         if recovery && !self.decrypt {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::RecoveryRequiresAeadMessageDecryption,
             )));
         }
         let outputs = &self
             .outputs
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
             )))?
             .entries;
         if outputs.len() != self.frames.len() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputShape,
             )));
         }
@@ -338,7 +338,7 @@ impl AeadMessageOperation {
                         frame
                             .observed_nonce
                             .as_ref()
-                            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                                 crate::AeadMessagesRejection::CheckpointGeneratedNonceUnknown,
                             )))?
                             .as_slice(),
@@ -351,7 +351,7 @@ impl AeadMessageOperation {
                         .bytes
                         .as_slice()
                         .get(..frame.used)
-                        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::CheckpointGcmResultRange,
                         )))?
                 };
@@ -389,7 +389,7 @@ impl AeadMessageOperation {
                             frame
                                 .expected_tag
                                 .as_ref()
-                                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                                     crate::AeadMessagesRejection::DecryptionTagAbsent,
                                 )))?
                                 .as_slice(),

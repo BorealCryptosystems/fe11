@@ -34,8 +34,10 @@ impl Session {
         request: TlsKeyMaterialRequest<'_>,
         observations: TlsKeyMaterialObservations,
     ) -> Result<crate::CreatedObjects<NativeTlsKeyMaterial>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.derive_tls_key_material_selected(base, request, observations, &mut diagnostics)
+        (self.derive_tls_key_material_selected(base, request, observations, &mut diagnostics))
+            .map(crate::owners::deliver)
     }
 
     fn derive_tls_key_material_selected(
@@ -47,14 +49,14 @@ impl Session {
     ) -> Result<crate::CreatedObjects<NativeTlsKeyMaterial>> {
         let count = request.mechanism.count();
         if observations.as_slice().len() != count {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KeyMaterialObservationLayout,
             )));
         }
         let plan = InputTemplate::plan_scoped(request.attributes, request.limits, &self.inner)?;
         let result_bytes = size::<(TlsKeyMaterialPart, crate::NativeObjectView)>(count)?
             .checked_add(size_of::<NativeTlsKeyMaterial>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KeyMaterialResultAccounting,
             )))?;
         let specs = || {
@@ -80,14 +82,14 @@ impl Session {
             .checked_add(KeyMaterial::allocation_bytes(&request)?)
             .and_then(|n| n.checked_add(result_bytes))
             .and_then(|n| n.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KeyMaterialRequestAccounting,
             )))?;
         let reference_admission = self.reference_admission_at_epoch(
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_DeriveKey.ok_or(Error::Rejected(
+                state.native.table.C_DeriveKey.ok_or(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::CDeriveKeyUnavailable,
                     ),
@@ -147,7 +149,7 @@ impl Session {
                     let admitted = required
                         .checked_add(overhead)
                         .and_then(|n| n.checked_add(revocation_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::KeyMaterialRequestAccounting,
                         )))?;
                     self.snapshot.check_authentication_unchanged(epoch)?;
@@ -161,7 +163,7 @@ impl Session {
                                 epoch,
                             )?;
                             if !current()? {
-                                return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+                                return Err(Error::busy(crate::BusyReason::ObjectCreation(
                                     crate::ObjectCreationBusy::KeyMaterialCreationPlanChanged,
                                 )));
                             }
@@ -171,9 +173,12 @@ impl Session {
                     let (permits, mut prepaid) = match group {
                         Ok(group) => group,
                         // Replan only after returning every private owner to the driver.
-                        Err(Error::Busy(crate::BusyReason::ObjectCreation(
-                            crate::ObjectCreationBusy::KeyMaterialCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::ObjectCreation(
+                                crate::ObjectCreationBusy::KeyMaterialCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let revocation = shape.allocate()?;
@@ -185,7 +190,7 @@ impl Session {
                         )?;
                     let mut keys = Vec::<(TlsKeyMaterialPart, crate::NativeObjectView)>::new();
                     keys.try_reserve_exact(count).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::KeyMaterialResultAllocation,
                         ))
                     })?;
@@ -194,7 +199,7 @@ impl Session {
                     let result_bytes =
                         size::<(TlsKeyMaterialPart, crate::NativeObjectView)>(keys.capacity())?
                             .checked_add(size_of::<NativeTlsKeyMaterial>())
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::KeyMaterialResultAccounting,
                             )))?;
                     let actual = template
@@ -204,7 +209,7 @@ impl Session {
                         .and_then(|n| n.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
                         .and_then(|bytes| bytes.checked_add(revocation_actual))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::KeyMaterialRequestAccounting,
                         )))?;
                     if actual > admitted {
@@ -217,7 +222,7 @@ impl Session {
                         required = actual
                             .checked_sub(overhead)
                             .and_then(|n| n.checked_sub(revocation_bytes))
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::KeyMaterialRequestAccounting,
                             )))?;
                         continue;
@@ -296,7 +301,7 @@ impl Session {
         let base_handle = self.native_object_handle(&state, base)?;
 
         if state.native.table.C_DeriveKey.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             )));
         }
@@ -343,7 +348,7 @@ impl Session {
                     publication,
                 } = output
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::TlsOutputKind,
                     )));
                 };
@@ -365,8 +370,14 @@ impl crate::AdvancedSession {
         request: TlsKeyMaterialRequest<'_>,
         observations: TlsKeyMaterialObservations,
     ) -> Result<crate::CreatedObjects<NativeTlsKeyMaterial>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.session
-            .derive_tls_key_material_selected(base, request, observations, &mut diagnostics)
+        (self.session.derive_tls_key_material_selected(
+            base,
+            request,
+            observations,
+            &mut diagnostics,
+        ))
+        .map(crate::owners::deliver)
     }
 }

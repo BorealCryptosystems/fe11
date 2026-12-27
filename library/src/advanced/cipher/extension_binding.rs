@@ -13,7 +13,7 @@ fn check(session: &Session, contract: &MechanismExtension, expected: Metadata) -
         || contract.constants_edition() != expected.edition
         || contract.mutates_key() != expected.mutates_key
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherDestinationDeclarationMismatch,
         )));
     }
@@ -28,7 +28,7 @@ pub(in crate::advanced) fn captured_contract(
         return if supplied.is_none() {
             Ok(None)
         } else {
-            Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::DeclarationWithoutCipherExtension,
             )))
         };
@@ -57,7 +57,7 @@ pub(in crate::advanced) fn import_contract(
         return if supplied.is_none() {
             Ok(None)
         } else {
-            Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::DeclarationWithoutCipherExtension,
             )))
         };
@@ -67,7 +67,7 @@ pub(in crate::advanced) fn import_contract(
         .metadata();
     let contract = if extension.caller_asserted {
         supplied
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherImportRequiresADestinationAbiDeclaration,
             )))?
             .clone()
@@ -93,11 +93,11 @@ impl CipherOperation {
         let key =
             self.key
                 .lease()
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherWriterKeyAbsent,
                 )))?;
         if !self.extension_mutates_key() || key.writer_roles().is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherWriterPermissionAbsent,
             )));
         }

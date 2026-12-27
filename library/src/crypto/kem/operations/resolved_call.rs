@@ -41,12 +41,12 @@ impl Call {
     ) -> Result<Self> {
         Ok(match direction {
             Direction::Encapsulate(_) => Self::Encapsulate(functions.encapsulate.ok_or(
-                Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::CEncapsulateKeyUnavailable,
                 )),
             )?),
             Direction::Decapsulate(_, _) => Self::Decapsulate(functions.decapsulate.ok_or(
-                Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::CDecapsulateKeyUnavailable,
                 )),
             )?),

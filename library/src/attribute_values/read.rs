@@ -31,7 +31,7 @@ impl ReadCall {
     fn metadata_bytes(count: usize) -> Result<usize> {
         count
             .checked_mul(std::mem::size_of::<Slot>() + std::mem::size_of::<CK_ATTRIBUTE>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeCallMetadataAccounting,
             )))
     }
@@ -39,7 +39,7 @@ impl ReadCall {
         if self.slots.len() == self.slots.capacity()
             || self.descriptors.len() == self.descriptors.capacity()
         {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeCallMetadataCapacity,
             )));
         }
@@ -110,7 +110,7 @@ fn dispatch(
         .native
         .table
         .C_GetAttributeValue
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
         )))?;
     let data = &mut *body.data;
@@ -175,7 +175,7 @@ fn reported_size(length: CK_ULONG) -> Result<Option<usize>> {
         return Ok(None);
     }
     usize::try_from(length).map(Some).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributeValues(
+        Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeNativeSizeWidth,
         ))
     })
@@ -200,7 +200,7 @@ pub(super) fn observe(
     )?
     .into_iter()
     .next()
-    .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+    .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
         crate::AttributeValuesRejection::SingleAttributeResultMissing,
     )))
 }
@@ -219,7 +219,7 @@ fn validate_requests(
             .attribute
             .check_scope(session.inner.attribute_extension_scope.get().copied())?;
         if request.attribute.layout() == AttributeLayout::Template {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::NestedAttributeRequiresARecursiveReader,
             )));
         }
@@ -228,7 +228,7 @@ fn validate_requests(
             allocated = allocated
                 .checked_add(capacity)
                 .filter(|total| *total <= maximum_value_bytes)
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::DirectAttributeBatchAllocationCeiling,
                 )))?;
         }
@@ -267,7 +267,7 @@ fn query_decision(
         return Ok(QueryDecision::Result(value));
     }
     let required =
-        reported_size(length)?.ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        reported_size(length)?.ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeSizeUnavailable,
         )))?;
     let value = match request.plan {
@@ -289,7 +289,7 @@ fn query_decision(
         }
 
         FlatAttributeReadPlan::Buffer { .. } => {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::DirectAttributeUnexpectedlyQueried,
             )));
         }
@@ -323,18 +323,20 @@ fn value_result(
 fn after_observation(error: Error, calls: AttributeBatchCalls) -> Error {
     use crate::AttributeAdmissionFailure as Failure;
     let cause = match error {
-        Error::Busy(reason) => Failure::Busy(reason),
+        Error::Busy(reason, refusal) => Failure::Busy(reason, refusal),
         Error::ResourceLimitExceeded {
             resource,
             requested,
             limit,
+            refusal,
         } => Failure::ResourceLimitExceeded {
             resource,
             requested,
             limit,
+            refusal,
         },
-        Error::AdmissionCancelled => Failure::Cancelled,
-        Error::AdmissionDeadline => Failure::Deadline,
+        Error::AdmissionCancelled(r) => Failure::Cancelled(r),
+        Error::AdmissionDeadline(r) => Failure::Deadline(r),
         other => return other,
     };
     Error::AttributeReadInterrupted { calls, cause }

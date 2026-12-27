@@ -22,7 +22,7 @@ enum TemplateStorage<'a> {
 fn add(values: impl IntoIterator<Item = usize>) -> Result<usize> {
     values.into_iter().try_fold(0usize, |sum, value| {
         sum.checked_add(value)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyStorageSize,
             )))
     })
@@ -56,7 +56,7 @@ impl<'a> Input<'a> {
     }
     fn public_recipe<T: crate::attributes::TemplateSink>(&self) -> Result<T> {
         let Self::Public(target) = self else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyTemplateRecipeKind,
             )));
         };
@@ -179,7 +179,7 @@ pub(crate) fn public(
             label_valid(label)?;
         }
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyDestinationClass,
             )))
         }
@@ -231,7 +231,7 @@ fn execute(
         crate::session::ReferenceMode::Synchronous,
         epoch,
         |state| {
-            state.native.table.C_CopyObject.ok_or(Error::Rejected(
+            state.native.table.C_CopyObject.ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CCopyObjectUnavailable,
                 ),
@@ -307,7 +307,7 @@ fn execute(
         progress,
         |overhead, current| loop {
             context(session, Some(epoch), epoch)?;
-            let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+            let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                 ),
@@ -315,7 +315,7 @@ fn execute(
             let group = quota.managed_with_observation_storage(1, admitted, || {
                 context(session, Some(epoch), epoch)?;
                 if !current()? {
-                    return Err(Error::Busy(crate::BusyReason::ObjectCopy(
+                    return Err(Error::busy(crate::BusyReason::ObjectCopy(
                         crate::ObjectCopyBusy::CopyCreationPlanChanged,
                     )));
                 }
@@ -323,9 +323,10 @@ fn execute(
             });
             let (permit, mut credit) = match group {
                 Ok(group) => group,
-                Err(Error::Busy(crate::BusyReason::ObjectCopy(
-                    crate::ObjectCopyBusy::CopyCreationPlanChanged,
-                ))) => return Ok(None),
+                Err(Error::Busy(
+                    crate::BusyReason::ObjectCopy(crate::ObjectCopyBusy::CopyCreationPlanChanged),
+                    _,
+                )) => return Ok(None),
                 Err(error) => return Err(error),
             };
             let template = input.allocate()?;
@@ -353,7 +354,7 @@ fn execute(
                 actual(&class_read)?,
                 selected.allocated_bytes()?,
             ])?;
-            let actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+            let actual = actual.checked_add(overhead).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                 ),
@@ -370,7 +371,7 @@ fn execute(
                     selected,
                 ));
                 drop((credit, permit));
-                required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                required = actual.checked_sub(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),

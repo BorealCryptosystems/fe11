@@ -124,7 +124,7 @@ impl Fixture {
                 ..fe11::ResourceOverrides::default()
             }),
         ) {
-            Err(Error::Rejected(actual)) if actual == reason => (),
+            Err(Error::Rejected(actual, _)) if actual == reason => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("recovery_inconsistent_length_accepted")),
         }

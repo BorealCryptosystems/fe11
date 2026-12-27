@@ -51,7 +51,7 @@ pub(super) fn prepare<'a>(
             )?;
             let operation = held.lock().map_err(|_| crate::Error::Poisoned)?;
             if operation.id != ticket.id {
-                return Err(crate::Error::Rejected(
+                return Err(crate::Error::rejected(
                     crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     ),
@@ -59,7 +59,7 @@ pub(super) fn prepare<'a>(
             }
             operation.check_authentication(&session.entry)?;
             if operation.capture_owner().is_some() {
-                return Err(crate::Error::Busy(crate::BusyReason::CheckpointCapture(
+                return Err(crate::Error::busy(crate::BusyReason::CheckpointCapture(
                     crate::CheckpointCaptureBusy::StateCaptureActive,
                 )));
             }
@@ -78,7 +78,7 @@ pub(super) fn prepare<'a>(
                 super::OperationBody::AeadMessages(body) if body.caller_fed() => Family::AeadStream,
                 super::OperationBody::AeadMessages(_) => Family::Aead,
                 _ => {
-                    return Err(crate::Error::Rejected(
+                    return Err(crate::Error::rejected(
                         crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::OperationFamilyNotCapturable,
                         ),

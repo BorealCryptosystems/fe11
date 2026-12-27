@@ -14,7 +14,7 @@ impl SessionLedger {
         entries
             .try_reserve_exact(state.records.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SessionAccounting(
+                Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::FinalizationSnapshotAllocation,
                 ))
             })?;
@@ -22,14 +22,14 @@ impl SessionLedger {
             if matches!(record.phase(), Some(Phase::Reserved | Phase::Opening))
                 || record.recovery_active()
             {
-                return Err(Error::Busy(crate::BusyReason::SessionAccounting(
+                return Err(Error::busy(crate::BusyReason::SessionAccounting(
                     crate::SessionAccountingBusy::SessionReservationOrRecoveryActive,
                 )));
             }
             entries.push(
                 record
                     .entry()
-                    .ok_or(Error::Busy(crate::BusyReason::SessionAccounting(
+                    .ok_or(Error::busy(crate::BusyReason::SessionAccounting(
                         crate::SessionAccountingBusy::UnpublishedNativeSession,
                     )))?
                     .clone(),
@@ -54,7 +54,7 @@ impl SessionLedger {
                     .values()
                     .any(|r| matches!(r, Record::Live { .. }))
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::FinalizationOwnersNotSealed,
                 )));
             }
@@ -101,12 +101,12 @@ impl SessionLedger {
 
     pub(super) fn begin_close(&self, uid: u64, proof: &Arc<CreditProof>) -> Result<u64> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
-        let ticket = state.next_ticket.checked_add(1).ok_or(Error::Rejected(
+        let ticket = state.next_ticket.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::RecoveryTicketExhausted,
             ),
         ))?;
-        let r = state.records.get_mut(&uid).ok_or(Error::Rejected(
+        let r = state.records.get_mut(&uid).ok_or(Error::rejected(
             crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionReservationAbsent,
             ),
@@ -122,7 +122,7 @@ impl SessionLedger {
                 ))
             || matches!(r.phase(), Some(Phase::Closing | Phase::Recovering))
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionCloseState,
             )));
         }
@@ -156,20 +156,20 @@ impl SessionLedger {
         let removed = {
             let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
             if ticket == 0 || proof.ticket.load(Ordering::Acquire) != ticket {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::StaleClosingTicket,
                 )));
             }
             if proof.terminal.load(Ordering::Acquire) == RECORD_REMOVED {
                 return Ok(());
             }
-            let record = state.records.get_mut(&uid).ok_or(Error::Rejected(
+            let record = state.records.get_mut(&uid).ok_or(Error::rejected(
                 crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionReservationAbsent,
                 ),
             ))?;
             if !Arc::ptr_eq(&record.identity().proof, proof) || !record.closing(ticket) {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionClosingOwnership,
                 )));
             }
@@ -202,7 +202,7 @@ impl SessionLedger {
         matches: impl FnOnce(&crate::module::SessionEntry) -> bool,
     ) -> Result<()> {
         let state = self.state.lock().map_err(|_| Error::Poisoned)?;
-        let record = state.records.get(&uid).ok_or(Error::Rejected(
+        let record = state.records.get(&uid).ok_or(Error::rejected(
             crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             ),
@@ -210,7 +210,7 @@ impl SessionLedger {
         let entry =
             record
                 .entry()
-                .ok_or(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                 )))?;
         let retained = matches!(
@@ -235,7 +235,7 @@ impl SessionLedger {
             || entry.advanced_operation.load(Ordering::Acquire) == 0
             || !matches(entry)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -246,7 +246,7 @@ impl SessionLedger {
         let state = self.state.lock().map_err(|_| Error::Poisoned)?;
         let mut entries = Vec::new();
         entries.try_reserve(state.records.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionAccounting(
+            Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionSnapshotAllocation,
             ))
         })?;

@@ -133,19 +133,19 @@ pub(crate) fn validate_ccm_fields(
     decrypt: bool,
 ) -> Result<()> {
     if !(7..=13).contains(&nonce_length) {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::CcmNonceLength,
             ),
         ));
     }
     if !matches!(mac_length, 4 | 6 | 8 | 10 | 12 | 14 | 16) {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::CcmMacLength,
         )));
     }
     if layout == super::AeadParameterLayout::Classic && aad_length as u128 > u32::MAX as u128 {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::CcmAadLength,
             ),
@@ -153,30 +153,30 @@ pub(crate) fn validate_ccm_fields(
     }
     bounds::ck_length(aad_length)?;
     CK_GENERATOR_FUNCTION::try_from(generator).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AeadMessages(
+        Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::CcmGeneratorAbiWidth,
         ))
     })?;
     CK_ULONG::try_from(fixed_bits).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+        Error::rejected(crate::RejectionReason::SymmetricParameters(
             crate::SymmetricParametersRejection::CcmFixedBitsAbiWidth,
         ))
     })?;
     if !decrypt && fixed_bits > nonce_length as u64 * 8 {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::CcmFixedBitsExceedNonce,
             ),
         ));
     }
     let length = u64::try_from(data_length).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+        Error::rejected(crate::RejectionReason::SymmetricParameters(
             crate::SymmetricParametersRejection::CcmDataLength,
         ))
     })?;
     let q = 15 - nonce_length;
     if q < 8 && length >= (1u64 << (8 * q)) {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::CcmDataLengthExceedsNonceEncoding,
             ),
@@ -195,27 +195,27 @@ fn dimensions(
         && (parameters.nonce.generator != CKG_NO_GENERATE as u64
             || parameters.nonce.fixed_bits != 0)
     {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::TraditionalCcmHasNoNonceGenerationFields,
             ),
         ));
     }
     let mac = usize::try_from(parameters.mac_length).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+        Error::rejected(crate::RejectionReason::SymmetricParameters(
             crate::SymmetricParametersRejection::CcmMacWidth,
         ))
     })?;
     let data = match request {
         Request::Encrypt => input,
         Request::DecryptAppended if !route.message() => input.checked_sub(mac).ok_or(
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::CcmCiphertextShorterThanMac,
             )),
         )?,
         Request::DecryptSeparate(expected) if route.message() && expected.len() == mac => input,
         _ => {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CcmMacRepresentationDoesNotMatchRoute,
                 ),
@@ -251,9 +251,10 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.classic_ccm(
+        (self.classic_ccm(
             key,
             parameters,
             &[message],
@@ -261,7 +262,8 @@ impl Session {
             Route::Traditional { multipart: false },
             Request::Encrypt,
             &mut retirement,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Traditional CCM Update/Final; no implicit single-call fallback.
     /// # Resources read
@@ -274,9 +276,10 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.classic_ccm(
+        (self.classic_ccm(
             key,
             parameters,
             parts,
@@ -284,7 +287,8 @@ impl Session {
             Route::Traditional { multipart: true },
             Request::Encrypt,
             &mut retirement,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Decrypt ciphertext with its appended MAC; native refusals retain their CK_RV.
     /// # Resources read
@@ -297,18 +301,21 @@ impl Session {
         ciphertext_and_mac: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.classic_ccm(
-            key,
-            parameters,
-            &[ciphertext_and_mac],
-            limits,
-            Route::Traditional { multipart: false },
-            Request::DecryptAppended,
-            &mut retirement,
-        )
-        .map(CcmCiphertext::into_plaintext)
+        (self
+            .classic_ccm(
+                key,
+                parameters,
+                &[ciphertext_and_mac],
+                limits,
+                Route::Traditional { multipart: false },
+                Request::DecryptAppended,
+                &mut retirement,
+            )
+            .map(CcmCiphertext::into_plaintext))
+        .map(crate::owners::deliver)
     }
     /// Decrypt traditional fragments containing the appended MAC. No intermediate
     /// plaintext is published, including when the native operation later refuses.
@@ -322,18 +329,21 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.classic_ccm(
-            key,
-            parameters,
-            parts,
-            limits,
-            Route::Traditional { multipart: true },
-            Request::DecryptAppended,
-            &mut retirement,
-        )
-        .map(CcmCiphertext::into_plaintext)
+        (self
+            .classic_ccm(
+                key,
+                parameters,
+                parts,
+                limits,
+                Route::Traditional { multipart: true },
+                Request::DecryptAppended,
+                &mut retirement,
+            )
+            .map(CcmCiphertext::into_plaintext))
+        .map(crate::owners::deliver)
     }
     /// Encrypt one CCM message using explicit Init layout and separate native MAC.
     /// # Resources read
@@ -347,9 +357,10 @@ impl Session {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
-        self.ccm(
+        (self.ccm(
             key,
             parameters,
             &[message],
@@ -360,7 +371,8 @@ impl Session {
             },
             Request::Encrypt,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Encrypt one message through Begin/Next with END_OF_MESSAGE on the last part.
     /// # Resources read
@@ -374,9 +386,10 @@ impl Session {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
-        self.ccm(
+        (self.ccm(
             key,
             parameters,
             parts,
@@ -387,7 +400,8 @@ impl Session {
             },
             Request::Encrypt,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Decrypt one CCM message with a separate MAC; generation fields are ignored
     /// by the native decrypt operation as specified, and are passed unchanged.
@@ -403,21 +417,24 @@ impl Session {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
-        self.ccm(
-            key,
-            parameters,
-            &[ciphertext],
-            limits,
-            Route::Message {
-                multipart: false,
-                init,
-            },
-            Request::DecryptSeparate(mac),
-            &mut message_diagnostics,
-        )
-        .map(CcmCiphertext::into_plaintext)
+        (self
+            .ccm(
+                key,
+                parameters,
+                &[ciphertext],
+                limits,
+                Route::Message {
+                    multipart: false,
+                    init,
+                },
+                Request::DecryptSeparate(mac),
+                &mut message_diagnostics,
+            )
+            .map(CcmCiphertext::into_plaintext))
+        .map(crate::owners::deliver)
     }
     /// Decrypt message fragments and a separate MAC without publishing partial data.
     /// # Resources read
@@ -432,21 +449,24 @@ impl Session {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
-        self.ccm(
-            key,
-            parameters,
-            parts,
-            limits,
-            Route::Message {
-                multipart: true,
-                init,
-            },
-            Request::DecryptSeparate(mac),
-            &mut message_diagnostics,
-        )
-        .map(CcmCiphertext::into_plaintext)
+        (self
+            .ccm(
+                key,
+                parameters,
+                parts,
+                limits,
+                Route::Message {
+                    multipart: true,
+                    init,
+                },
+                Request::DecryptSeparate(mac),
+                &mut message_diagnostics,
+            )
+            .map(CcmCiphertext::into_plaintext))
+        .map(crate::owners::deliver)
     }
     fn classic_ccm(
         &self,
@@ -462,7 +482,7 @@ impl Session {
             key.algorithm,
             SymmetricAlgorithm::Aes128 | SymmetricAlgorithm::Aes192 | SymmetricAlgorithm::Aes256
         ) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CcmRequiresAnAesKey,
                 ),
@@ -470,7 +490,7 @@ impl Session {
         }
         let framing = if request.decrypt() {
             usize::try_from(parameters.mac_length).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                Error::rejected(crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CcmMacWidth,
                 ))
             })?
@@ -487,7 +507,7 @@ impl Session {
         let (_, mac_length) = dimensions(&parameters, input, route, request)?;
         let retained = std::mem::size_of::<CcmNonce>()
             .checked_add(parameters.nonce.bytes.len())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::CcmRetainedSelectionAccounting,
             )))?;
         let (bytes, nonce, credit) = self.classic_aead_retained(
@@ -528,7 +548,7 @@ impl Session {
         message_diagnostics: &mut Option<crate::advanced::AeadMessageDiagnostics>,
     ) -> Result<CcmCiphertext> {
         let Route::Message { multipart, init } = route else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::CcmMessageRouteRequired,
                 ),
@@ -546,7 +566,7 @@ impl Session {
             Request::Encrypt => None,
             Request::DecryptSeparate(mac) => Some(mac),
             Request::DecryptAppended => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::CcmMessageRequiresSeparateMac,
                     ),
@@ -577,3 +597,7 @@ impl Session {
         })
     }
 }
+
+crate::owners::identify_by!(CcmCiphertext, bytes);
+
+crate::owners::delivers!(CcmCiphertext, bytes, nonce, _credit);

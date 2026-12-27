@@ -21,7 +21,7 @@ pub(super) enum Call {
 }
 
 fn unavailable() -> Error {
-    Error::Rejected(crate::RejectionReason::CipherContinuation(
+    Error::rejected(crate::RejectionReason::CipherContinuation(
         crate::CipherContinuationRejection::SelectedBlockCipherFunctionUnavailable,
     ))
 }

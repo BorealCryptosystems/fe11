@@ -36,7 +36,7 @@ impl AttributeType {
     pub(super) fn check_scope(self, scope: Option<u64>) -> Result<()> {
         if let Self::Extension(attribute) = self {
             if Some(attribute.scope) != scope {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AttributeValues(crate::AttributeValuesRejection::AttributeExtensionBelongsToAnotherModuleInstance),
                 ));
             }
@@ -85,17 +85,17 @@ impl ExtensionAttribute {
     // A public contract can only be declared through its actual Module owner.
     pub(super) fn new(identifier: u64, layout: AttributeLayout, scope: u64) -> Result<Self> {
         let kind = CK_ATTRIBUTE_TYPE::try_from(identifier).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::ExtensionAttributeNativeIdentifierWidth,
             ))
         })?;
         if StandardAttribute::from_identifier(identifier).is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::StandardAttributeLayoutCannotBeOverridden,
             )));
         }
         if matches!(kind, CKA_ENCAPSULATE_TEMPLATE | CKA_DECAPSULATE_TEMPLATE) {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeTemplateSpecificationDeferred,
             )));
         }
@@ -123,7 +123,7 @@ fn next_scope(counter: &std::sync::atomic::AtomicU64) -> Result<u64> {
             value.checked_add(1)
         })
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeExtensionScopeExhausted,
             ))
         })
@@ -140,7 +140,7 @@ fn module_scope(inner: &crate::module::Inner) -> Result<u64> {
         .attribute_extension_scope
         .get()
         .copied()
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeExtensionScopeMissing,
         )))
 }
@@ -171,6 +171,7 @@ impl crate::Module {
         identifier: u64,
         layout: AttributeLayout,
     ) -> Result<ExtensionAttribute> {
+        let _origin = crate::owners::enter(self.owner_origin());
         ExtensionAttribute::new(identifier, layout, module_scope(&self.inner)?)
     }
 }

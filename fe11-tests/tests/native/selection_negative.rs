@@ -35,9 +35,10 @@ pub fn montgomery_absent(owner: &Owner) -> std::result::Result<(), Failure> {
             .and_then(|mut ticket| s.poll(&mut ticket).map(|_| ())),
     };
     match result {
-        Err(Error::Rejected(RejectionReason::ObjectSearch(
-            ObjectSearchRejection::SelectedSearchResultAbsent,
-        ))) => Ok(()),
+        Err(Error::Rejected(
+            RejectionReason::ObjectSearch(ObjectSearchRejection::SelectedSearchResultAbsent),
+            _,
+        )) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(()) => Err(Failure::Oracle("empty_montgomery_selector_accepted")),
     }

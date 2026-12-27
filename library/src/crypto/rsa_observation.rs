@@ -24,7 +24,7 @@ fn recipe(maximum: usize) -> Recipe<'static> {
     }
 }
 fn add(a: usize, b: usize) -> Result<usize> {
-    a.checked_add(b).ok_or(Error::Rejected(
+    a.checked_add(b).ok_or(Error::rejected(
         crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::RsaObservationStorageSize,
         ),
@@ -47,7 +47,7 @@ impl Initial {
     }
     pub(crate) fn allocate(spec: key_evidence::Spec<'_>) -> Result<Self> {
         if spec.introduction.is_some() || spec.mechanisms.is_some() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RsaDiscoveryEvidenceSequence,
                 ),
@@ -154,7 +154,7 @@ impl Owner {
             Candidate::Metadata(need, value) => match &mut self.phase {
                 Phase::Identity(read) => read.attach(need, value),
                 Phase::Public(read) => read.attach(need, value),
-                _ => Err(Error::Rejected(
+                _ => Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::RsaObservationMetadataPhase,
                     ),
@@ -162,7 +162,7 @@ impl Owner {
             },
             Candidate::Encoding(candidate) => {
                 if self.need() != Some(Need::Encoding(candidate.need())) {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::RsaEncodingContinuationChanged,
                         ),
@@ -171,7 +171,7 @@ impl Owner {
                 let Phase::Encoding { values, .. } =
                     std::mem::replace(&mut self.phase, Phase::Stopped)
                 else {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::RsaEncodingPhase,
                         ),
@@ -200,7 +200,7 @@ impl Owner {
                 Phase::Encoding { .. } | Phase::Complete(_) => return Ok(()),
                 Phase::Prepared { .. } => {}
                 Phase::Stopped => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::RsaObservationStopped,
                         ),
@@ -212,7 +212,7 @@ impl Owner {
                     // First-stage provenance is observed for the original
                     // contract, but it is not the second-stage admission report.
                     drop(read.result()?);
-                    let storage = self.public.take().ok_or(Error::Rejected(
+                    let storage = self.public.take().ok_or(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::RsaPublicPreparationAbsent,
                         ),
@@ -233,12 +233,12 @@ impl Owner {
                     )?;
                     let length =
                         usize::try_from(der::Encode::encoded_len(&public).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyEncoding(
+                            Error::rejected(crate::RejectionReason::KeyEncoding(
                                 crate::KeyEncodingRejection::PublicDerLength,
                             ))
                         })?)
                         .map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyEncoding(
+                            Error::rejected(crate::RejectionReason::KeyEncoding(
                                 crate::KeyEncodingRejection::PublicDerWidth,
                             ))
                         })?;
@@ -257,7 +257,7 @@ impl Owner {
                     Phase::Complete(encoded)
                 }
                 _ => {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::RsaObservationCompletionPhase,
                         ),
@@ -269,7 +269,7 @@ impl Owner {
     pub(crate) fn result(self) -> Result<PublicDer> {
         match self.phase {
             Phase::Complete(public) => Ok(public),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RsaObservationIncomplete,
                 ),

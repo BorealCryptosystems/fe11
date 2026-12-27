@@ -148,7 +148,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `open` (module-level helper) — `src/verify_engine/loading.rs`. Enclosing true branch: `!source .file .metadata() .map_err(|_| { Error::Rejected(crate::RejectionReason::VerificationEngine( crate::VerificationEngineRejection::VerificationEngineMetadata, )) })? .is_file()`.
+- `open` (module-level helper) — `src/verify_engine/loading.rs`. Enclosing true branch: `!source .file .metadata() .map_err(|_| { Error::rejected(crate::RejectionReason::VerificationEngine( crate::VerificationEngineRejection::VerificationEngineMetadata, )) })? .is_file()`.
 
 
 <a id="cause-VerificationEngineLoad"></a>
@@ -289,5 +289,6 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
+- `Check::probe` — `src/crypto/binding/classical.rs`. The selected engine does not expose signature verification. Choose a verifier with that service before requesting a signature.
 - `Context::selected` — `src/crypto/public_verifier.rs`. Enclosing true branch: `!engine.info().verification_service`.
 - `VerifyEngine::verify` — `src/verify_engine/calls.rs`.

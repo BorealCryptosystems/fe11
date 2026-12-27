@@ -18,7 +18,7 @@ fn dsa_raw_width(order: &[u8]) -> Result<usize> {
         .len()
         .checked_mul(2)
         .filter(|n| *n != 0)
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaSignatureWidth,
             ),
@@ -40,7 +40,7 @@ pub(super) fn valid_ecdsa_output(curve: WeierstrassCurve, raw: &[u8]) -> bool {
 
 pub(super) fn to_der(curve: WeierstrassCurve, raw: &[u8]) -> Result<Vec<u8>> {
     if !valid_ecdsa_verification(curve, raw) {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::EcdsaSignatureWidth,
             ),
@@ -48,17 +48,17 @@ pub(super) fn to_der(curve: WeierstrassCurve, raw: &[u8]) -> Result<Vec<u8>> {
     }
     let width = raw.len() / 2;
     let r = UintRef::new(&raw[..width]).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::EcdsaREncoding,
         ))
     })?;
     let s = UintRef::new(&raw[width..]).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::EcdsaSEncoding,
         ))
     })?;
     Scalars { r, s }.to_der().map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::EcdsaDerEncoding,
         ))
     })
@@ -66,23 +66,23 @@ pub(super) fn to_der(curve: WeierstrassCurve, raw: &[u8]) -> Result<Vec<u8>> {
 pub(super) fn from_der(curve: WeierstrassCurve, der: &[u8]) -> Result<Vec<u8>> {
     let width = curve.domain().width;
     if der.len() > 2 * width + 10 {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::EcdsaDerSize,
             ),
         ));
     }
     let scalars = Scalars::from_der(der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::EcdsaDer,
         ))
     })?;
     if !super::canonical::matches(&scalars, der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::EcdsaDerEncoding,
         ))
     })? {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::NoncanonicalEcdsaDer,
             ),
@@ -94,7 +94,7 @@ pub(super) fn from_der(curve: WeierstrassCurve, der: &[u8]) -> Result<Vec<u8>> {
         .zip(out.chunks_exact_mut(width))
     {
         if bytes.len() > width {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::EcdsaScalarWidth,
                 ),
@@ -112,7 +112,7 @@ impl VerificationKey {
         let order = &self
             .dsa
             .as_ref()
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NotADsaReference,
                 ),
@@ -121,16 +121,16 @@ impl VerificationKey {
         let width = order.len();
         let raw_width = dsa_raw_width(order)?;
         let scalars = Scalars::from_der(bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaSignatureDer,
             ))
         })?;
         if !super::canonical::matches(&scalars, bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaSignatureEncoding,
             ))
         })? {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NoncanonicalDsaSignature,
                 ),
@@ -138,7 +138,7 @@ impl VerificationKey {
         }
         let mut out = Vec::new();
         out.try_reserve_exact(raw_width).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaSignatureAllocation,
             ))
         })?;
@@ -148,7 +148,7 @@ impl VerificationKey {
             .zip(out.chunks_exact_mut(width))
         {
             if v.len() > width {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::DsaScalarWidth,
                     ),
@@ -163,14 +163,14 @@ impl VerificationKey {
         let order = &self
             .dsa
             .as_ref()
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NotADsaReference,
                 ),
             ))?
             .order;
         if raw.len() != dsa_raw_width(order)? {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::DsaSignatureWidth,
                 ),
@@ -178,19 +178,19 @@ impl VerificationKey {
         }
         Scalars {
             r: UintRef::new(&raw[..order.len()]).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                Error::rejected(crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::DsaREncoding,
                 ))
             })?,
             s: UintRef::new(&raw[order.len()..]).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                Error::rejected(crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::DsaSEncoding,
                 ))
             })?,
         }
         .to_der()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DsaSignatureEncoding,
             ))
         })
@@ -200,7 +200,7 @@ impl VerificationKey {
     /// This conversion alone does not verify a signature.
     pub fn ecdsa_signature_to_der(&self, raw: &[u8]) -> Result<Vec<u8>> {
         to_der(
-            self.curve.ok_or(Error::Rejected(
+            self.curve.ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NotAnEcdsaReference,
                 ),
@@ -213,7 +213,7 @@ impl VerificationKey {
     /// Zero and other representable scalar values are left to the native verifier.
     pub fn ecdsa_signature_from_der(&self, der: &[u8]) -> Result<Vec<u8>> {
         from_der(
-            self.curve.ok_or(Error::Rejected(
+            self.curve.ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NotAnEcdsaReference,
                 ),

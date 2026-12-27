@@ -112,7 +112,7 @@ impl Frames {
         self.active = Some(Active::Search { policy, search });
     }
     pub(super) fn activate_private_search(&mut self) -> Result<()> {
-        let selector = self.search_mut().private.take().ok_or(Error::Rejected(
+        let selector = self.search_mut().private.take().ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PrivateSearchSelectorAbsent,
             ),
@@ -147,7 +147,7 @@ impl Frames {
         if matches {
             Ok(())
         } else {
-            Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionFramePhase,
             )))
         }

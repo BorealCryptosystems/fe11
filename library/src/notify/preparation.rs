@@ -38,7 +38,7 @@ impl PreparedNotification {
     pub(crate) fn allocation_bytes() -> Result<usize> {
         (size_of::<NotifyContext>() + 2 * size_of::<usize>())
             .checked_add(size_of::<Diagnostics>() + 2 * size_of::<usize>())
-            .ok_or(Error::Rejected(crate::RejectionReason::Callbacks(
+            .ok_or(Error::rejected(crate::RejectionReason::Callbacks(
                 crate::CallbacksRejection::NotificationRegistryStorageOverflow,
             )))
     }
@@ -73,7 +73,7 @@ impl PreparedNotification {
         let mut bytes =
             count
                 .checked_mul(size_of::<Arc<NotifyContext>>())
-                .ok_or(Error::Rejected(crate::RejectionReason::Callbacks(
+                .ok_or(Error::rejected(crate::RejectionReason::Callbacks(
                     crate::CallbacksRejection::NotificationRegistryStorageOverflow,
                 )))?;
         enum Route {
@@ -97,7 +97,7 @@ impl PreparedNotification {
                     let additional = bytes
                         .checked_add(self.retained_bytes)
                         .and_then(|bytes| bytes.checked_add(plan.old_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::Callbacks(
+                        .ok_or(Error::rejected(crate::RejectionReason::Callbacks(
                             crate::CallbacksRejection::NotificationRetainedStorageOverflow,
                         )))?;
                     match retained.check(budget, additional) {
@@ -132,14 +132,14 @@ impl PreparedNotification {
             };
             let mut entries = Vec::new();
             entries.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::Callbacks(
+                Error::rejected(crate::RejectionReason::Callbacks(
                     crate::CallbacksRejection::NotificationRegistryAllocation,
                 ))
             })?;
             let actual = entries
                 .capacity()
                 .checked_mul(size_of::<Arc<NotifyContext>>())
-                .ok_or(Error::Rejected(crate::RejectionReason::Callbacks(
+                .ok_or(Error::rejected(crate::RejectionReason::Callbacks(
                     crate::CallbacksRejection::NotificationRegistryStorageOverflow,
                 )))?;
             if actual > bytes {
@@ -206,7 +206,7 @@ impl NotifyRegistry {
             .entries
             .len()
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::Callbacks(
+            .ok_or(Error::rejected(crate::RejectionReason::Callbacks(
                 crate::CallbacksRejection::NotificationRegistryCountOverflow,
             )))?;
         if contexts.entries.capacity() < count
@@ -219,7 +219,7 @@ impl NotifyRegistry {
                 .entries
                 .capacity()
                 .checked_mul(size_of::<Arc<NotifyContext>>())
-                .ok_or(Error::Rejected(crate::RejectionReason::Callbacks(
+                .ok_or(Error::rejected(crate::RejectionReason::Callbacks(
                     crate::CallbacksRejection::NotificationRegistryStorageOverflow,
                 )))?;
             return Ok(Registration::NeedCapacity(
@@ -227,7 +227,7 @@ impl NotifyRegistry {
             ));
         }
         if handler.is_none() || prepared.context.is_none() || prepared.diagnostics.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::Callbacks(
+            return Err(Error::rejected(crate::RejectionReason::Callbacks(
                 crate::CallbacksRejection::NotificationPreparationConsumed,
             )));
         }
@@ -242,6 +242,18 @@ impl NotifyRegistry {
             None
         };
         let context = Arc::new(NotifyContext {
+            registration: crate::owners::scope::watch(
+                &prepared
+                    .context
+                    .as_ref()
+                    .expect("credit checked")
+                    .budget()
+                    .index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Occupied,
+                None,
+                false,
+            ),
             dispatch,
             handler: handler.take().expect("handler checked"),
             binding: Mutex::new(Binding::Opening(None)),

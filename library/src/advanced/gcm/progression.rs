@@ -20,7 +20,7 @@ impl AeadMessageOperation {
             AeadStep::Next(index, _) => AeadStep::Receive(index),
             AeadStep::Finish => AeadStep::Done,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::DuplicateGcmCompletion,
                 )))
             }
@@ -56,7 +56,7 @@ impl AeadMessageOperation {
             (AeadStep::Next(index, part), AeadStep::Receive(_)) => AeadStep::Next(index, part + 1),
             (AeadStep::Finish, AeadStep::Done) => AeadStep::Done,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadQueuedInputTransition,
                 )))
             }
@@ -104,7 +104,7 @@ impl AeadMessageOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.step == AeadStep::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageFailedExplicitCleanupRequired,
             )));
         }
@@ -119,7 +119,7 @@ impl AeadMessageOperation {
                 .native
                 .asynchronous
                 .and_then(|f| f.complete)
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                 )))?;
             self.name.fill(0);
@@ -150,7 +150,7 @@ impl AeadMessageOperation {
                                 && self.completion.ulValue as u128
                                     > (out.capacity() - frame.used) as u128
                         {
-                            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                                 crate::AeadMessagesRejection::AeadMessageAsynchronousOutputIdentity,
                             )));
                         }
@@ -172,7 +172,7 @@ impl AeadMessageOperation {
                     {
                         s.native.mark_uncertain();
                         self.step = AeadStep::Failed;
-                        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadMessageAsynchronousOutputIdentity,
                         )));
                     }
@@ -197,7 +197,7 @@ impl AeadMessageOperation {
             }
             self.key.check(entry)?;
             if s.native.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
@@ -212,7 +212,7 @@ impl AeadMessageOperation {
             let f =
                 s.native
                     .messages
-                    .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::MessageInterfaceUnavailable,
                     )))?;
             let native_call = resolved_call::Call::resolve(f, self.decrypt, self.dispatch_step())?;

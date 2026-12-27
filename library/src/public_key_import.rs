@@ -41,7 +41,7 @@ impl PublicImportMetadata {
         let length = prefix
             .len()
             .checked_add(if suffix.is_some() { 32 } else { 0 })
-            .ok_or(crate::Error::Rejected(crate::RejectionReason::KeyEncoding(
+            .ok_or(crate::Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicImportMetadataLength,
             )))?;
         crate::bounds::ck_length(length)?;

@@ -15,7 +15,7 @@ use fe11_sys::CK_OBJECT_HANDLE;
 fn containing_bytes<T>(bytes: usize) -> Result<usize> {
     bytes
         .checked_add(std::mem::size_of::<Owner>().saturating_sub(std::mem::size_of::<T>()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::PrivateObservationStorageSize,
         )))
 }
