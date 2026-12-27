@@ -1,8 +1,8 @@
 {
-  "version": "0.2.1",
+  "version": "0.3.0",
   "state": "sealed",
-  "asset": "fe11-0.2.1-docs-site.zip",
-  "sha256": "bf265157fefb4d2a28481f2d21f9f979a8e1ddd8ee1e05b05cc715f8e26b6eff",
-  "files": 27639,
-  "uncompressed_bytes": 400660550
+  "asset": "fe11-0.3.0-docs-site.zip",
+  "sha256": "e9f4a24f38903df9f5b696c2213c1454a08e60c8b43945e572cf7cd7c30b0cdd",
+  "files": 27754,
+  "uncompressed_bytes": 405876469
 }
