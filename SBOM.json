@@ -678,6 +678,12 @@
           "expression": "Apache-2.0"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "53d72e57fd49dbd3b169c108d8bd51ab3b2039e5ec5260f046833b99d1f1234c"
+        }
+      ],
       "bom-ref": "pkg:cargo/fe11-sys@0.3.0"
     },
     {
