@@ -1,15 +1,15 @@
 {
   "version": "0.3.0",
-  "state": "sealed-candidate",
+  "state": "published",
   "source_commits": {
     "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
     "fe11": "6b3b1083c6a63039625d062764ce5f2397f1ac05"
   },
   "archive_source_commit": "d81f448422f9a322d4c045947726d7faa33f3c53",
   "repository_files": {
-    "Cargo.lock": "97c863a8b6dc23df2008afe0773a3159dacaca48ca129ae60bd462a2b2a5b88f",
-    "SBOM.json": "8e1db52e2e269ced5f43c21a48a61602c6d792beb248e7d30875747a34eca27e",
-    "ci/candidate/composition.json": "52e33e932511aada941de9502c404d8a4e01656a4d4a552f2b971af704d860d8",
+    "Cargo.lock": "214840d9f8a42963924c7e3b4ee493aba4d2295b36125bb246864af482526174",
+    "SBOM.json": "93eaf0ba4b386cdd486cbdd66248519c0c68aa2748e24b5c469f2a0dda178922",
+    "ci/candidate/composition.json": "a760a187add0b4954894ada63a77169c05c84609e5321cd44c23f4468c1177ce",
     "docs/site-manifest.json": "7bab963c6fa4f819ceae202ff6334b893a220454572287184ab91430114df38a",
     "distribution/0.3.0/README.md": "db7c8bcb500b4900ba0fca48acb660b5e1697e041cc854752a13360d4e0870b9",
     "distribution/0.3.0/ASSET-SHA256SUMS": "fdf5d18f74e07e09adf0c2b68c2219086dbc13b082a3caa0a38de1b550c8e9ef",
@@ -37,5 +37,10 @@
       "bytes": 75942170,
       "members": 27756
     }
-  }
+  },
+  "published_source_commits": {
+    "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
+    "fe11": "0191c677e01c40bd03788cc99e4273e0a2647e87"
+  },
+  "release_tag": "v0.3.0"
 }

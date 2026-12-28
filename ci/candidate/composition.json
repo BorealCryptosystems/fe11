@@ -1,10 +1,10 @@
 {
   "version": "0.3.0",
   "state": "sealed",
-  "mode": "candidate",
+  "mode": "published",
   "source_commits": {
     "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
-    "fe11": "6b3b1083c6a63039625d062764ce5f2397f1ac05"
+    "fe11": "0191c677e01c40bd03788cc99e4273e0a2647e87"
   },
   "packages": {
     "fe11": {
