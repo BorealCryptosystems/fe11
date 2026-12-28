@@ -86,6 +86,13 @@ fn admission_and_visibility() -> fe11::Result<()> {
     let mut output = [None; 1];
     let first = client.resource_owners(query, &mut output).unwrap();
     assert_eq!(first.freshness, Freshness::SameRevision);
+    let inventory = client
+        .resource_owners(OwnerQuery::all(), &mut [None])
+        .unwrap();
+    assert!(inventory.accounting.capacity.iter().all(|&n| n > 0));
+    assert_eq!(first.accounting.capacity, inventory.accounting.capacity);
+    assert_eq!(first.accounting.bytes, inventory.accounting.bytes);
+    assert_eq!(first.accounting.missing[1..], [0; 4]);
     assert_eq!(first.count, 1);
     let row = output[0].unwrap();
     assert_eq!(row.id(), session_id);
@@ -112,6 +119,17 @@ fn admission_and_visibility() -> fe11::Result<()> {
         .unwrap();
     assert_eq!(detail.count, 1);
     assert_eq!(output[0].unwrap().id(), session_id);
+    // Save the other client's partial view while the session is still held.
+    let peer = other.select(&token)?;
+    let blocked = peer
+        .open_session(false)
+        .err()
+        .expect("session held elsewhere");
+    let refusal = OwnerQuery::for_refusal(blocked.resource_refusal().unwrap());
+    let initial = other.resource_owners(refusal, &mut output).unwrap();
+    assert_eq!(initial.count, 0);
+    assert!(initial.other.present(OwnerCategory::Session));
+    let history = anonymous.next().expect("multi-category inventory");
     let deadline = with_resource_admission(
         ResourceAdmission::WaitUntil {
             deadline: Instant::now() + Duration::from_millis(100),
@@ -135,6 +153,22 @@ fn admission_and_visibility() -> fe11::Result<()> {
     .unwrap();
     assert!(matches!(stopped, Error::AdmissionCancelled(None)));
     session.close()?;
+    let past = other.resource_owners(history, &mut output).unwrap();
+    assert!(past.other.present(OwnerCategory::Session));
+    assert_eq!(past.count, 0);
+    assert_eq!(past.freshness, Freshness::CurrentObservation);
+    assert!(matches!(past.coverage, Coverage::Partial(_)));
+    let stale = other.resource_owners(refusal, &mut output).unwrap();
+    assert_eq!(stale.freshness, Freshness::ChangedSinceRefusal);
+    let mut fresh = OwnerQuery::all();
+    loop {
+        let now = other.resource_owners(fresh, &mut output).unwrap();
+        assert_eq!(now.freshness, Freshness::CurrentObservation);
+        assert!(!now.other.present(OwnerCategory::Session));
+        let Some(next) = now.next() else { break };
+        fresh = next;
+    }
+    drop(peer);
     let after = client.resource_owners(continuation, &mut output).unwrap();
     assert_eq!(after.freshness, Freshness::ChangedSinceRefusal);
     assert!(matches!(after.coverage, Coverage::Partial(_)));
@@ -153,6 +187,17 @@ fn admission_and_visibility() -> fe11::Result<()> {
         .resource_owners(OwnerQuery::all(), &mut output)
         .unwrap();
     assert!(matches!(empty.coverage,Coverage::Partial(g) if g.contains(ObservationGap::Capacity)));
+    let refusal = c.open_session(false).err().expect("full session account");
+    let filtered = no_slots
+        .resource_owners(
+            OwnerQuery::for_refusal(refusal.resource_refusal().unwrap()),
+            &mut output,
+        )
+        .unwrap();
+    assert_eq!(empty.accounting.capacity, [0; 5]);
+    assert_eq!(filtered.accounting.capacity, empty.accounting.capacity);
+    assert_eq!(filtered.accounting.bytes, empty.accounting.bytes);
+    assert_eq!(filtered.accounting.missing[1..], [0; 4]);
     s.close()?;
     no_slots.close()?;
     drop((s, c, no_slots));

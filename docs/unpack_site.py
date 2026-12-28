@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify the documentation archive and extract regular confined files."""
 import argparse
+from site_checks import check_site
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -58,8 +59,7 @@ def main():
                 with archive.open(entry) as source, path.open("xb") as target:
                     while data := source.read(1024 * 1024):
                         target.write(data)
-    if not (root / version / "api/fe11/index.html").is_file():
-        raise ValueError("Fe11 API entry is missing")
+    check_site(root, version)
     print("Verified and extracted the documentation site")
 
 

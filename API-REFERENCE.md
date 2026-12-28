@@ -59,3 +59,11 @@ cargo doc -p fe11-verify-engine --no-deps
 ```
 
 Cargo writes each crate's reference under `target/doc`. Documentation builds process public source declarations and dependency/build prerequisites. The distributed reference is generated for Windows x86_64 MSVC; the [platform profiles](BUILDING.txt) specify the corresponding Linux and Windows ABI layouts.
+
+## Resource and key observations
+
+- [Resource owners](library/docs/resources.md) covers `Module::resource_owners`,
+  `OwnerPage`, `Freshness` and the bounded traversal `Error::resource_causes`.
+- [Key binding](library/docs/how-to/key-binding.md) covers `KeyEvidence`,
+  `Session::verify_key_binding`, `BindingOutcome` and `BindingFailure::sign_state`.
+  Use `VerifiedKeyBinding::reference_relation` to compare an admission with the receipt.

@@ -123,7 +123,7 @@ assertions and cleanup outcomes are unchanged. The shard `plan.json` preserves
 when a divergence is accepted. Raw loaded hashes remain in execution receipts.
 Independent reference executable and loaded-dependency identities stay raw.
 
-The current compiler coordinates use Rust 1.87.0 and 1.100.0. Existing observation
+The native matrix compiler coordinates use Rust 1.87.0 and 1.100.0. Existing observation
 expectations are preserved, with definition fingerprints recalculated from the
 current manifests. Historical run links above remain historical evidence, not
 execution results for the new sources. The three one-off diagnostic workflows
@@ -137,3 +137,11 @@ run those selected definitions after the normal preflight; this is an updated
 diagnostic selection, not a replay of the old frozen selection or evidence that
 the newly selected definitions have executed successfully. The old selection
 remains in Git history.
+
+## Packaged token contracts
+
+In addition to the 256 native matrix jobs, the Linux 1.101 build supplies
+the packaged local harness to a required [token contract job](../fe11-tests/tests/README.md#explicit-token-contracts).
+The job verifies the module recipe and kit, provisions isolated tokens and
+archives `token-contracts.json` separately. Reconciliation requires both jobs.
+Windows MSVC and Linux GNU builds cover Rust 1.87, 1.100 and 1.101.

@@ -68,3 +68,13 @@ The receipt never authorizes a future call. Compare an admitted view with
 observed invalidation. `Unobservable` means the local state was unavailable.
 Even `SameHistorical` cannot establish current validity, physical continuity,
 exclusive possession or the identity of a public object found by ID.
+
+## Interpreting evidence
+
+An import request can include `CKA_EC_PARAMS` without reading it back.
+In that case `evidence().private().parameters()` is `KeyObservation::Unobserved`.
+The 0.3.0 producers reserve `KeyComparison::PublicBytesMatched`,
+`KeyOrigin::DerivedView` and `BindingStage::Publication` for future use.
+The receipt storage is prepared before signing. Publication has no further
+fallible step. Use [the compiled example](../../examples/how_to/binding.rs)
+to keep the claimed SPKI and the signature request explicit.

@@ -113,7 +113,9 @@ fn template_recipe<T: crate::attributes::TemplateSink>(
     k.private_usages.apply(&mut t);
     // PKCS11 3.2 tables65/67 footnote6: domain parameters come from the
     // wrapped PrivateKeyInfo and MUST NOT be supplied to C_UnwrapKey.
-    // They remain mandatory at import and are verified after both operations.
+    // Import supplies the requested CKA_EC_PARAMS. Neither this template
+    // nor decoding the input proves that the module returned the attribute.
+    // Consult evidence().private().parameters() for the read-back status.
     if importing && !matches!(k.algorithm, ClassicalKeyAlgorithm::Rsa { .. }) {
         t.bytes(
             CKA_EC_PARAMS,

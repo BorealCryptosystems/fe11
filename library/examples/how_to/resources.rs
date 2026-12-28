@@ -19,3 +19,40 @@ pub fn hash_with_selected_input_bounds(
     };
     session.digest(HashAlgorithm::Sha256, message, Some(&resources))
 }
+
+/// Inspect only initialized rows. An absent match never authorizes a retry.
+pub fn inspect_denial(
+    module: &fe11::Module,
+    refusal: &fe11::ResourceRefusal,
+    mut observe: impl FnMut(fe11::ResourceOwner),
+) -> std::result::Result<(fe11::Coverage, fe11::Freshness, fe11::OtherOwners), fe11::OwnerQueryError>
+{
+    let mut rows = [None; 16];
+    let mut query = fe11::OwnerQuery::for_refusal(refusal);
+    loop {
+        let page = module.resource_owners(query, &mut rows)?;
+        for row in rows[..page.count].iter().flatten() {
+            observe(*row);
+        }
+        match page.next() {
+            Some(next) => query = next,
+            None => return Ok((page.coverage, page.freshness, page.other)),
+        }
+    }
+}
+
+/// A cleanup failure can retain evidence on either branch. Report truncation
+/// so an operator knows when to inspect deeper causes manually.
+pub fn inspect_failure(
+    error: &fe11::Error,
+    mut report: impl FnMut(&fe11::ResourceRefusal),
+) -> bool {
+    let mut complete = true;
+    for cause in error.resource_causes() {
+        match cause {
+            fe11::ResourceCause::Refusal(refusal) => report(refusal),
+            fe11::ResourceCause::Truncated => complete = false,
+        }
+    }
+    complete
+}

@@ -6,6 +6,7 @@ Requires Python 3.11+ and rustdoc. Writes a new output directory only. Markdown
 rendering does not execute examples. Deployment uses the separate Pages workflow.
 """
 import argparse
+from site_checks import check_api, check_site
 import html
 import os
 from pathlib import Path
@@ -56,9 +57,7 @@ def main():
             output.is_relative_to(api) or api.is_relative_to(output) or
             output.is_relative_to(previous) or previous.is_relative_to(output)):
         parser.error("Output must be new and disjoint from the source and API trees")
-    for crate in ("fe11", "fe11_sys", "fe11_verify_engine_api", "fe11_verify_engine"):
-        if not (api / crate / "index.html").is_file():
-            parser.error("API tree must contain all four crate indexes")
+    check_api(api)
     if any(p.is_symlink() for p in api.rglob("*")):
         parser.error("API tree must contain regular files and directories")
     if (any(not (previous / v / "api/fe11/index.html").is_file() for v in ("0.1.0", "0.1.1", "0.2.0")) or
@@ -161,6 +160,7 @@ def main():
     if work.resolve().parent != output:
         raise ValueError("Unexpected scratch location")
     shutil.rmtree(work)
+    check_site(output, VERSION)
     print(f"Rendered {len(docs)} guides; HTML entry: {output / 'index.html'}")
 
 

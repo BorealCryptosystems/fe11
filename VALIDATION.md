@@ -7,6 +7,43 @@ GNU and Windows x86_64 MSVC. The native reference matrix uses 1.87.0 and
 1.100.0 with file and database storage, each with two interface profiles.
 The exact package inputs are listed in [the composition](ci/candidate/composition.json).
 
+### How to read the 0.3.0 results
+
+The six compiler jobs and the 256 Linux native partitions have different
+scopes. The native matrix uses the SoftHSM `openssl-full` recipe, Legacy240
+and Standard32 on file and SQLite storage. The GOST build remains unavailable.
+Keep raw failures separate from documented divergences and from missing
+prerequisites. An unqualified ECDH result supplies no interoperability credit,
+including when its raw outcome is positive.
+
+The [initial 0.3.0 campaign](https://github.com/BorealCryptosystems/fe11/actions/runs/52190756570)
+tested revision `fcd1af8b9d064fc4a1f169b639d285fd27334959`. It predates
+the dedicated token job. For the revised composition, match the Actions
+checkout to the commit under review and compare the five package hashes in
+`token-contracts.json` with the composition. The authoritative native counts
+are in the reconciliation job's `acceptance.json`. The package source commits
+are distinct from the commit containing their seal.
+
+On Linux GNU x86_64 with Rust 1.101, the source checks passed for the nine
+owner scenarios and classical key binding on isolated SoftHSM tokens. The
+extra context-login scenario checked one successful authentication and a
+controlled refusal, including native call counts and session closure. A
+separate fault-injection build exercised a verifier unavailable at preparation
+(zero signing calls) and a verifier error after a real signature (one Init,
+one Sign, `Verification` and `Completed`). This checks error handling only.
+
+An independent run on a Primus test token exercised ML-DSA-44 and
+SLH-DSA-SHA2-128f. Each used pure, SHA-256 prehashed and combined SHA-256
+modes with empty and nonempty context. All twelve combinations verified
+the expected SPKI, rejected another key of the same profile as a mismatch,
+and stopped malformed DER before signing. This evidence covers those profiles
+on that Linux configuration. The SoftHSM matrix supplies no PQC binding credit.
+
+The registry lock was checked against RustSec advisory-db revision
+`a2b2d223778c83426a56eee2f20ae3eb3127c50e` on 2026-12-27 (Toronto).
+All five package-name matches were in patched ranges. See [security
+guidance](SECURITY.md) for the separate optional OpenSSL component.
+
 ## Earlier 0.2.1 development run
 
 The compiler axes are Rust 1.87 and 1.100 on Windows x86_64 MSVC and Linux

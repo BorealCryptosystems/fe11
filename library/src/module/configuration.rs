@@ -325,7 +325,10 @@ impl ModuleBuilder {
         self
     }
     /// Set the total number of diagnostic slots across all five categories.
-    /// Zero disables row storage. This does not change admission limits.
+    /// The configured memory ceiling stays fixed. Resident diagnostic storage
+    /// reduces the bytes available to operations within that same ceiling.
+    /// Zero disables row storage, but fixed accounting overhead remains.
+    /// If the optional index cannot fit, coverage reports the resulting gaps.
     /// Successors use the index of the existing byte account.
     pub fn owner_diagnostic_capacity(mut self, slots: usize) -> Self {
         self.owner_slots = Some(slots);

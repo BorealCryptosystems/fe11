@@ -57,7 +57,7 @@ pub enum BindingStage {
     Signing,
     /// Signature representation or independent verification failed.
     Verification,
-    /// The verified result could not be delivered.
+    /// Reserved for a fallible delivery step. Current receipt publication is infallible.
     Publication,
 }
 

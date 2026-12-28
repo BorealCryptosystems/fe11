@@ -22,7 +22,7 @@ The public repositories retain their separate roots.
 At the staging root, package the workspace with:
 
 ```sh
-cargo +1.100.0 package --workspace --no-verify
+cargo +1.100.0 package --workspace --no-verify --allow-dirty --locked --registry crates-io
 ```
 
 The resulting `Cargo.toml.orig` files retain the staging projections. The
@@ -99,7 +99,7 @@ Merge the reviewed sources into `main` before publishing to crates.io: relative
 README links there resolve against the repository default branch. Create matching
 `v0.3.0` tags in the Fe11 and Fe11-sys repositories. Attach all three ZIPs
 (the Fe11 sources, Fe11-sys sources and documentation site) to the **Fe11**
-repository's `v0.3.0` release, at the URLs recorded in the manifest. The Fe11-sys
+repository's `v0.3.0` release, using the asset names and digests in the manifest. The Fe11-sys
 release can link to its source ZIP there. ZIP assets are not stored in Git.
 `distribution/0.3.0/MANIFEST.json` distinguishes repository files from downloadable
 assets; its checksum files use those respective locations.
@@ -126,3 +126,24 @@ A composition records one exact set of archives. Choose the next common
 version before changing the seal. Update the version constants and package
 constraints together. Build with the matching local fe11-sys checkout and
 verify both source commits. A changed source cannot reuse an earlier seal.
+
+## Verify publication bytes
+
+Keep the isolated staging tree free of Git metadata. Recreate it from the
+two recorded commits and the same three manifest projections. Use Cargo
+1.100.0 and the same lock and registry snapshot. In a new empty target
+directory run the workspace packaging command above. Compare all five
+archives with `python ci/scripts/compare_packages.py PATH_TO_TARGET/package`
+from the Fe11 checkout. Repeat with the output of the workspace
+`cargo publish --workspace --dry-run --locked --allow-dirty --no-verify --registry crates-io`
+from that staging tree. Confirm the command actually ran a dry run and
+produced fresh archives before comparing. A failed dry run, a missing file
+or any byte difference stops the upload.
+
+Cargo reconstructs each upload. Keep the same staging tree and toolchain
+throughout publication. Before each upload repeat the dry run for that member
+and compare it with `--member NAME`. A changed registry resolution requires
+a new seal and qualification of the affected dependency chain. After each
+upload verify the registry checksum against the seal before uploading its
+dependants. Retain the candidate composition as evidence before checking
+the published resolution with `--locked`.

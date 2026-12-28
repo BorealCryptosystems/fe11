@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — Unreleased
+## 0.3.0 — 2026-12-27 (qualification snapshot)
 
 ### Resource ownership and key binding
 
@@ -13,6 +13,32 @@
 
 ### Migrating from 0.2.0
 
+| 0.2.0 | 0.3.0 |
+| --- | --- |
+| `ClassicalKeyPair` | `DescribedClassicalKeyPair`. Inspect `evidence()` for the origin and observations. |
+| Pair fields | Use `public()`, `private()`, `public_der()` or `public_key()` where provided. |
+| Classical and PQC signing or verification key `fingerprint()` | Use `spki_fingerprint().sha256()` and `spki_fingerprint().provenance()`. A management identity serves a different purpose. |
+| RSA `KeyPair.fingerprint` | Call `KeyPair::fingerprint()`. |
+| Matching refusal payloads | Use `busy_reason()`, `rejection_reason()` and `resource_refusal()`. Inspect both branches of a cleanup failure through `resource_causes()`. |
+| `PqcAlgorithm::oid()` | Use the type from `const-oid` 0.10 and Rust 1.87 or later. |
+
+`Error::Busy` carries a reason and refusal. `Rejected` has a reason and an
+optional refusal. `ResourceLimitExceeded` adds a named `refusal` field.
+`AdmissionCancelled` and `AdmissionDeadline` take an optional refusal.
+`AttributeAdmissionFailure` has the corresponding `Busy`, `ResourceLimitExceeded`,
+`Cancelled` and `Deadline` payloads. A missing observation conveys no identity.
+
+| Consuming method | Order returned by `into_parts()` |
+| --- | --- |
+| `KeyPair` | public reference, private reference, fingerprint, public DER |
+| `DescribedClassicalKeyPair` | verification key, signing key, public DER |
+| `TransportSigningKeyPair` | optional Edwards encoding report, public mechanism report, private key, public reference, public DER |
+| `AgreementKeyPair`, `TransportAgreementKeyPair` | private key, public reference, public DER |
+| `MontgomeryKeyPair` | private key, public reference, Montgomery public key |
+| `PqcKeyPair` | verification key, signing key, PQC public key |
+| `KemKeyPair` | encapsulation key, decapsulation key |
+| `RsaKeyEncryptionPair` | RSA encryption public key, RSA encryption private key |
+
 - Update pair types and accessors, including `DescribedClassicalKeyPair`.
   Read [key evidence and verification](library/docs/how-to/key-binding.md) before
   relying on a public description. Handle mismatch separately from an error.
@@ -20,6 +46,9 @@
   Owner metadata shares the existing memory budget and can reduce the work
   admitted under a fixed ceiling. Review error matches and use the refusal
   accessor to retrieve the associated observation.
+
+See the compiled [owner inspection](library/examples/how_to/resources.rs) and
+[explicit key binding](library/examples/how_to/binding.rs) examples.
 
 ### Breaking build requirements
 

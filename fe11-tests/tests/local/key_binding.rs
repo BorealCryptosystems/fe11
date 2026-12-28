@@ -6,6 +6,58 @@ use fe11::*;
 use sha2::{Digest, Sha256};
 use std::{num::NonZeroUsize, sync::Arc};
 
+#[path = "key_binding/introduction.rs"]
+mod introduction;
+#[path = "key_binding/pqc.rs"]
+mod pqc;
+
+fn engine_digest() -> [u8; 32] {
+    let hex = std::env::var("FE11_BINDING_ENGINE_SHA256").expect("engine digest");
+    assert!(hex.is_ascii() && hex.len() == 64);
+    let expected = std::array::from_fn(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap());
+    expected
+}
+
+fn open_engine(maximum_total_bytes: usize) -> fe11::Result<VerifyEngine> {
+    let expected = engine_digest();
+    VerifyEngine::builder(
+        std::env::var_os("FE11_BINDING_ENGINE")
+            .expect("engine path")
+            .into(),
+        ModuleIntegrity::Sha256 {
+            expected,
+            on_mismatch: ModuleDigestMismatch::Refuse,
+        },
+        InputLimits {
+            maximum_parts: Budgets::ordinary().parts,
+            maximum_total_bytes,
+        },
+    )
+    .open()
+}
+
+fn authenticated_fixture() -> fe11::Result<(Module, Session, VerifyEngine)> {
+    let config = native_fixture();
+    let limits = Budgets::ordinary();
+    let engine = open_engine(limits.input_bytes)?;
+    let mut crypto = config.options(&limits).crypto_options;
+    crypto.edwards.parameter_encoding = EdwardsParameterEncoding::CurveName;
+    crypto.edwards.point_encoding = EdwardsPointEncoding::DerOctetString;
+    let m = config.builder(&limits).crypto_options(crypto).open()?;
+    let token = select_token(&m, &config.label).expect("unique test token");
+    let ctx = m.select(&token)?;
+    let s = ctx.open_session(true)?;
+    s.login_as(
+        LoginRole::User,
+        SecretPin::new(
+            std::env::var("FE11_BINDING_USER_PIN")
+                .expect("isolated token credential")
+                .into_bytes(),
+        ),
+    )?;
+    Ok((m, s, engine))
+}
+
 const HASH: HashAlgorithm = HashAlgorithm::Sha256;
 const PSS: RsaPssParameters = RsaPssParameters {
     hash: HASH,
@@ -138,6 +190,7 @@ fn positive(
     expected_mechanism: u64,
     resources: Option<&ResourceOverrides>,
 ) -> VerifiedKeyBinding {
+    let contextual = input.authentication.is_some();
     let digest: [u8; 32] = Sha256::digest(input.spki_der).into();
     let transcript: [u8; 32] = Sha256::new()
         .chain_update(b"Fe11-KeyBinding-v1")
@@ -154,50 +207,14 @@ fn positive(
     assert_eq!(receipt.transcript_sha256(), transcript);
     assert_eq!(receipt.profile().requested_mechanism(), expected_mechanism);
     assert_eq!(receipt.profile().selected_mechanism(), expected_mechanism);
-    assert!(!receipt.profile().context_login());
+    assert_eq!(receipt.profile().context_login(), contextual);
     receipt
 }
 
 #[test]
 #[ignore = "requires an isolated test token, USER login and a pinned verification engine"]
 fn binding_and_declaration() -> fe11::Result<()> {
-    let config = native_fixture();
-    let limits = Budgets::ordinary();
-    let hex = std::env::var("FE11_BINDING_ENGINE_SHA256").expect("engine digest");
-    assert!(hex.is_ascii() && hex.len() == 64);
-    let expected = std::array::from_fn(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap());
-    let open_engine = |maximum_total_bytes| {
-        VerifyEngine::builder(
-            std::env::var_os("FE11_BINDING_ENGINE")
-                .expect("engine path")
-                .into(),
-            ModuleIntegrity::Sha256 {
-                expected,
-                on_mismatch: ModuleDigestMismatch::Refuse,
-            },
-            InputLimits {
-                maximum_parts: limits.parts,
-                maximum_total_bytes,
-            },
-        )
-        .open()
-    };
-    let engine = open_engine(limits.input_bytes)?;
-    let mut crypto = config.options(&limits).crypto_options;
-    crypto.edwards.parameter_encoding = EdwardsParameterEncoding::CurveName;
-    crypto.edwards.point_encoding = EdwardsPointEncoding::DerOctetString;
-    let m = config.builder(&limits).crypto_options(crypto).open()?;
-    let token = select_token(&m, &config.label).expect("unique test token");
-    let ctx = m.select(&token)?;
-    let s = ctx.open_session(true)?;
-    s.login_as(
-        LoginRole::User,
-        SecretPin::new(
-            std::env::var("FE11_BINDING_USER_PIN")
-                .expect("isolated token credential")
-                .into_bytes(),
-        ),
-    )?;
+    let (m, s, engine) = authenticated_fixture()?;
     let none = MechanismObservationPlan::NotRequested;
     let a = s.generate_classical_key_pair(spec(1), none)?.observation?;
     let b = s.generate_classical_key_pair(spec(2), none)?.observation?;
@@ -261,7 +278,7 @@ fn binding_and_declaration() -> fe11::Result<()> {
     let over_ceiling = ResourceOverrides {
         input: Some(InputLimits {
             maximum_parts: 1,
-            maximum_total_bytes: limits.input_bytes + 1,
+            maximum_total_bytes: Budgets::ordinary().input_bytes + 1,
         }),
         ..ResourceOverrides::default()
     };
@@ -285,7 +302,7 @@ fn binding_and_declaration() -> fe11::Result<()> {
         fe11_sys::CKM_SHA256_RSA_PKCS as u64,
         None,
     );
-    assert_eq!(proof.verifier().source_sha256(), expected);
+    assert_eq!(proof.verifier().source_sha256(), engine_digest());
     assert_eq!(proof.private_reference().origin(), KeyOrigin::Selected);
     assert_eq!(
         proof.reference_relation(BindingKeyRef::Classical(k)),

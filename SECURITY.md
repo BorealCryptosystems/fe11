@@ -40,3 +40,18 @@ remain open: **CVE-2026-95690** (DTLS reassembly memory exhaustion) and
 dependency inventory regardless of which APIs an application uses. This update
 does not claim a clean vulnerability scan. Consumers building a different native
 version must inventory and audit their actual linked dependency.
+
+## Trust in verification and diagnostics
+
+Choose the expected public key and verifier through a trusted channel. Verify
+the engine image against an independently obtained digest. Its native code
+runs in the application process and its implementation determines the
+verification verdict. The [binding receipt](library/docs/how-to/key-binding.md)
+describes one challenge and one admission. Enforce challenge freshness and
+replay policy in the application. Reassess a key after a new admission or
+context generation. Review completed signing effects before retrying.
+
+[Diagnostic identifiers](library/docs/resources.md) support correlation in
+the current runtime. They grant no authority. Restrict access to detailed
+runtime inventories. A client sees its own rows and anonymous presence
+indicators for other clients. Those indicators can include earlier observations.

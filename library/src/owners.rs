@@ -165,7 +165,7 @@ pub enum OwnerRelation {
     ExactAtDecision,
     /// Inspect the limiting account, without blaming one holder.
     Contributors,
-    /// An unseen participant contributes.
+    /// An unseen participant contributed when the refusal was recorded.
     OtherClients,
     /// No identity can be inferred.
     Unknown,

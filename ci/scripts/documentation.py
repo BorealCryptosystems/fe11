@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 from common import save
 
 
@@ -81,6 +82,7 @@ def markdown(job, documents, externs, dependency_directories):
 
 
 def check(job):
+    job.run("site-navigation", [sys.executable, "-B", job.repository / "docs/test_site_checks.py"])
     output = job.cargo("documentation-artifacts", "build", "--locked", "--release", "-p", "fe11",
                        "-p", "fe11-verify-engine-api", "--message-format=json")
     externs, directories = artifact_paths(output)

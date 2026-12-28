@@ -204,3 +204,19 @@ Incomplete PQC private representation after successful `C_GetAttributeValue` is 
 ## Contributing
 
 Contributions preserve existing operations and document their effects on memory, uncertain returns, concurrency, captures and API consumers. Safety comments accompany unsafe boundaries. Consult [CONTRIBUTING.md](CONTRIBUTING.md) and the [validation record](VALIDATION.md).
+
+## Inspect a refusal and verify a key
+
+Use `busy_reason()` and `rejection_reason()` to choose the response. For a
+direct refusal, pass its `resource_refusal()` to `OwnerQuery::for_refusal`.
+For a cleanup failure inspect each item from `resource_causes()`, including
+truncation. The [owner example](library/examples/how_to/resources.rs) reads
+only initialized rows. Check freshness and coverage before acting through
+the original session or operation. See [shared memory sizing](library/docs/resources.md).
+
+A key found by ID may carry public bytes supplied by the application.
+Read `evidence()` before deciding which facts to use. To check the relationship,
+choose a trusted SPKI, signature profile and verifier, then authorize the
+[explicit signing operation](library/examples/how_to/binding.rs). The
+[key binding guide](library/docs/how-to/key-binding.md) explains how to
+handle a mismatch and an error after signing.

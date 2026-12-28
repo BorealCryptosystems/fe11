@@ -21,7 +21,7 @@ pub enum ObservationGap {
     CounterExhausted,
     /// The originating view was not observable.
     MissingOrigin,
-    /// The original domain is no longer accessible.
+    /// Reserved for a future domain-expiry observation. Expired cursors currently return an error.
     DomainExpired,
 }
 /// Cumulative reasons for incomplete enumeration.
@@ -195,7 +195,11 @@ impl ResourceOwner {
 #[derive(Default, Clone, Copy, Debug)]
 pub struct OtherOwners(u8);
 impl OtherOwners {
-    /// At least one matching contribution belongs to another view.
+    /// Another view contributed at refusal or during this traversal.
+    ///
+    /// This indication is cumulative, even when the current page examined
+    /// no slots. Releasing the resource does not clear an earlier observation.
+    /// Check the page freshness and start a new inventory for a current view.
     pub fn present(&self, c: OwnerCategory) -> bool {
         self.0 & (1 << c as usize) != 0
     }
@@ -205,9 +209,12 @@ impl OtherOwners {
 pub struct OwnerAccounting {
     /// Preallocated table payload including free lists.
     pub bytes: usize,
-    /// Configured slots in category order.
+    /// Global slot capacities, including zero-sized partitions, independent
+    /// of filtering. Order: session, operation, memory, reference, runtime.
     pub capacity: [usize; 5],
-    /// Missing rows in category order. Clients see a presence bit only.
+    /// Missing rows for the selected categories, in capacity order.
+    /// Unselected entries are zero, not evidence of full coverage.
+    /// Clients see only a presence bit for each selected category.
     pub missing: [usize; 5],
 }
 #[derive(Clone, Copy)]
@@ -350,7 +357,8 @@ impl Index {
         }
         let mut accounting = OwnerAccounting {
             bytes: self.bytes,
-            ..Default::default()
+            capacity: std::array::from_fn(|i| self.parts[i].slots.len()),
+            missing: [0; 5]
         };
         let mut gaps = cursor.gaps;
         if self.unavailable {
@@ -431,7 +439,6 @@ impl Index {
             if selected.is_some_and(|c| c as usize != i) {
                 continue;
             }
-            accounting.capacity[i] = part.slots.len();
             let missing = part.missing.load(SeqCst);
             accounting.missing[i] = if owner {
                 missing

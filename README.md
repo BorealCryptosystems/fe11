@@ -4,7 +4,7 @@ Fe11 0.3.0 adds resource diagnostics and explicit signing-key verification.
 It requires Rust 1.87 or later.
 See the [changelog](CHANGELOG.md) for dependency and compatibility details.
 
-[![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
+[![Public validation](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml/badge.svg?branch=qualification%2F0.3.0)](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
 
 Fe11 is a Rust interface to PKCS#11 modules, maintained by **Boreal Cryptosystems**
 and licensed under Apache-2.0. It loads the native module selected by the application
@@ -105,8 +105,9 @@ The source documentation is directly accessible here:
 
 The compiler matrix covers Rust 1.87, 1.100 and 1.101 on Linux x86_64 GNU and Windows
 x86_64 MSVC. The [fe11-tests package](fe11-tests/README.md) provides local API
-contracts and native scenarios. Linux CI runs the native suite on disposable
+contracts and native scenarios. Linux CI runs the native matrix with Rust 1.87 and 1.100 on disposable
 SoftHSM tokens with file and database storage and both selected interface profiles.
+A separate Rust 1.101 Linux job checks owner and binding contracts with file storage.
 
 Results retain the original scenario verdict, native diagnostics, prerequisite
 status and separate CI classification. The [validation guide](VALIDATION.md)

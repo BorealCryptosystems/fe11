@@ -13,7 +13,7 @@ pub enum KeyOrigin {
     Imported,
     /// From an unwrap operation.
     Unwrapped,
-    /// A new interpretation of an existing admitted object.
+    /// Reserved for a future derived view. No current admission emits this origin.
     DerivedView,
     /// No origin established.
     Unknown,
@@ -39,7 +39,7 @@ pub enum KeyComparison {
     NotCompared,
     /// Checked parameters such as a curve or parameter set only.
     ParametersOnly,
-    /// All public bytes were compared and matched.
+    /// Reserved for an exact public-byte comparison. Current admissions do not emit it.
     PublicBytesMatched,
 }
 

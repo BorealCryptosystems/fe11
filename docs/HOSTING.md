@@ -83,3 +83,21 @@ documentation independently of library packages.
 
 References: [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 and [Rustdoc command-line arguments](https://doc.rust-lang.org/rustdoc/command-line-arguments.html).
+
+## Assemble the shared API directory
+
+Use the exact Fe11 and Fe11-sys source revisions in the composition. Set
+`SYS` to the absolute Fe11-sys checkout path (forward slashes). From Fe11,
+use one Cargo target directory so Rustdoc shares the search index and
+static assets across the four crates.
+
+```sh
+cargo --config "patch.crates-io.fe11-sys.path=\"$SYS\"" doc --locked --release --no-deps \
+  -p fe11 -p fe11-sys -p fe11-verify-engine-api -p fe11-verify-engine
+python docs/api_index.py target/doc
+```
+
+Supply that directory as `--api-dir`. Both rendering and extraction require
+the shared index and all four crate entries. Each guide must reach the
+version home, How To, API and verification engine. Run
+`python docs/test_site_checks.py` to check missing entries and broken links.

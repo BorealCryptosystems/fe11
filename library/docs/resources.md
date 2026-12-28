@@ -99,7 +99,7 @@ pub fn inspect_denial(
     module: &fe11::Module,
     refusal: &fe11::ResourceRefusal,
     mut observe: impl FnMut(fe11::ResourceOwner),
-) -> std::result::Result<(fe11::Coverage, fe11::OtherOwners), fe11::OwnerQueryError> {
+) -> std::result::Result<(fe11::Coverage, fe11::Freshness, fe11::OtherOwners), fe11::OwnerQueryError> {
     let mut rows = [None; 16];
     let mut query = fe11::OwnerQuery::for_refusal(refusal);
     loop {
@@ -109,7 +109,7 @@ pub fn inspect_denial(
         }
         match page.next() {
             Some(next) => query = next,
-            None => return Ok((page.coverage, page.other)),
+            None => return Ok((page.coverage, page.freshness, page.other)),
         }
     }
 }
@@ -131,6 +131,12 @@ holders. `Uncorrelated` supplies no historical guarantee.
 
 A runtime owner can inspect its own generation and retained predecessors.
 An ordinary client sees its own resources and presence indicators for others.
+These anonymous indicators accumulate from the refusal and all pages already
+examined. They can remain set after release, even on a page that examined zero
+slots. Check freshness and start a new inventory to observe current holders.
+The byte charge and five capacities describe the entire index. Missing counts
+cover selected categories only, with presence bits for clients.
+
 Use the original view for every page. A successor cannot use an older cursor.
 IDs grant no capability. Use the actual session, ticket, or returned value
 and check its current state before cleanup. A retained entry may have
@@ -184,3 +190,7 @@ reservation itself.
 
 For reference quotas, a pending reservation counts its remaining units.
 Publishing a reference transfers one unit and aliases share that identity.
+
+The 0.3.0 diagnostics reserve `ObservationGap::DomainExpired` for future
+use. Check the page coverage and freshness independently. A nonempty anonymous
+indicator describes what was observed during the scan or at refusal.
