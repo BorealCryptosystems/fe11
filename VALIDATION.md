@@ -45,13 +45,21 @@ a physical token removal or reuse of a native handle. The owner tests
 checked historical presence after release against a fresh inventory. They
 did not force every possible interleaving of competing observers.
 
-The four library and engine packages retain the exact bytes exercised by
-this run. The [new test source](https://github.com/BorealCryptosystems/fe11/tree/6b3b1083c6a63039625d062764ce5f2397f1ac05/fe11-tests)
-changes only the local integrity fixture in `fe11-tests`. Three tests now create their own input instead of reading the build
-machine’s Cargo manifest. The native worker sources, inputs and scenario
+The `fe11`, `fe11-sys`, `fe11-verify-engine-api` and `fe11-verify-engine`
+archives retain the exact bytes exercised by this run.
+The [new test source](https://github.com/BorealCryptosystems/fe11/tree/6b3b1083c6a63039625d062764ce5f2397f1ac05/fe11-tests)
+changes only the local integrity fixture in `fe11-tests`. Three tests now
+create their own input instead of reading the build machine’s Cargo manifest. The native worker sources, inputs and scenario
 definitions are unchanged. The native counts above belong to the linked run
-and its original test archive. The separate `build_only` check covers the
-updated local harness and package composition.
+and its original test archive. The separate [package and build check](https://github.com/BorealCryptosystems/fe11/actions/runs/52303372727)
+validated the updated local harness and package composition on all six
+configurations. The Linux native worker binaries in the two runs have
+identical SHA-256 digests for each compiler used in the native matrix.
+
+| Rust | Native worker SHA-256 in both runs |
+|---|---|
+| 1.87.0 | `a1668e997ab1d4c7cc335e3329bcc577d0f22cdbbcb57fe217b02f604f8653ad` |
+| 1.100.0 | `dd5b625911446890e11a724ba98739307fa2929789e1c410cfef50a403685305` |
 
 ### How to read the 0.3.0 results
 
@@ -64,9 +72,10 @@ including when its raw outcome is positive.
 
 The [initial 0.3.0 campaign](https://github.com/BorealCryptosystems/fe11/actions/runs/52190756570)
 tested revision `fcd1af8b9d064fc4a1f169b639d285fd27334959`. It predates
-the dedicated token job. For the revised composition, match the Actions
-checkout to the commit under review and compare the five package hashes in
-`token-contracts.json` with the composition. The authoritative native counts
+the dedicated token job. For run 52198307748, match the Actions checkout
+to `91810eb` and compare the five hashes in `token-contracts.json` with
+the composition at that commit linked above. The current test archive has
+a different digest. The authoritative native counts
 are in the reconciliation job's `acceptance.json`. The package source commits
 are distinct from the commit containing their seal.
 

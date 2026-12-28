@@ -110,7 +110,7 @@ before exposing its links through crates.io. Check the versioned validation link
 and migration guide after the tags exist. Publish in dependency order, waiting
 for each version to become available from the registry:
 
-1. `fe11-sys` (from its own repository).
+1. `fe11-sys` (use `-p fe11-sys` in the staging workspace, with the tag in its own repository).
 2. `fe11-verify-engine-api`.
 3. `fe11`.
 4. `fe11-verify-engine`.
@@ -165,10 +165,26 @@ comparison. The comparator checks identity. Freshness depends on using a new
 target and checking that Cargo succeeded. Stop on any error, missing file or
 changed digest. Remove the temporary targets after retaining the evidence.
 
-Cargo reconstructs each upload. Before sending a single member, run its
-`cargo publish -p NAME --dry-run` with the same options in another new target.
-Use `--source publish-dry-run --member NAME` with that target. After each
-upload verify the registry checksum against the sealed archive before
-publishing a dependent. A changed resolution requires a new seal and
+Cargo reconstructs each upload. Run every simulation and every upload,
+including `fe11-sys`, at the root of this same Git-free staging workspace.
+Keep the source files, manifest projections, lockfile, Cargo 1.100.0 toolchain
+and registry inputs used for sealing. A repository checkout can introduce
+Git metadata into the archive. Stop if the inputs or resolution change.
+
+Before each upload, set `NAME` to the next package in the order above and
+check its individual simulation in a new target.
+
+```sh
+set -eu
+member_target=$(mktemp -d)
+CARGO_TARGET_DIR="$member_target" cargo +1.100.0 publish --dry-run -p "$NAME" \
+  --no-verify --allow-dirty --locked --registry crates-io
+python3 -B "$compare" --source publish-dry-run --member "$NAME" "$member_target"
+```
+
+After a successful comparison and approval to publish, use a fresh target
+and the identical Cargo command with only `--dry-run` removed. Verify the
+registry checksum against the sealed archive before publishing a dependent.
+A changed resolution requires a new seal and
 qualification of the affected dependency chain. Preserve the candidate
 composition before checking the published resolution with `--locked`.

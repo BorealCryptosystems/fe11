@@ -57,10 +57,51 @@ class CargoOutputs(unittest.TestCase):
                     self.expect("publish-dry-run", member, state == "identical")
         self.expect("package", None, True)
 
-    def test_missing_package_cannot_use_staging_copy(self):
-        (self.package / archive_path("fe11").name).unlink()
-        self.expect("package", None, False)
+    def test_package_never_falls_back_to_staging(self):
+        candidate = self.package / archive_path("fe11").name
+        for member in (None, "fe11"):
+            self.expect("package", member, True)
+        candidate.write_bytes(b"modified")
+        for member in (None, "fe11"):
+            self.expect("package", member, False)
+        candidate.unlink()
+        for member in (None, "fe11"):
+            self.expect("package", member, False)
         self.expect("publish-dry-run", None, True)
+
+    def expect_directory_rejection(self):
+        for member in (None, "fe11"):
+            result = self.compare("publish-dry-run", member)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing or linked Cargo output directory", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_missing_dry_run_directory(self):
+        self.dry.rename(self.target / "elsewhere")
+        self.expect_directory_rejection()
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux preflight")
+    def test_linked_dry_run_directory(self):
+        other = self.target / "elsewhere"
+        self.dry.rename(other)
+        self.dry.symlink_to(other, target_is_directory=True)
+        self.expect_directory_rejection()
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux preflight")
+    def test_archive_aliases(self):
+        reference = archive_path("fe11").resolve()
+        # Hard links require the same filesystem as the reference. Never
+        # write through either alias, even when testing a rejected input.
+        with tempfile.TemporaryDirectory(dir=reference.parent.parent) as root:
+            self.target = Path(root)
+            directory = self.target / "package"
+            directory.mkdir()
+            alias = directory / reference.name
+            alias.hardlink_to(reference)
+            self.expect("package", "fe11", False)
+            alias.unlink()
+            alias.symlink_to(reference)
+            self.expect("package", "fe11", False)
 
     def test_source_is_required(self):
         result = self.compare(None, None)

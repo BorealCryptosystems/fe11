@@ -74,12 +74,12 @@ and an isolated copy of the [engine entry points](https://github.com/BorealCrypt
 | Isolated test harness | `424c8c7eed36db097d3adc488b271bb2ec945c255e67960d92be7872c2609761` |
 | Instrumented verification engine | `f7db21ef9b166e2d596359168a5a7d74dfcc568d2b915885e6645807746d32d6` |
 | Both individual result records | `898f511c43dcabac1130f35322dff90b67a2345572a3e1606656128d5d434f9b` |
-| Private fixture generator | `f3dd3ac3913da37a83b0b58b6caf1a8f31a093c6367eb783978d7737c76c895f` |
+| Private fixture generator and assertions (`inject.py`) | `f3dd3ac3913da37a83b0b58b6caf1a8f31a093c6367eb783978d7737c76c895f` |
 
 Each record reports one successful test and cleanup. The records are
 byte-identical because they omit the mode. The launch commands select the
 mode, and the assertions check the corresponding stage, cause and counter
 changes. File timestamps show a second report write between the two copies.
 The records alone cannot distinguish the modes. This experiment covers
-error propagation and retry behavior only. The injected engine and harness
+error propagation and signing progress only. The injected engine and harness
 are excluded from the distributed packages.
