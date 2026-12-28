@@ -130,9 +130,9 @@ verify both source commits. A changed source cannot reuse an earlier seal.
 
 ## Verify publication bytes
 
-Use Cargo 1.100.0 with the lock and registry snapshot used to seal the
-packages. Assemble the staging workspace from the recorded commits and the
-three manifest projections above. Keep its source tree free of Git metadata.
+Use Cargo 1.100.0 and the sealed workspace lockfile. Assemble the staging
+workspace from the recorded commits and the three manifest projections
+above. Keep its source tree free of Git metadata.
 Run the following in that workspace. Set `FE11_CHECKOUT` to the absolute
 path of the repository containing the sealed composition.
 
@@ -167,9 +167,21 @@ changed digest. Remove the temporary targets after retaining the evidence.
 
 Cargo reconstructs each upload. Run every simulation and every upload,
 including `fe11-sys`, at the root of this same Git-free staging workspace.
-Keep the source files, manifest projections, lockfile, Cargo 1.100.0 toolchain
-and registry inputs used for sealing. A repository checkout can introduce
-Git metadata into the archive. Stop if the inputs or resolution change.
+Keep the source files, manifest projections, workspace lockfile and Cargo
+1.100.0 toolchain unchanged. A repository checkout can introduce Git
+metadata into the archive.
+
+The crates.io index evolves as each package becomes available. Cargo can
+then resolve an earlier member from crates.io in place of the temporary
+registry used for workspace packaging. Before proceeding, verify each
+published member's registry checksum against its sealed archive. Wait if
+the entry is still missing.
+
+Compare each package's resolved dependencies with its sealed package lock.
+An index refresh alone requires no new seal. Stop on a missing or additional
+dependency, any change in a resolved version or checksum, any mismatch
+between a published member and its sealed archive, or any failed comparison.
+The registry transition must preserve the entire sealed dependency graph.
 
 Before each upload, set `NAME` to the next package in the order above and
 check its individual simulation in a new target.
