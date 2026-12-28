@@ -57,6 +57,7 @@ impl PartialEq for VerificationProfile {
 /// Session-bound public key, with canonical SPKI identity and explicit policy.
 /// No private key, raw handle, or conversion to a signing/decryption key exists.
 pub struct VerificationKey {
+    pub(super) evidence: crate::KeyEvidence,
     pub(super) edwards_encoding: Option<crate::EdwardsEncodingReport>,
     pub(super) managed: ManagedObjectRef,
     pub(super) fingerprint: [u8; 32],
@@ -75,6 +76,10 @@ pub(super) struct RsaMetadata {
     pub exponent_class: super::RsaExponentClass,
 }
 impl VerificationKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Encodings actually decoded from this public object's native attributes.
     /// None means no encoding readback; a report may contain parameters only.
     pub fn edwards_encoding(&self) -> Option<crate::EdwardsEncodingReport> {
@@ -86,8 +91,8 @@ impl VerificationKey {
         &self.mechanism_report
     }
     /// SHA-256 of the exact canonical public SubjectPublicKeyInfo.
-    pub fn fingerprint(&self) -> [u8; 32] {
-        self.fingerprint
+    pub fn spki_fingerprint(&self) -> crate::SpkiFingerprint {
+        crate::SpkiFingerprint::new(self.fingerprint, self.evidence.public_material())
     }
     /// Exact caller membership list; its selected comparison may be disabled.
     pub fn profiles(&self) -> &[VerificationProfile] {
@@ -102,7 +107,7 @@ impl VerificationKey {
         &self.managed
     }
     pub(crate) fn message_pss_bits(&self, _parameters: super::RsaPssParameters) -> Result<usize> {
-        let rsa = self.rsa.as_ref().ok_or(Error::Rejected(
+        let rsa = self.rsa.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::MessageRsaVerificationKeyRequired,
             ),
@@ -116,7 +121,7 @@ pub(super) fn public_algorithm_oid(spki: &[u8]) -> Result<x509_cert::der::asn1::
     use x509_cert::{der::Decode, spki::SubjectPublicKeyInfoRef};
     Ok(SubjectPublicKeyInfoRef::from_der(spki)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::PublicVerification(
+            Error::rejected(crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::PublicSpkiDer,
             ))
         })?
@@ -132,15 +137,16 @@ impl Session {
     pub fn find_classical_verification_key(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         profiles: &[VerificationProfile],
         mechanisms: crate::MechanismObservationPlan,
         object_admission: crate::ObjectAdmission,
     ) -> Result<VerificationKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::VerificationPlan::selected(
             id,
-            expected_spki,
+            declared_spki,
             profiles,
             mechanisms,
             object_admission,
@@ -164,6 +170,7 @@ impl Session {
         mechanisms: crate::MechanismObservationPlan,
         options: crate::PublicKeyImportOptions,
     ) -> Result<crate::CreatedObjects<VerificationKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         let public =
             preparation::VerificationInput::parse(spki_der, self.inner.crypto_options.edwards)?;
@@ -174,7 +181,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -214,7 +221,7 @@ impl Session {
                 let Some(super::public_import::publication::Prepared::Verification(publication)) =
                     publication
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::PublicVerification(
+                    return Err(Error::rejected(crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::VerificationPublicationAbsent,
                     )));
                 };
@@ -225,7 +232,7 @@ impl Session {
 
     /// Verify a pure Edwards signature over the original message. Cryptographic
     /// validity conveys no owner identity, authorization, or certificate trust.
-    /// No prior interoperability witness is required, including for pair.public.
+    /// No prior interoperability witness is required, including for pair.public().
     /// # Resources read
     /// `input`. Other override fields have no effect.
     /// Absent fields inherit the owning module preferences.
@@ -236,6 +243,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -253,6 +261,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -271,7 +280,7 @@ impl Session {
             Some(EdwardsCurve::Ed25519) => super::EdDsaVariant::Ed25519,
             Some(EdwardsCurve::Ed448) => super::EdDsaVariant::Ed448,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::PublicVerification(
+                return Err(Error::rejected(crate::RejectionReason::PublicVerification(
                     crate::PublicVerificationRejection::NotAnEdwardsReference,
                 )))
             }
@@ -301,6 +310,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -328,6 +338,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -346,7 +357,7 @@ impl Session {
     ) -> Result<Verification> {
         limits.validate(self.inner.crypto_options.limits, parts)?;
         if key.edwards != Some(parameters.curve()) {
-            return Err(Error::Rejected(crate::RejectionReason::PublicVerification(
+            return Err(Error::rejected(crate::RejectionReason::PublicVerification(
                 crate::PublicVerificationRejection::EddsaInstanceAndKeyCurveDiffer,
             )));
         }
@@ -389,3 +400,5 @@ impl Session {
         self.public_result(&s, result)
     }
 }
+
+crate::owners::identify_by!(VerificationKey, managed);

@@ -269,7 +269,7 @@ impl Fixture {
             )
         };
         let assertion = match attempted {
-            Err(error @ Failure::Product(Error::Rejected(reason))) if reason == expected => {
+            Err(error @ Failure::Product(Error::Rejected(reason, _))) if reason == expected => {
                 outcome::record(report, Phase::Body, &error)
                     .map_err(|_| Failure::Input("report_write"))?;
                 if before != after || ticket.cipher_progress()? != progress {

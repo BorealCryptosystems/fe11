@@ -30,7 +30,7 @@ impl PreparedSegment<'_> {
 fn empty<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::DerivedObjectCreation(
+        Error::rejected(crate::RejectionReason::DerivedObjectCreation(
             crate::DerivedObjectCreationRejection::Sp800ArrayAllocation,
         ))
     })?;

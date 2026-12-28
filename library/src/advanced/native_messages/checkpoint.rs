@@ -18,7 +18,7 @@ use crate::{Error, MechanismExtension, Result, Session};
 use std::mem::size_of;
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageReconstruction,
     ))
 }

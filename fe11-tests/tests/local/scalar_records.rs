@@ -289,7 +289,10 @@ fn crypto_limits() {
         maximum_total_bytes: 3,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = CryptoLimits { maximum_parts: expected, ..BASE };
+        let value = CryptoLimits {
+            maximum_parts: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_parts, copied.maximum_parts);
         let cloned = copied.clone();
@@ -298,7 +301,10 @@ fn crypto_limits() {
         assert_eq!(cloned.maximum_total_bytes, 3);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = CryptoLimits { maximum_total_bytes: expected, ..BASE };
+        let value = CryptoLimits {
+            maximum_total_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_total_bytes, copied.maximum_total_bytes);
         let cloned = copied.clone();
@@ -315,7 +321,10 @@ fn input_limits() {
         maximum_total_bytes: 3,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = InputLimits { maximum_parts: expected, ..BASE };
+        let value = InputLimits {
+            maximum_parts: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_parts, copied.maximum_parts);
         let cloned = copied.clone();
@@ -324,7 +333,10 @@ fn input_limits() {
         assert_eq!(cloned.maximum_total_bytes, 3);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = InputLimits { maximum_total_bytes: expected, ..BASE };
+        let value = InputLimits {
+            maximum_total_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_total_bytes, copied.maximum_total_bytes);
         let cloned = copied.clone();
@@ -343,7 +355,10 @@ fn interface_inventory_limits() {
         total_name_bytes: 5,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = InterfaceInventoryLimits { attempts: expected, ..BASE };
+        let value = InterfaceInventoryLimits {
+            attempts: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.attempts, copied.attempts);
         let cloned = copied.clone();
@@ -354,7 +369,10 @@ fn interface_inventory_limits() {
         assert_eq!(cloned.total_name_bytes, 5);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = InterfaceInventoryLimits { interfaces: expected, ..BASE };
+        let value = InterfaceInventoryLimits {
+            interfaces: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.interfaces, copied.interfaces);
         let cloned = copied.clone();
@@ -365,7 +383,10 @@ fn interface_inventory_limits() {
         assert_eq!(cloned.total_name_bytes, 5);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = InterfaceInventoryLimits { name_bytes: expected, ..BASE };
+        let value = InterfaceInventoryLimits {
+            name_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.name_bytes, copied.name_bytes);
         let cloned = copied.clone();
@@ -376,7 +397,10 @@ fn interface_inventory_limits() {
         assert_eq!(cloned.total_name_bytes, 5);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = InterfaceInventoryLimits { total_name_bytes: expected, ..BASE };
+        let value = InterfaceInventoryLimits {
+            total_name_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.total_name_bytes, copied.total_name_bytes);
         let cloned = copied.clone();
@@ -397,7 +421,10 @@ fn limits() {
         slots: 5,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = Limits { discovery_attempts: expected, ..BASE };
+        let value = Limits {
+            discovery_attempts: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.discovery_attempts, copied.discovery_attempts);
         let cloned = copied.clone();
@@ -408,7 +435,10 @@ fn limits() {
         assert_eq!(cloned.slots, 5);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = Limits { mechanisms: expected, ..BASE };
+        let value = Limits {
+            mechanisms: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.mechanisms, copied.mechanisms);
         let cloned = copied.clone();
@@ -419,7 +449,10 @@ fn limits() {
         assert_eq!(cloned.slots, 5);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = Limits { sessions: expected, ..BASE };
+        let value = Limits {
+            sessions: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.sessions, copied.sessions);
         let cloned = copied.clone();
@@ -430,7 +463,10 @@ fn limits() {
         assert_eq!(cloned.slots, 5);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = Limits { slots: expected, ..BASE };
+        let value = Limits {
+            slots: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.slots, copied.slots);
         let cloned = copied.clone();
@@ -450,7 +486,10 @@ fn mechanism_info() {
         minimum: 4,
     };
     for expected in [0, 1, u64::MAX] {
-        let value = MechanismInfo { flags: expected, ..BASE };
+        let value = MechanismInfo {
+            flags: expected,
+            ..BASE
+        };
         let cloned = value.clone();
         assert!(!format!("{cloned:?}").is_empty());
         assert_eq!(cloned.flags, expected);
@@ -460,7 +499,10 @@ fn mechanism_info() {
         assert_eq!(matches!(value, BASE), expected == BASE.flags);
     }
     for expected in [0, 1, u64::MAX] {
-        let value = MechanismInfo { maximum: expected, ..BASE };
+        let value = MechanismInfo {
+            maximum: expected,
+            ..BASE
+        };
         let cloned = value.clone();
         assert!(!format!("{cloned:?}").is_empty());
         assert_eq!(cloned.flags, 2);
@@ -470,7 +512,10 @@ fn mechanism_info() {
         assert_eq!(matches!(value, BASE), expected == BASE.maximum);
     }
     for expected in [0, 1, u64::MAX] {
-        let value = MechanismInfo { minimum: expected, ..BASE };
+        let value = MechanismInfo {
+            minimum: expected,
+            ..BASE
+        };
         let cloned = value.clone();
         assert!(!format!("{cloned:?}").is_empty());
         assert_eq!(cloned.flags, 2);
@@ -488,7 +533,10 @@ fn native_otp_limits() {
         maximum_value_bytes: 3,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = NativeOtpLimits { maximum_parameters: expected, ..BASE };
+        let value = NativeOtpLimits {
+            maximum_parameters: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_parameters, copied.maximum_parameters);
         let cloned = copied.clone();
@@ -497,7 +545,10 @@ fn native_otp_limits() {
         assert_eq!(cloned.maximum_value_bytes, 3);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = NativeOtpLimits { maximum_value_bytes: expected, ..BASE };
+        let value = NativeOtpLimits {
+            maximum_value_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_value_bytes, copied.maximum_value_bytes);
         let cloned = copied.clone();
@@ -509,11 +560,12 @@ fn native_otp_limits() {
 
 #[test]
 fn object_search_selection() {
-    const BASE: ObjectSearchSelection = ObjectSearchSelection {
-        index: 2,
-    };
+    const BASE: ObjectSearchSelection = ObjectSearchSelection { index: 2 };
     for expected in [0, 1, usize::MAX] {
-        let value = ObjectSearchSelection { index: expected, ..BASE };
+        let value = ObjectSearchSelection {
+            index: expected,
+            ..BASE
+        };
         let cloned = value.clone();
         assert!(!format!("{cloned:?}").is_empty());
         assert_eq!(cloned.index, expected);
@@ -530,7 +582,10 @@ fn pss_params() {
         salt_length: 4,
     };
     for expected in [0, 1, u64::MAX] {
-        let value = PssParams { hash: expected, ..BASE };
+        let value = PssParams {
+            hash: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.hash, copied.hash);
         let cloned = copied.clone();
@@ -540,7 +595,10 @@ fn pss_params() {
         assert_eq!(cloned.salt_length, 4);
     }
     for expected in [0, 1, u64::MAX] {
-        let value = PssParams { mgf: expected, ..BASE };
+        let value = PssParams {
+            mgf: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.mgf, copied.mgf);
         let cloned = copied.clone();
@@ -550,7 +608,10 @@ fn pss_params() {
         assert_eq!(cloned.salt_length, 4);
     }
     for expected in [0, 1, usize::MAX] {
-        let value = PssParams { salt_length: expected, ..BASE };
+        let value = PssParams {
+            salt_length: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.salt_length, copied.salt_length);
         let cloned = copied.clone();
@@ -570,7 +631,10 @@ fn session_info() {
         state: 5,
     };
     for expected in [0, 1, u64::MAX] {
-        let value = SessionInfo { device_error: expected, ..BASE };
+        let value = SessionInfo {
+            device_error: expected,
+            ..BASE
+        };
         assert!(!format!("{value:?}").is_empty());
         assert_eq!(value.device_error, expected);
         assert_eq!(value.flags, 3);
@@ -578,7 +642,10 @@ fn session_info() {
         assert_eq!(value.state, 5);
     }
     for expected in [0, 1, u64::MAX] {
-        let value = SessionInfo { flags: expected, ..BASE };
+        let value = SessionInfo {
+            flags: expected,
+            ..BASE
+        };
         assert!(!format!("{value:?}").is_empty());
         assert_eq!(value.device_error, 2);
         assert_eq!(value.flags, expected);
@@ -586,7 +653,10 @@ fn session_info() {
         assert_eq!(value.state, 5);
     }
     for expected in [0, 1, u64::MAX] {
-        let value = SessionInfo { slot: expected, ..BASE };
+        let value = SessionInfo {
+            slot: expected,
+            ..BASE
+        };
         assert!(!format!("{value:?}").is_empty());
         assert_eq!(value.device_error, 2);
         assert_eq!(value.flags, 3);
@@ -594,7 +664,10 @@ fn session_info() {
         assert_eq!(value.state, 5);
     }
     for expected in [0, 1, u64::MAX] {
-        let value = SessionInfo { state: expected, ..BASE };
+        let value = SessionInfo {
+            state: expected,
+            ..BASE
+        };
         assert!(!format!("{value:?}").is_empty());
         assert_eq!(value.device_error, 2);
         assert_eq!(value.flags, 3);
@@ -609,7 +682,10 @@ fn symmetric_limits() {
         maximum_buffer_bytes: 2,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = SymmetricLimits { maximum_buffer_bytes: expected, ..BASE };
+        let value = SymmetricLimits {
+            maximum_buffer_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_buffer_bytes, copied.maximum_buffer_bytes);
         let cloned = copied.clone();
@@ -624,7 +700,10 @@ fn wrap_limits() {
         maximum_output_bytes: 2,
     };
     for expected in [0, 1, usize::MAX] {
-        let value = WrapLimits { maximum_output_bytes: expected, ..BASE };
+        let value = WrapLimits {
+            maximum_output_bytes: expected,
+            ..BASE
+        };
         let copied = value;
         assert_eq!(value.maximum_output_bytes, copied.maximum_output_bytes);
         let cloned = copied.clone();

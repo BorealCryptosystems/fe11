@@ -31,7 +31,7 @@ impl ActivityState {
             if borrowed_uid
                 .is_some_and(|(uid, maximum)| uid == owner.uid && owner.readers <= maximum)
             {
-                allowed = allowed.checked_add(owner.readers).ok_or(Error::Rejected(
+                allowed = allowed.checked_add(owner.readers).ok_or(Error::rejected(
                     crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::ObjectActivityCount,
                     ),
@@ -51,7 +51,7 @@ impl Activity {
         }
         match &state.context_wake {
             Some(current) if !current.ptr_eq(&expected) => {
-                Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ActivityContextNotifierMismatch,
                 )))
             }
@@ -70,19 +70,22 @@ impl Activity {
             // Three Arc allocations: Activity, state, and wake.
             .and_then(|n| n.checked_add(6 * std::mem::size_of::<usize>()))
             .and_then(|n| n.checked_add(metadata))
-            .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ActivityStorageAccounting,
             )))?;
         Ok(bytes)
     }
 
     pub(crate) fn from_credit(credit: crate::symmetric::memory::Credit) -> Self {
+        let index = credit.budget().index.clone();
         Self(
             Arc::new(Mutex::new(ActivityState {
                 allocation_credit: Some(credit),
                 ..Default::default()
             })),
             Arc::new(Wake::default()),
+            crate::OwnerId::new(),
+            index,
         )
     }
 
@@ -142,7 +145,7 @@ impl Activity {
         mut before: impl FnMut() -> Result<()>,
     ) -> Result<PreparedReader> {
         if uid == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectActivityOwner,
             )));
         }
@@ -155,7 +158,7 @@ impl Activity {
                 }
                 if let Some(owner) = state.owned.iter_mut().find(|owner| owner.uid == uid) {
                     owner.preparations = owner.preparations.checked_add(1).ok_or(
-                        Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                        Error::rejected(crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::ObjectActivityCount,
                         )),
                     )?;
@@ -182,7 +185,7 @@ impl Activity {
                     });
                 }
                 (
-                    state.owned.len().checked_add(1).ok_or(Error::Rejected(
+                    state.owned.len().checked_add(1).ok_or(Error::rejected(
                         crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::ObjectActivityCount,
                         ),
@@ -195,7 +198,7 @@ impl Activity {
             };
             let mut required = count
                 .checked_mul(std::mem::size_of::<ReaderOwner>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                     crate::ReferenceRegistryRejection::ActivityOwnerStorageAccounting,
                 )))?;
             // Keep storage before its credit in one owner: lock failure and
@@ -226,14 +229,14 @@ impl Activity {
                 };
                 let mut candidate = Vec::<ReaderOwner>::new();
                 candidate.try_reserve_exact(count).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                    Error::rejected(crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::ObjectActivityAllocation,
                     ))
                 })?;
                 let actual = candidate
                     .capacity()
                     .checked_mul(std::mem::size_of::<ReaderOwner>())
-                    .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                    .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                         crate::ReferenceRegistryRejection::ActivityOwnerStorageAccounting,
                     )))?;
                 if actual > required {
@@ -293,7 +296,7 @@ impl Activity {
         abandoned: &[u64],
     ) -> Result<WritePermit> {
         if uid == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectActivityOwner,
             )));
         }
@@ -326,7 +329,7 @@ impl Activity {
         admission: &crate::ResourceAdmission,
     ) -> Result<WritePermit> {
         if uid == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectActivityOwner,
             )));
         }
@@ -353,14 +356,26 @@ impl Activity {
         self.1.acquire(admission, || {
             let mut state = self.0.lock().map_err(|_| Error::Poisoned)?;
             if !state.operation_writer_available(borrowed_uid)? {
-                return Ok(Attempt::Occupied(crate::BusyReason::ObjectMutation(
-                    crate::ObjectMutationBusy::ObjectActivity,
-                )));
+                return Ok(Attempt::Occupied(
+                    crate::BusyReason::ObjectMutation(crate::ObjectMutationBusy::ObjectActivity),
+                    crate::owners::scope::conflict(
+                        &self.3,
+                        crate::OwnerCategory::Reference,
+                        self.2,
+                    ),
+                ));
             }
             state.writer = true;
             state.base_writer = true;
             state.owned_writer = Some((uid, 1));
             Ok(Attempt::Acquired(WritePermit {
+                _holder: crate::owners::scope::watch(
+                    &self.3,
+                    crate::OwnerCategory::Reference,
+                    crate::OwnerState::Occupied,
+                    self.2,
+                    false,
+                ),
                 activity: Arc::clone(self),
                 was_panicking: std::thread::panicking(),
             }))
@@ -415,9 +430,14 @@ impl Activity {
             before()?;
             let state = self.0.lock().map_err(|_| Error::Poisoned)?;
             if !state.operation_writer_available(borrowed_uid)? {
-                return Ok(Attempt::Occupied(crate::BusyReason::ObjectMutation(
-                    crate::ObjectMutationBusy::ObjectActivity,
-                )));
+                return Ok(Attempt::Occupied(
+                    crate::BusyReason::ObjectMutation(crate::ObjectMutationBusy::ObjectActivity),
+                    crate::owners::scope::conflict(
+                        &self.3,
+                        crate::OwnerCategory::Reference,
+                        self.2,
+                    ),
+                ));
             }
             Ok(Attempt::Acquired(()))
         })
@@ -487,7 +507,7 @@ impl Activity {
             let mut allowed = 0usize;
             for owner in &state.owned {
                 if reader_allowed(owner.uid) {
-                    allowed = allowed.checked_add(owner.readers).ok_or(Error::Rejected(
+                    allowed = allowed.checked_add(owner.readers).ok_or(Error::rejected(
                         crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::ObjectActivityCount,
                         ),
@@ -499,9 +519,14 @@ impl Activity {
             // every reader is covered by its closing/recovery ownership proof.
             // Unattributed or foreign readers still exclude the close writer.
             if state.readers != allowed {
-                return Ok(Attempt::Occupied(crate::BusyReason::ObjectMutation(
-                    crate::ObjectMutationBusy::ObjectActivity,
-                )));
+                return Ok(Attempt::Occupied(
+                    crate::BusyReason::ObjectMutation(crate::ObjectMutationBusy::ObjectActivity),
+                    crate::owners::scope::conflict(
+                        &self.3,
+                        crate::OwnerCategory::Reference,
+                        self.2,
+                    ),
+                ));
             }
             if state.writer {
                 // A close may borrow only permissions wholly attributable to
@@ -512,30 +537,44 @@ impl Activity {
                     .iter()
                     .any(|owner| owner.transferred_writers != 0 && !writer_allowed(owner.uid))
                 {
-                    return Ok(Attempt::Occupied(crate::BusyReason::ObjectMutation(
-                        crate::ObjectMutationBusy::ObjectActivity,
-                    )));
+                    return Ok(Attempt::Occupied(
+                        crate::BusyReason::ObjectMutation(
+                            crate::ObjectMutationBusy::ObjectActivity,
+                        ),
+                        crate::owners::scope::conflict(
+                            &self.3,
+                            crate::OwnerCategory::Reference,
+                            self.2,
+                        ),
+                    ));
                 }
                 if !state.base_writer {
                     let owner = state
                         .owned
                         .iter()
                         .find(|owner| owner.transferred_writers != 0)
-                        .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                        .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::TransferredWriterAttribution,
                         )))?
                         .uid;
                     if !writer_allowed(owner) {
-                        return Ok(Attempt::Occupied(crate::BusyReason::ObjectMutation(
-                            crate::ObjectMutationBusy::ObjectActivity,
-                        )));
+                        return Ok(Attempt::Occupied(
+                            crate::BusyReason::ObjectMutation(
+                                crate::ObjectMutationBusy::ObjectActivity,
+                            ),
+                            crate::owners::scope::conflict(
+                                &self.3,
+                                crate::OwnerCategory::Reference,
+                                self.2,
+                            ),
+                        ));
                     }
                     state.base_writer = true;
                     state.owned_writer = Some((owner, 0));
                 }
                 match state.owned_writer {
                     Some((owner, count)) if writer_allowed(owner) => {
-                        let count = count.checked_add(1).ok_or(Error::Rejected(
+                        let count = count.checked_add(1).ok_or(Error::rejected(
                             crate::RejectionReason::ReferenceRegistry(
                                 crate::ReferenceRegistryRejection::ObjectWriterCount,
                             ),
@@ -543,9 +582,16 @@ impl Activity {
                         state.owned_writer = Some((owner, count));
                     }
                     _ => {
-                        return Ok(Attempt::Occupied(crate::BusyReason::ObjectMutation(
-                            crate::ObjectMutationBusy::ObjectActivity,
-                        )))
+                        return Ok(Attempt::Occupied(
+                            crate::BusyReason::ObjectMutation(
+                                crate::ObjectMutationBusy::ObjectActivity,
+                            ),
+                            crate::owners::scope::conflict(
+                                &self.3,
+                                crate::OwnerCategory::Reference,
+                                self.2,
+                            ),
+                        ))
                     }
                 }
             } else {
@@ -553,6 +599,13 @@ impl Activity {
                 state.base_writer = true;
             }
             Ok(Attempt::Acquired(WritePermit {
+                _holder: crate::owners::scope::watch(
+                    &self.3,
+                    crate::OwnerCategory::Reference,
+                    crate::OwnerState::Occupied,
+                    self.2,
+                    false,
+                ),
                 activity: Arc::clone(self),
                 was_panicking: std::thread::panicking(),
             }))

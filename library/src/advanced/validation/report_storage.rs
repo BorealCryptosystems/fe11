@@ -19,14 +19,14 @@ pub(in crate::advanced) struct PreparedReport {
 impl ReportStorage {
     pub(in crate::advanced) fn allocation_bytes(maximum: usize) -> Result<usize> {
         if maximum == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::EmptyValidationReport,
             )));
         }
         maximum
             .checked_mul(size_of::<ValidationObservation>())
             .and_then(|bytes| bytes.checked_add(size_of::<ValidationReport>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ValidationReportLength,
             )))
     }
@@ -35,7 +35,7 @@ impl ReportStorage {
         Self::allocation_bytes(maximum)?;
         let mut observations = Vec::new();
         observations.try_reserve_exact(maximum).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationOwnership(
+            Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReportAllocation,
             ))
         })?;
@@ -68,7 +68,7 @@ impl ReportStorage {
             .capacity()
             .checked_mul(size_of::<ValidationObservation>())
             .and_then(|bytes| bytes.checked_add(size_of::<ValidationReport>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReportCapacityAccounting,
             )))
     }
@@ -91,7 +91,7 @@ impl Capture {
     pub(in crate::advanced) fn report_growth_bytes(&self, maximum: usize) -> Result<usize> {
         let previous = self.snapshot_capacity()?;
         if maximum < previous {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReportCapacityDecreased,
             )));
         }
@@ -115,12 +115,12 @@ impl Capture {
                 || !prepared.report.observations.is_empty()
                 || prepared.report.observations.capacity() < maximum
             {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::ValidationReportGrowthShapeChanged,
                 )));
             }
         } else if required != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReportGrowthAbsent,
             )));
         }

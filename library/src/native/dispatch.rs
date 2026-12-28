@@ -19,14 +19,19 @@ struct State {
 }
 
 pub(crate) struct Dispatch {
+    index: Arc<crate::owners::Index>,
     image: usize,
     state: Mutex<State>,
     wake: AdmissionWake,
 }
 
 impl Dispatch {
-    pub(crate) fn new(image: &Arc<super::image::LoadedImage>) -> Arc<Self> {
+    pub(crate) fn new(
+        image: &Arc<super::image::LoadedImage>,
+        index: Arc<crate::owners::Index>,
+    ) -> Arc<Self> {
         Arc::new(Self {
+            index,
             image: Arc::as_ptr(image) as usize,
             state: Mutex::new(State::default()),
             wake: AdmissionWake::default(),
@@ -35,7 +40,7 @@ impl Dispatch {
 
     fn check_callback(&self) -> Result<()> {
         if crate::notify::in_callback_for(self.image) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SerializedModuleCallbackReentry,
             )));
         }
@@ -96,20 +101,20 @@ impl Dispatch {
                 || state.callbacks != 0
                 || state.closing && !owns_close && !nested
             {
-                return Ok(Attempt::Occupied(crate::BusyReason::NativeExecution(
+                return Ok(Attempt::occupied(crate::BusyReason::NativeExecution(
                     crate::NativeExecutionBusy::SerializedModuleDispatch,
                 )));
             }
             match state.holder.as_mut() {
                 Some((owner, count)) if *owner == thread => {
-                    *count = count.checked_add(1).ok_or(Error::Rejected(
+                    *count = count.checked_add(1).ok_or(Error::rejected(
                         crate::RejectionReason::NativeExecution(
                             crate::NativeExecutionRejection::SerializedDispatchDepth,
                         ),
                     ))?;
                 }
                 Some(_) => {
-                    return Ok(Attempt::Occupied(crate::BusyReason::NativeExecution(
+                    return Ok(Attempt::occupied(crate::BusyReason::NativeExecution(
                         crate::NativeExecutionBusy::SerializedModuleDispatch,
                     )))
                 }
@@ -118,6 +123,13 @@ impl Dispatch {
             Ok(Attempt::Acquired(Guard(
                 self.clone(),
                 std::marker::PhantomData,
+                crate::owners::scope::watch(
+                    &self.index,
+                    crate::OwnerCategory::Runtime,
+                    crate::OwnerState::NativeInFlight,
+                    None,
+                    false,
+                ),
             )))
         })
     }
@@ -125,7 +137,7 @@ impl Dispatch {
     pub(crate) fn reserve_blocking(self: &Arc<Self>) -> Result<BlockingEvent> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if state.closing || state.blocking_event {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SerializedModuleEventAdmission,
             )));
         }
@@ -134,12 +146,21 @@ impl Dispatch {
             .as_ref()
             .is_some_and(|(owner, _)| *owner == std::thread::current().id())
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::BlockingEventWithoutModulePossession,
             )));
         }
         state.blocking_event = true;
-        Ok(BlockingEvent(self.clone()))
+        Ok(BlockingEvent(
+            self.clone(),
+            crate::owners::scope::watch(
+                &self.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::NativeInFlight,
+                None,
+                false,
+            ),
+        ))
     }
 
     pub(crate) fn reserve_close(self: &Arc<Self>) -> Result<Closing> {
@@ -147,17 +168,26 @@ impl Dispatch {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         // Do not wait or change lifecycle when a blocking call is admitted.
         if state.blocking_event {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SerializedBlockingSlotEvent,
             )));
         }
         if state.closing {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SerializedModuleClosing,
             )));
         }
         state.closing = true;
-        Ok(Closing(self.clone()))
+        Ok(Closing(
+            self.clone(),
+            crate::owners::scope::watch(
+                &self.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Closing,
+                None,
+                false,
+            ),
+        ))
     }
 
     /// Lifecycle entry must not wait behind a serialized blocking event. This
@@ -166,7 +196,7 @@ impl Dispatch {
         self.check_callback()?;
         let state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if state.blocking_event {
-            return Err(Error::Busy(crate::BusyReason::NativeExecution(
+            return Err(Error::busy(crate::BusyReason::NativeExecution(
                 crate::NativeExecutionBusy::SerializedBlockingSlotEvent,
             )));
         }
@@ -177,7 +207,7 @@ impl Dispatch {
     /// It extends exclusion without waiting for its parent C call to return.
     pub(crate) fn callback(self: &Arc<Self>) -> Result<Callback> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
-        state.callbacks = state.callbacks.checked_add(1).ok_or(Error::Rejected(
+        state.callbacks = state.callbacks.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::SerializedCallbackDepth,
             ),
@@ -210,7 +240,7 @@ impl Dispatch {
             if state.callbacks == 0 {
                 Ok(Attempt::Acquired(()))
             } else {
-                Ok(Attempt::Occupied(crate::BusyReason::NativeExecution(
+                Ok(Attempt::occupied(crate::BusyReason::NativeExecution(
                     crate::NativeExecutionBusy::SerializedNativeCallback,
                 )))
             }
@@ -230,9 +260,14 @@ impl Drop for Callback {
 }
 
 // Like the module read/write guard, this reservation cannot migrate threads.
-pub(crate) struct Guard(Arc<Dispatch>, std::marker::PhantomData<std::rc::Rc<()>>);
+pub(crate) struct Guard(
+    Arc<Dispatch>,
+    std::marker::PhantomData<std::rc::Rc<()>>,
+    Option<crate::owners::Lease>,
+);
 impl Drop for Guard {
     fn drop(&mut self) {
+        let _holder = self.2.take();
         {
             let mut state = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
             if let Some((_, count)) = &mut state.holder {
@@ -247,9 +282,10 @@ impl Drop for Guard {
 }
 
 /// Retained after the module guard is released; a certain return retires it.
-pub(crate) struct BlockingEvent(Arc<Dispatch>);
+pub(crate) struct BlockingEvent(Arc<Dispatch>, Option<crate::owners::Lease>);
 impl Drop for BlockingEvent {
     fn drop(&mut self) {
+        let _holder = self.1.take();
         self.0
             .state
             .lock()
@@ -260,9 +296,10 @@ impl Drop for BlockingEvent {
 }
 
 /// Rollback of local close admission is harmless before any native dispatch.
-pub(crate) struct Closing(Arc<Dispatch>);
+pub(crate) struct Closing(Arc<Dispatch>, Option<crate::owners::Lease>);
 impl Drop for Closing {
     fn drop(&mut self) {
+        let _holder = self.1.take();
         self.0
             .state
             .lock()

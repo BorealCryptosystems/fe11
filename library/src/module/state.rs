@@ -5,12 +5,12 @@
 use super::*;
 
 impl SlotDomain {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(index: Arc<crate::owners::Index>) -> Self {
         Self {
             foreign_epoch: std::sync::atomic::AtomicU64::new(0),
             foreign_callbacks_closed: AtomicBool::new(false),
             foreign_callback_window: AtomicBool::new(false),
-            activity: crate::admission_wait::ResourceRwLock::new(()),
+            activity: crate::admission_wait::ResourceRwLock::new(index.clone(), ()),
             pending_token_call: AtomicBool::new(false),
             advanced_active: std::sync::atomic::AtomicUsize::new(0),
             advanced_stranded: std::sync::atomic::AtomicUsize::new(0),
@@ -19,6 +19,7 @@ impl SlotDomain {
             closing_active: std::sync::atomic::AtomicUsize::new(0),
             close_epoch: std::sync::atomic::AtomicU64::new(0),
             transition: crate::admission_wait::ResourceGate::new(
+                index,
                 crate::BusyReason::SessionLifecycle(crate::SessionLifecycleBusy::SessionTransition),
             ),
             admission: std::sync::OnceLock::new(),
@@ -51,7 +52,7 @@ impl SessionEntry {
 
 impl TokenRegistry {
     pub fn advance(&mut self) -> Result<()> {
-        self.revision = self.revision.checked_add(1).ok_or(Error::Rejected(
+        self.revision = self.revision.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::TokenRegistryRevisionExhausted,
             ),
@@ -248,7 +249,7 @@ impl State {
             generations
                 .try_reserve_exact(registry.tokens.len())
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::TokenRetirementAllocation,
                     ))
                 })?;

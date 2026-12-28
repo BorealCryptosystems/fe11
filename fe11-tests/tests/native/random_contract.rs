@@ -102,6 +102,7 @@ fn local<W: Write>(
                     resource: ResourceKind::SymmetricByteBudget,
                     requested,
                     limit,
+                    ..
                 }) if limit == maximum && requested > maximum => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("random_budget_excess_accepted")),
@@ -118,7 +119,7 @@ fn local<W: Write>(
                 RejectionReason::RandomGeneration(RandomGenerationRejection::RandomOutputAccounting)
             };
             match session.generate_random(usize::MAX) {
-                Err(Error::Rejected(reason)) if reason == expected => (),
+                Err(Error::Rejected(reason, _)) if reason == expected => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("random_overflow_accepted")),
             }

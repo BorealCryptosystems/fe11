@@ -55,7 +55,7 @@ impl Plan {
                 Prepared::Kem(Some(plan.bind(storage, credit)?))
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PairInitialPreparationChanged,
                 )))
             }
@@ -79,30 +79,30 @@ impl Prepared {
         let value =
             candidate
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PairInitialCandidateAbsent,
                 )))?;
         match (value, policy) {
             (Self::None, KeyPolicy::Pair(pair)) => match &pair.prepared {
                 PreparedPair::Classical(_) | PreparedPair::Agreement(_) => Ok(()),
-                _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PairInitialPreparationAbsent,
                 ))),
             },
             (Self::None, _) => Ok(()),
             (Self::Pqc(initial), KeyPolicy::Pair(pair)) => match &mut pair.prepared {
                 PreparedPair::Pqc(prepared) => prepared.attach_initial_retained(initial),
-                _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::PqcInitialPreparationChanged,
                 ))),
             },
             (Self::Kem(initial), KeyPolicy::Pair(pair)) => match &mut pair.prepared {
                 PreparedPair::Kem(prepared) => prepared.attach_initial_retained(initial),
-                _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::MlKemInitialPreparationChanged,
                 ))),
             },
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PairInitialPreparationChanged,
             ))),
         }

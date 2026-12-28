@@ -28,7 +28,7 @@ impl SharedBytes {
             .len()
             .checked_add(size_of::<Resident>())
             .and_then(|n| n.checked_add(2 * size_of::<usize>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::DestinationByteAccounting,
             )))
     }
@@ -85,7 +85,7 @@ impl<'a> PreparedParts<'a> {
         parts.iter().flatten().try_fold(0usize, |total, bytes| {
             total
                 .checked_add(SharedBytes::allocation_bytes(*bytes)?)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::DestinationTupleAccounting,
                 )))
         })
@@ -106,7 +106,7 @@ impl<'a> PreparedParts<'a> {
                     .and_then(|bytes| {
                         bytes.checked_add(size_of::<Resident>() + 2 * size_of::<usize>())
                     })
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::DestinationTupleAccounting,
                     )))?;
                 *target = Some(buffer);

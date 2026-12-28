@@ -49,7 +49,7 @@ pub(super) fn cleanup_failed_mutation<'a, T>(
         let owner =
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::MutationCleanupOwnerAbsent,
                 )))?;
         prepare(

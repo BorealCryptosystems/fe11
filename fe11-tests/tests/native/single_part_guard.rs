@@ -245,7 +245,7 @@ impl<const KIND: u8> SingleKeyCase for Guard<KIND> {
             _ => return Err(Failure::Input("single_part_guard_kind")),
         };
         match result {
-            Err(Error::Rejected(actual)) if actual == reason => Ok(()),
+            Err(Error::Rejected(actual, _)) if actual == reason => Ok(()),
             Err(error) => Err(error.into()),
             Ok(()) => Err(Failure::Oracle(
                 "single_part_guard_accepted_multiple_slices",

@@ -65,7 +65,7 @@ impl ParsedRecord {
             limits,
             Some(&|graph| {
                 let (blocks, pointers) = SnapshotRecipe::decode(graph)?.index_counts();
-                let count = blocks.checked_add(pointers).ok_or(crate::Error::Rejected(
+                let count = blocks.checked_add(pointers).ok_or(crate::Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RecordValidationAccounting,
                     ),
@@ -82,7 +82,7 @@ impl ParsedRecord {
         loop {
             let combined = metadata
                 .checked_add(scratch_bytes)
-                .ok_or(crate::Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(crate::Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RecordValidationAccounting,
                 )))?;
             let (mut owned, mut credit) =
@@ -180,3 +180,7 @@ impl crate::symmetric::memory::RetainedStorage for CallerAssertedAuthenticatedRe
         retained.add_credit(&self._credit)
     }
 }
+
+crate::owners::identify_by!(ParsedRecord, bytes);
+
+crate::owners::identify_by!(CallerAssertedAuthenticatedRecord, bytes);

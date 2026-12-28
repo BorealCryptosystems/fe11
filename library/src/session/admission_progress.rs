@@ -21,7 +21,7 @@ impl AdmissionProgress {
         source: crate::symmetric::memory::RetainedBytes,
     ) -> Result<Self> {
         if self.retained_source.is_some() {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::RetainedSourceAlreadyAttached,
                 ),
@@ -40,7 +40,7 @@ impl AdmissionProgress {
         &mut self,
         storage: &impl crate::symmetric::memory::RetainedStorage,
     ) -> Result<()> {
-        let source = self.retained_source.as_mut().ok_or(crate::Error::Rejected(
+        let source = self.retained_source.as_mut().ok_or(crate::Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::RetainedSourceAbsent,
             ),

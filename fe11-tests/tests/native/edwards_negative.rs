@@ -144,7 +144,7 @@ pub fn execute<W: Write>(
         let mechanism = || NativeSignatureParameters::EdDsa(None);
         let parts: [&[u8]; 1] = [b"abc"];
         let signature = owner.sign_native(
-            pair.private.native(),
+            pair.private().native(),
             mechanism(),
             MessageRoute::Single,
             &parts,
@@ -161,7 +161,7 @@ pub fn execute<W: Write>(
         // A successful control prevents an unrelated import or key failure from
         // making a rejection appear to validate the intended mutation.
         owner.verify_native(
-            pair.public.native(),
+            pair.public().native(),
             mechanism(),
             MessageRoute::Single,
             &parts,
@@ -180,7 +180,7 @@ pub fn execute<W: Write>(
             // Exercise the second key before using it as the negative. This
             // excludes a bad key or failed import as the reason for rejection.
             let control = owner.sign_native(
-                other.private.native(),
+                other.private().native(),
                 mechanism(),
                 MessageRoute::Single,
                 &parts,
@@ -195,7 +195,7 @@ pub fn execute<W: Write>(
                 return Err(Failure::Oracle("edwards_control_signature_width"));
             }
             owner.verify_native(
-                other.public.native(),
+                other.public().native(),
                 mechanism(),
                 MessageRoute::Single,
                 &parts,
@@ -208,7 +208,7 @@ pub fn execute<W: Write>(
             )?;
             (
                 owner.verify_native(
-                    other.public.native(),
+                    other.public().native(),
                     mechanism(),
                     MessageRoute::Single,
                     &parts,
@@ -225,7 +225,7 @@ pub fn execute<W: Write>(
         } else if *usage {
             let changes = [boolean(StandardAttribute::VERIFY, false)];
             denied = Some(owner.copy_native_object(
-                pair.public.native(),
+                pair.public().native(),
                 &changes,
                 Some(&fe11::ResourceOverrides {
                     templates: Some(AttributeTemplateLimits {
@@ -260,7 +260,7 @@ pub fn execute<W: Write>(
             changed[63] ^= 1;
             (
                 owner.verify_native(
-                    pair.public.native(),
+                    pair.public().native(),
                     mechanism(),
                     MessageRoute::Single,
                     &parts,
@@ -287,7 +287,7 @@ pub fn execute<W: Write>(
         // The unchanged public key and full signature must still verify after
         // either refusal, establishing that the negative is terminal.
         owner.verify_native(
-            pair.public.native(),
+            pair.public().native(),
             mechanism(),
             MessageRoute::Single,
             &parts,

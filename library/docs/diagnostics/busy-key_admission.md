@@ -18,5 +18,5 @@ is pre-dispatch. A cause shared by several sites has no single global phase.
 Local detection/handling phase and implementation owner:
 
 - `Admission::new` — `src/advanced/admission/preparation.rs`. Enclosing true branch: `!current()?`.
-- `Admission::new` — `src/advanced/admission/preparation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::KeyAdmission( crate::KeyAdmissionBusy::InitialCreationPlanChanged, )))`.
+- `Admission::new` — `src/advanced/admission/preparation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::KeyAdmission( crate::KeyAdmissionBusy::InitialCreationPlanChanged, ), _))`.
 

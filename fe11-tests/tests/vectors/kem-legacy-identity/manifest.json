@@ -10,10 +10,10 @@
       "linux.1.100.0.openssl-full.file.Legacy240",
       "linux.1.100.0.openssl-gost.db.Legacy240",
       "linux.1.100.0.openssl-gost.file.Legacy240",
-      "linux.1.81.0.openssl-full.db.Legacy240",
-      "linux.1.81.0.openssl-full.file.Legacy240",
-      "linux.1.81.0.openssl-gost.db.Legacy240",
-      "linux.1.81.0.openssl-gost.file.Legacy240"
+      "linux.1.87.0.openssl-full.db.Legacy240",
+      "linux.1.87.0.openssl-full.file.Legacy240",
+      "linux.1.87.0.openssl-gost.db.Legacy240",
+      "linux.1.87.0.openssl-gost.file.Legacy240"
     ],
     "parameter_set": "ML-KEM-512",
     "public_bytes": 800,
@@ -43,10 +43,10 @@
       "linux.1.100.0.openssl-full.file.Legacy240",
       "linux.1.100.0.openssl-gost.db.Legacy240",
       "linux.1.100.0.openssl-gost.file.Legacy240",
-      "linux.1.81.0.openssl-full.db.Legacy240",
-      "linux.1.81.0.openssl-full.file.Legacy240",
-      "linux.1.81.0.openssl-gost.db.Legacy240",
-      "linux.1.81.0.openssl-gost.file.Legacy240"
+      "linux.1.87.0.openssl-full.db.Legacy240",
+      "linux.1.87.0.openssl-full.file.Legacy240",
+      "linux.1.87.0.openssl-gost.db.Legacy240",
+      "linux.1.87.0.openssl-gost.file.Legacy240"
     ],
     "parameter_set": "ML-KEM-768",
     "public_bytes": 1184,
@@ -76,10 +76,10 @@
       "linux.1.100.0.openssl-full.file.Legacy240",
       "linux.1.100.0.openssl-gost.db.Legacy240",
       "linux.1.100.0.openssl-gost.file.Legacy240",
-      "linux.1.81.0.openssl-full.db.Legacy240",
-      "linux.1.81.0.openssl-full.file.Legacy240",
-      "linux.1.81.0.openssl-gost.db.Legacy240",
-      "linux.1.81.0.openssl-gost.file.Legacy240"
+      "linux.1.87.0.openssl-full.db.Legacy240",
+      "linux.1.87.0.openssl-full.file.Legacy240",
+      "linux.1.87.0.openssl-gost.db.Legacy240",
+      "linux.1.87.0.openssl-gost.file.Legacy240"
     ],
     "parameter_set": "ML-KEM-1024",
     "public_bytes": 1568,

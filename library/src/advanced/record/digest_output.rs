@@ -17,7 +17,7 @@ impl DigestOutput {
     pub(in crate::advanced) fn read(reader: &mut Reader<'_>) -> Result<Self> {
         let width = |value| {
             usize::try_from(value).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::DigestOutputCapacityWidth,
                 ))
             })

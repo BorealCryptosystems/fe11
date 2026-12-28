@@ -186,7 +186,7 @@ impl LabelOwner {
         destination: crate::DestinationReport,
         mutation: crate::ObjectMutationReport,
     ) -> Result<Phase> {
-        let initial = self.future.admission.take().ok_or(Error::Rejected(
+        let initial = self.future.admission.take().ok_or(Error::rejected(
             crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::LabelAdmissionPreparationAbsent,
             ),
@@ -194,7 +194,7 @@ impl LabelOwner {
         let permit =
             self.permit
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::LabelPublicationQuotaTransferred,
                 )))?;
         let content = std::mem::replace(&mut self.content, crate::ContentObservation::NotRequested);
@@ -248,7 +248,7 @@ impl LabelOwner {
                 }
                 Phase::NeedDestination(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::LabelMutationStopped,
                     )))
                 }
@@ -310,7 +310,7 @@ impl LabelOwner {
                     self.admit(object, destination, before.finish_observed(values)?)?
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::LabelMutationCompletionPhase,
                     )))
                 }
@@ -328,7 +328,7 @@ impl LabelOwner {
         let generic::PreparedSetInput {
             template,
             targets: revocation,
-        } = self.future.template.take().ok_or(Error::Rejected(
+        } = self.future.template.take().ok_or(Error::rejected(
             crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::LabelAlreadyDispatched,
             ),
@@ -338,7 +338,7 @@ impl LabelOwner {
             .future
             .class
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::LabelClassPreparationAbsent,
             )))?
             .with_protection(ObservationProtection::mutation(&self.protection));
@@ -372,7 +372,7 @@ impl LabelOwner {
             returned.code,
         );
         if returned.inputs_changed() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::AttributeMutationInputChanged,
             )));
         }
@@ -407,7 +407,7 @@ impl LabelOwner {
             read,
         } = self.phase
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::LabelMutationIncomplete,
             )));
         };

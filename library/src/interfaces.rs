@@ -52,7 +52,7 @@ impl InterfaceSelection {
             if !matches!(version, (2, 40) | (3, 0) | (3, 1) | (3, 2))
                 || required_flags & !(CKF_INTERFACE_FORK_SAFE as u64) != 0
             {
-                return Err(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+                return Err(Error::rejected(crate::RejectionReason::NativeInterfaces(
                     crate::NativeInterfacesRejection::UnsupportedInterfaceSelection,
                 )));
             }
@@ -148,7 +148,7 @@ macro_rules! common_table {
 // it cannot make an arbitrary malicious native pointer safe.
 unsafe fn standard_name(p: *const CK_UTF8CHAR) -> Result<bool> {
     if p.is_null() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        return Err(Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::NullInterfaceName,
         )));
     }
@@ -166,7 +166,7 @@ unsafe fn standard_name(p: *const CK_UTF8CHAR) -> Result<bool> {
 }
 unsafe fn prefix(interface: &CK_INTERFACE) -> Result<(u8, u8)> {
     if interface.pFunctionList.is_null() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        return Err(Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::NullInterfaceTable,
         )));
     }
@@ -278,7 +278,7 @@ pub(crate) fn record_selection(counter: &mut u64) -> Result<()> {
     *counter =
         counter
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeInterfaces(
                 crate::NativeInterfacesRejection::CounterExhausted,
             )))?;
     Ok(())
@@ -316,7 +316,7 @@ pub(crate) fn select(
         )
     }
     .map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::InterfaceListExport,
         ))
     })?;
@@ -330,7 +330,7 @@ pub(crate) fn select(
         ) -> CK_RV>(b"C_GetInterface\0")
     }
     .map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::InterfaceSelectionExport,
         ))
     })?;
@@ -345,7 +345,7 @@ pub(crate) fn select(
         |interfaces| {
             let mut matches = Vec::new();
             matches.try_reserve_exact(interfaces.len()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeInterfaces(
+                Error::rejected(crate::RejectionReason::NativeInterfaces(
                     crate::NativeInterfacesRejection::InterfaceAllocation,
                 ))
             })?;
@@ -367,7 +367,7 @@ pub(crate) fn select(
                 }
             }
             if matches.is_empty() {
-                return Err(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+                return Err(Error::rejected(crate::RejectionReason::NativeInterfaces(
                     crate::NativeInterfacesRejection::RequestedInterfaceAbsent,
                 )));
             }
@@ -397,7 +397,7 @@ pub(crate) fn select(
     };
     request.loading_result(rv, "C_GetInterface", image_uncertain, false)?;
     if request.selected.is_null() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        return Err(Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::NullSelectedInterface,
         )));
     }
@@ -414,7 +414,7 @@ pub(crate) fn select(
             .iter()
             .any(|(table, flags)| *table == selected.pFunctionList && *flags == selected.flags)
     {
-        return Err(Error::Rejected(crate::RejectionReason::NativeInterfaces(
+        return Err(Error::rejected(crate::RejectionReason::NativeInterfaces(
             crate::NativeInterfacesRejection::IncoherentSelectedInterface,
         )));
     }

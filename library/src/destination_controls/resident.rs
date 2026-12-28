@@ -48,7 +48,7 @@ impl Initial {
         };
         search
             .checked_add(std::mem::size_of::<DestinationOwner>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationStorageSize,
             )))
     }
@@ -80,19 +80,19 @@ impl Initial {
             Query::Ready(_) => 0,
             Query::Search { storage, .. } => storage
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectDestination(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectDestination(
                     crate::ObjectDestinationRejection::DestinationSearchPreparationAbsent,
                 )))?
                 .allocated_bytes()?,
             Query::BoundSearch { .. } | Query::Consumed => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+                return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                     crate::ObjectDestinationRejection::DestinationPreparationAlreadyBound,
                 )));
             }
         };
         bytes
             .checked_add(std::mem::size_of::<DestinationOwner>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationStorageSize,
             )))
     }
@@ -110,12 +110,12 @@ impl Initial {
         prepaid: &mut Credit,
     ) -> Result<DestinationOwner> {
         if matches!(self.0, Query::Consumed) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationPreparationAlreadyConsumed,
             )));
         }
         if protection.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationProtectionAbsent,
             )));
         }
@@ -208,7 +208,7 @@ impl DestinationOwner {
     pub(crate) fn attach(&mut self, candidate: SearchCandidate) -> Result<()> {
         match &mut self.phase {
             Phase::Searching { search, .. } => search.attach(candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationContinuationPhase,
             ))),
         }
@@ -238,7 +238,7 @@ impl DestinationOwner {
                     })
                     .count();
                 let count = Observation::Observed(u64::try_from(count).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ObjectDestination(
+                    Error::rejected(crate::RejectionReason::ObjectDestination(
                         crate::ObjectDestinationRejection::DestinationCardinalityWidth,
                     ))
                 })?);
@@ -247,7 +247,7 @@ impl DestinationOwner {
             Phase::Ready { evaluation, count } => Phase::Complete(evaluation.finish(count)?),
             Phase::Complete(report) => Phase::Complete(report),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+                return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                     crate::ObjectDestinationRejection::DestinationCompletionPhase,
                 )))
             }
@@ -270,7 +270,7 @@ impl DestinationOwner {
         access: &SessionAccess<'_>,
     ) -> Result<DestinationReport> {
         let Phase::Complete(report) = self.phase else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationIncomplete,
             )));
         };

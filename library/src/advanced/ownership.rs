@@ -34,7 +34,7 @@ impl<T> Default for OwnerSlot<T> {
 impl<T> OwnerSlot<T> {
     fn install_with(&mut self, busy: crate::BusyReason, prepare: impl FnOnce() -> T) -> Result<()> {
         if self.value.is_some() {
-            return Err(Error::Busy(busy));
+            return Err(Error::busy(busy));
         }
         self.value = Some(prepare());
         Ok(())
@@ -129,13 +129,13 @@ impl Operation {
         entry: &crate::module::SessionEntry,
         remaining: &mut usize,
     ) -> Result<()> {
-        let control = self.state.as_mut().ok_or(Error::Rejected(
+        let control = self.state.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationIoAbsent,
             ),
         ))?;
         let StateOwner::Restore(owner) = &mut control.owner else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationOwnerAbsent,
             )));
         };
@@ -224,7 +224,7 @@ impl Operation {
         prepare: impl FnOnce() -> detachment::DetachControl,
     ) -> Result<()> {
         if self.restore_owner().is_some() {
-            return Err(Error::Busy(crate::BusyReason::Detachment(
+            return Err(Error::busy(crate::BusyReason::Detachment(
                 crate::DetachmentBusy::RestorationRequiresItsTransferTicket,
             )));
         }
@@ -241,7 +241,7 @@ impl Operation {
         prepare: impl FnOnce() -> restoration_transfer::RestoreTransfer,
     ) -> Result<()> {
         if self.restore_owner().is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationAbsent,
             )));
         }

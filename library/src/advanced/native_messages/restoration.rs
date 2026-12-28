@@ -33,7 +33,7 @@ use std::{
 };
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageDestinationBinding,
     ))
 }
@@ -446,7 +446,7 @@ impl<'a> Destination<'a> {
             .map(|prepared| {
                 prepared
                     .bind(&access)?
-                    .ok_or(Error::Busy(crate::BusyReason::NativeMessages(
+                    .ok_or(Error::busy(crate::BusyReason::NativeMessages(
                         crate::NativeMessagesBusy::MessageDestinationRevocationCapacityChanged,
                     )))
             })
@@ -493,7 +493,7 @@ impl<'a> Destination<'a> {
         // before waiting, under the original admission context and deadline.
         self.storage = key_storage::Ready::default();
         let policy = crate::admission_wait::current();
-        if !matches!(error, Error::Busy(_))
+        if !matches!(error, Error::Busy(_, _))
             || (matches!(policy, ResourceAdmission::Immediate)
                 && matches!(session.admission(), ResourceAdmission::Immediate))
         {
@@ -516,7 +516,7 @@ impl<'a> Destination<'a> {
             self.attach_storage(storage);
             match self.try_access(session, progress) {
                 Ok((access, binding)) => return Ok((candidate, access, binding)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(candidate);
                     self.wait_after_contention(session, progress, authentication, error)?;
                 }

@@ -40,7 +40,9 @@ fn refuse(
     reason: ClassicalSignaturesRejection,
 ) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(RejectionReason::ClassicalSignatures(actual))) if actual == reason => {
+        Err(Error::Rejected(RejectionReason::ClassicalSignatures(actual), _))
+            if actual == reason =>
+        {
             Ok(())
         }
         Err(error) => Err(error.into()),

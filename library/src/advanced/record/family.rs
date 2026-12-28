@@ -39,7 +39,7 @@ impl Family {
             13 => Ok(Self::CipherDecrypt),
             14 => Ok(Self::Signature),
             15 => Ok(Self::NativeMessages),
-            _ => Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            _ => Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordOperationFamily,
             ))),
         }

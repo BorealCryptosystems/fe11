@@ -64,6 +64,7 @@ impl Module {
     /// or hidden reinitialization may overlap subsequent successor creation.
     /// Retain all old referents; notification alone is not a release proof.
     pub unsafe fn notify_runtime_reset(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.require_lifecycle_owner()?;
         self.inner.availability.retire_initialization();
         Ok(())
@@ -74,6 +75,13 @@ impl Module {
         // The existing drain destructor wakes waiters on every exit. Loss of
         // initialization remains permanent even when drain admission reopens.
         let _drain = super::super::ModuleDrain {
+            diagnostic: crate::owners::scope::watch(
+                &self.inner.symmetric_budget.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Closing,
+                None,
+                false,
+            ),
             inner: self.inner.clone(),
         };
         let closing = self.inner.state.reserve_close()?;

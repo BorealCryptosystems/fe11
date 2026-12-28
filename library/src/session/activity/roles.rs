@@ -58,7 +58,7 @@ impl PermissionStorage {
     pub(crate) fn requested(count: usize) -> Result<usize> {
         count
             .checked_mul(std::mem::size_of::<Option<Permission>>())
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectPermissionStorageAccounting,
             )))
     }
@@ -66,7 +66,7 @@ impl PermissionStorage {
     pub(crate) fn allocate(count: usize) -> Result<Self> {
         let mut values = Vec::new();
         values.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectPermissionStorageAllocation,
             ))
         })?;
@@ -490,7 +490,7 @@ impl<'k, const N: usize> RolePlan<'k, N> {
         mut grant: impl FnMut() -> Result<SessionAccess<'a>>,
     ) -> Result<SessionAccess<'a>> {
         if permissions.len() != N {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectPermissionStorageShape,
             )));
         }
@@ -543,7 +543,7 @@ impl<'k, const N: usize> RolePlan<'k, N> {
                 });
                 match acquired {
                     Ok(()) => (),
-                    Err(error @ Error::Busy(_)) => {
+                    Err(error @ Error::Busy(_, _)) => {
                         blocked = Some((index, error));
                         break;
                     }

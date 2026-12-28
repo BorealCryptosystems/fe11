@@ -57,9 +57,12 @@ pub(super) fn close_owner(
         let result = finalize_owner(inner, permit, &mut diagnostics, retired);
         if matches!(
             result,
-            Err(Error::Busy(crate::BusyReason::ExternalExecution(
-                crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing
-            )))
+            Err(Error::Busy(
+                crate::BusyReason::ExternalExecution(
+                    crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing
+                ),
+                _
+            ))
         ) {
             // This refusal precedes C_Finalize. Release every possession,
             // preserve WaitUntil, then revalidate the complete lifecycle state.
@@ -95,7 +98,7 @@ pub(super) fn finalize_owner(
     let closing = inner.state.reserve_close()?;
     let mut state = inner.state.write_closing(permit, closing.as_ref())?;
     if state.closed {
-        return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::ModuleClosed,
         )));
     }
@@ -113,7 +116,7 @@ pub(super) fn finalize_owner(
         // remains solely the StateLock drain authority, never a recovery flag.
         Inner::validate_open(&state)?;
         if state.native.execution_unproven() {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::NativeCallCompletionUnproven,
             )));
         }
@@ -130,7 +133,7 @@ pub(super) fn finalize_owner(
                 if entry.mode != crate::AdvancedSessionMode::Synchronous
                     && !entry.closed.load(Ordering::Acquire)
                 {
-                    return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                    return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                         crate::ModuleLifecycleBusy::AsynchronousSessionRequiresExplicitClose,
                     )));
                 }
@@ -200,7 +203,7 @@ pub(super) fn finalize_owner(
 /// returned and have permanently lost its ordinary dispatch authority.
 pub(super) fn validate_finalization_entry(state: &State, entry: &Arc<SessionEntry>) -> Result<()> {
     if entry.snapshot.domain.has_pending_token_call() {
-        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
             crate::ModuleLifecycleBusy::NativeTokenCallPending,
         )));
     }
@@ -208,14 +211,14 @@ pub(super) fn validate_finalization_entry(state: &State, entry: &Arc<SessionEntr
     // has no individual CloseControl; it must supply its own exact return proof.
     let collective = entry.credit.collective_completion()?;
     if collective.is_some_and(|completion| !completion.return_known()) {
-        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
             crate::ModuleLifecycleBusy::SessionCloseCompletionUnproven,
         )));
     }
     let _session = match entry.operation.try_lock() {
         Ok(guard) => guard,
         Err(std::sync::TryLockError::WouldBlock) => {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionActivity,
             )))
         }
@@ -227,12 +230,12 @@ pub(super) fn validate_finalization_entry(state: &State, entry: &Arc<SessionEntr
         && !entry.poisoned.load(Ordering::Acquire)
         && entry.snapshot.valid.load(Ordering::Acquire)
     {
-        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
             crate::ModuleLifecycleBusy::UsableSessionPreventsRecoveryFinalization,
         )));
     }
     if entry.recovery.has_pending_call() {
-        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
             crate::ModuleLifecycleBusy::NativeSessionCallPending,
         )));
     }
@@ -242,12 +245,12 @@ pub(super) fn validate_finalization_entry(state: &State, entry: &Arc<SessionEntr
         .unwrap_or_else(|e| e.into_inner());
     match close.as_ref().map(|control| control.phase) {
         Some(phase) if phase.execution_unproven() => {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionCloseCompletionUnproven,
             )));
         }
         None if entry.close_attempted.load(Ordering::Acquire) && collective.is_none() => {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::SessionCloseResultAbsent,
             )));
         }

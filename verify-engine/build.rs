@@ -74,8 +74,8 @@ fn main() {
     let version = u64::from_str_radix(version.trim_start_matches("0x"), 16)
         .expect("hexadecimal OpenSSL version metadata");
     assert!(
-        version >= 0x3050_0000 && version < 0x4000_0000,
-        "the engine requires the OpenSSL 3.5+ API within major version 3"
+        version >= 0x3050_00a0 && version < 0x4000_0000,
+        "the engine requires the OpenSSL 3.5.10+ API within major version 3"
     );
     let config = include.join("openssl/configuration.h");
     require_file(&config);

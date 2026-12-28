@@ -105,7 +105,7 @@ impl MechanismCatalog {
                 may_have_effect: false,
             }),
             None => match &self.discovery {
-                MechanismDiscovery::Complete => Err(Error::Rejected(absent)),
+                MechanismDiscovery::Complete => Err(Error::rejected(absent)),
                 MechanismDiscovery::Unavailable(error) => Err(error.clone()),
                 MechanismDiscovery::NotRequested => {
                     Err(Error::Unsupported(crate::UnsupportedReason::Mechanisms(
@@ -125,7 +125,7 @@ impl MechanismCatalog {
                 // Reserve before mutation. Insertion preserves the sorted,
                 // unique identifiers used by lookup and public iteration.
                 self.observations.try_reserve(1).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::Mechanisms(
+                    Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::MechanismCatalogueAllocation,
                     ))
                 })?;
@@ -133,11 +133,9 @@ impl MechanismCatalog {
                 Ok(())
             }
             Ok(index) if self.observations[index].1 == value => Ok(()),
-            Ok(_) => Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+            Ok(_) => Err(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::ConflictingMechanismProperties,
             ))),
         }
     }
 }
-
-

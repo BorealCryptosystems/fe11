@@ -41,7 +41,7 @@ impl DestructionOwner {
     fn read(&mut self) -> Result<&mut ReferenceOwner> {
         match &mut self.phase {
             Phase::Observation { read, .. } => Ok(read),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DestructionObservationAbsent,
             ))),
         }
@@ -62,7 +62,7 @@ impl DestructionOwner {
         let Phase::Observation { read, targets } =
             std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DestructionAlreadyDispatched,
             )));
         };
@@ -134,12 +134,12 @@ pub(super) fn destroy(
         .and_then(|n| n.checked_add(MutationProtection::allocation_bytes()))
         .and_then(|n| n.checked_add(DestructionDiagnostic::allocation_bytes()))
         .and_then(|n| n.checked_add(crate::error::PreparedCleanupDiagnostic::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::DestructionStorageSize,
         )))?;
     let mut required = Initial::requested(&selection, object)?
         .checked_add(fixed)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::DestructionStorageSize,
         )))?;
     let (
@@ -167,7 +167,7 @@ pub(super) fn destroy(
                 let admitted = required
                     .checked_add(overhead)
                     .and_then(|n| n.checked_add(revocation_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     )))?;
                 let Some(mut credit) = crate::advanced::reserve_preparation_while(
@@ -189,10 +189,10 @@ pub(super) fn destroy(
                     .allocated_bytes()?
                     .checked_add(fixed)
                     .and_then(|n| n.checked_add(revocation_actual))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestructionStorageSize,
                     )))?;
-                let actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+                let actual = actual.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -204,7 +204,7 @@ pub(super) fn destroy(
                     required = actual
                         .checked_sub(overhead)
                         .and_then(|n| n.checked_sub(revocation_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                         )))?;
                     continue;
@@ -303,7 +303,7 @@ pub(super) fn destroy(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::DestructionPossessionAbsent,
                 )))?;
         let handle = session.managed_handle(&owned_access, object)?;
@@ -315,7 +315,7 @@ pub(super) fn destroy(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DestructionOwnerAbsent,
             )))?
             .destruction_mut()?;
@@ -332,7 +332,7 @@ pub(super) fn destroy(
             }
             return result;
         }
-        let need = owner.read()?.need()?.ok_or(Error::Rejected(
+        let need = owner.read()?.need()?.ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DestructionResourceNeedAbsent,
             ),
@@ -351,7 +351,7 @@ pub(super) fn destroy(
             )?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -368,7 +368,7 @@ pub(super) fn destroy(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::DestructionOwnerAbsent,
                 )))?
                 .destruction_mut()?

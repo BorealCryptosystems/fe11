@@ -35,14 +35,14 @@ pub(super) fn prepare(
     let metadata = GetId::allocation_bytes()
         .checked_add(std::mem::size_of::<RestoreTransfer>() - std::mem::size_of::<GetId>())
         .and_then(|n| n.checked_add(std::mem::size_of::<DetachedOperation>()))
-        .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+        .ok_or(Error::rejected(crate::RejectionReason::Restoration(
             crate::RestorationRejection::TransferStorageAccounting,
         )))?;
     let total = |preview: usize, record: usize| {
         metadata
             .checked_add(preview)
             .and_then(|n| n.checked_add(record))
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::TransferStorageAccounting,
             )))
     };

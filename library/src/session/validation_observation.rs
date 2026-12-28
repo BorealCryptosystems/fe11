@@ -17,9 +17,10 @@ impl Session {
     /// validation capture when that correlation is required. Native asynchronous
     /// sessions retain their separate dispatch rules.
     pub fn validation_flags(&self, flags_type: u64) -> Result<u64> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.check_synchronous_dispatch()?;
         let flags_type = CK_SESSION_VALIDATION_FLAGS_TYPE::try_from(flags_type).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ValidationFlagsTypeConversion,
             ))
         })?;
@@ -29,7 +30,7 @@ impl Session {
             .native
             .asynchronous
             .and_then(|functions| functions.validation)
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CGetSessionValidationFlagsUnavailable,
             )))?;
         let mut frame = NativeFrame::session(access, data)?;

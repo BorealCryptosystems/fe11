@@ -3,12 +3,12 @@
   "recipe": "openssl-full",
   "cases": {
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.init": {
-      "definition": "8c9c828ce645b84c514b1bcea74fab135bd292759eadccebffe9f423c801406a",
+      "definition": "6853760006e0d954b66dbaebb3b43b6f272f293bf48f43167753485a529dc0c1",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -18,12 +18,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.poll": {
-      "definition": "dad4f3b5c6b2c65aa3d81c8282f6b305f7f555c0f76a662f1390d6715d8fd1dc",
+      "definition": "e5f133afec83c4a3c2e9aa7915c0a7484d9a655b7db17270e4bd7ec2e132613b",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -33,12 +33,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.logout": {
-      "definition": "61b63be462d1b54bfe35113f3b721034b9c76c4432f5c5d0de45ff9991ff91e2",
+      "definition": "645cbc4fc2f40c911514562de65c723323d48f8c1badc353cc0c1266e828e18d",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -48,12 +48,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.close": {
-      "definition": "7489d911bc914cf348e4ac0311a3c1fed868cead845e3eeff8119dff04f1d2e9",
+      "definition": "8ec89107755cd9594e97973352af4a79ca94b7e8bcb0fb611f2bc4cc8de761f2",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -63,12 +63,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.capture": {
-      "definition": "e31798380f1a59ce2a3a7068b4c14440662faceacbd07f5c3f917d66f8b2f4e0",
+      "definition": "ef928cc6a3284bb7633cfc7c9982a50af0eaa2e88b34e2bf5a297d1885ef0dbb",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -78,10 +78,10 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.cancel": {
-      "definition": "71ffb8f459fcec928827196379ad8273844ed54c1f256d5e48115f1ca235ae64",
+      "definition": "540e673b7f32d8918f72e9c84c0492462db84fb39bca06cc988298bc0e322b94",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Standard32"
       ],
@@ -89,10 +89,10 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.cancel.legacy240": {
-      "definition": "20d05007a852a88b3aa2afa3511f5d532686d51f803a86c8f221fd4907f93879",
+      "definition": "423ca3d0824a782c31a925643ff620765d0718882954149266d30044fac49f2b",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.db.Legacy240",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.db.Legacy240"
       ],
@@ -100,12 +100,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CREATED_UNCLAIMED.drop_ticket": {
-      "definition": "3ab7e17e8bc5b17fa9fd0edc06ad8fc32063f0c777f7e955ffd6285667e232be",
+      "definition": "66257aed6bc7da1dcae31687af8d5e9998ea225b7d32fc900c787834e51da036",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -115,12 +115,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.init": {
-      "definition": "7f794d78e2f1515b723916467cbd134e3ed95f2892836dc6144d691fd744b1f2",
+      "definition": "c9d7ead7092b6daf74608a1cec3de8369e1bd8f252e5fcdd35959565fb914f18",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -130,12 +130,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.poll": {
-      "definition": "313a2d2a9e1498e7b2d1d54a84b94373478a2a3fd862ca07be27edcd649f1162",
+      "definition": "a6bc641e9cbd621e4da5cdf4bdb2b36707120a8968d51034c12440ff8ccc8f69",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -145,12 +145,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.logout": {
-      "definition": "420b211083c075d0cf5712c910e32d1472e3bf0f084a5fbf0fdf4ca37f70ebed",
+      "definition": "5121d47ca2e22bf04776ace98803e70a0179fecb610f9756e78da3c70076a507",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -160,12 +160,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.close": {
-      "definition": "d350cfb9586bc976374b8b8b5664ad324cd552220f033c9f294df71fe69c3216",
+      "definition": "b250778daeee543fab20a0fdf9b840266492d0d65af8da3e7cd752615aa8de73",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -175,12 +175,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.capture": {
-      "definition": "c7b5dd2c3eeea40639fbe99a9b76b3b1e504323f317bd62788fb498e3963fbd4",
+      "definition": "ed5d7985e34715ac4eb41148508ecc374773e919d6a38502bd9c6bddb139ba1c",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -190,10 +190,10 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.cancel": {
-      "definition": "d8d51a059ced3435c14ed4950f5c8fceb12863b26d9403ae7f6bf035f0e03a95",
+      "definition": "b5062d35a5984ab4af7714dec01119dbce9fe777360c2a1e46700170925ea3b4",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Standard32"
       ],
@@ -201,10 +201,10 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.cancel.legacy240": {
-      "definition": "4d71f3e7f928e27eebea968727055d0d9608be3843122167096a41bf4f69c999",
+      "definition": "e63daf1891ce1d576fc149b67f6ec9c0b23e45aa1a14855d6e154a63408dcab2",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.db.Legacy240",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.db.Legacy240"
       ],
@@ -212,12 +212,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "generation.cross.typed_generate_montgomery_key.CONSUMED.drop_ticket": {
-      "definition": "8e36886e777d406e10eff9d91f1f5a7b7f60d1f7d84f50b243d75c42e2945a8f",
+      "definition": "ddf120885679552877a8b0f80d412f5fad587971d6fcbddda9a4447f965eb145",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",
@@ -227,12 +227,12 @@
       "reason": "The pinned recipe does not implement Montgomery pair generation. A refused ticket cannot establish a created or consumed pair; refused-ticket scenarios remain selected."
     },
     "configuration.permissions.umask-deny": {
-      "definition": "c438dfae8417594e1dc10c4b5937aafd018beae0bba11938f1df05c12f7bb950",
+      "definition": "ba7198d4663b13e64399e4ed704876e476fdd02c667c88fdfaa3e9a3cdd15b84",
       "contexts": [
-        "linux.1.81.0.openssl-full.file.Legacy240",
-        "linux.1.81.0.openssl-full.file.Standard32",
-        "linux.1.81.0.openssl-full.db.Legacy240",
-        "linux.1.81.0.openssl-full.db.Standard32",
+        "linux.1.87.0.openssl-full.file.Legacy240",
+        "linux.1.87.0.openssl-full.file.Standard32",
+        "linux.1.87.0.openssl-full.db.Legacy240",
+        "linux.1.87.0.openssl-full.db.Standard32",
         "linux.1.100.0.openssl-full.file.Legacy240",
         "linux.1.100.0.openssl-full.file.Standard32",
         "linux.1.100.0.openssl-full.db.Legacy240",

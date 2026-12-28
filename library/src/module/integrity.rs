@@ -56,7 +56,7 @@ impl ModuleIntegrity {
             on_mismatch: ModuleDigestMismatch::Refuse,
         } = &self;
         if *expected != observed {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ModuleConfiguration(
                     crate::ModuleConfigurationRejection::ModuleDigestMismatch,
                 ),

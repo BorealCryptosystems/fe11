@@ -20,7 +20,7 @@ pub(super) struct Bound {
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::CheckpointCapture(
+        Error::rejected(crate::RejectionReason::CheckpointCapture(
             crate::CheckpointCaptureRejection::SnapshotFragmentAllocation,
         ))
     })?;
@@ -30,7 +30,7 @@ impl Storage {
     pub(super) fn temporary_bytes(count: usize) -> Result<usize> {
         count
             .checked_mul(std::mem::size_of::<UnboundBuffer>())
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
             )))
     }
@@ -60,28 +60,28 @@ impl Storage {
         let mut parts = reserve(count)?;
         for size in sizes {
             if parts.len() == count {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::SnapshotInputCountChanged,
                 )));
             }
             parts.push(UnboundBuffer::allocate(size?)?);
         }
         if parts.len() != count {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotInputCountChanged,
             )));
         }
         let mut owned_fragments = reserve(fragment_count)?;
         for length in fragments {
             if owned_fragments.len() == fragment_count {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::SnapshotFragmentCountChanged,
                 )));
             }
             owned_fragments.push(length?);
         }
         if owned_fragments.len() != fragment_count {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotFragmentCountChanged,
             )));
         }
@@ -96,7 +96,7 @@ impl Storage {
         self.destination
             .capacity()
             .checked_mul(std::mem::size_of::<Buffer>())
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
             )))
     }
@@ -107,17 +107,17 @@ impl Storage {
             .fragments
             .capacity()
             .checked_mul(std::mem::size_of::<usize>())
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
             )))?;
         let mut total = Self::temporary_bytes(self.parts.capacity())?
             .checked_add(fragments)
             .and_then(|n| n.checked_add(self.output.allocated()))
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
             )))?;
         for part in &self.parts {
-            total = total.checked_add(part.allocated()).ok_or(Error::Rejected(
+            total = total.checked_add(part.allocated()).ok_or(Error::rejected(
                 crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                 ),

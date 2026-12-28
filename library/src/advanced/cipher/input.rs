@@ -47,7 +47,7 @@ impl InputBuffers {
             .and_then(|n| n.checked_add(std::mem::size_of::<Buffer>()))
             .and_then(|n| n.checked_add(std::mem::size_of::<usize>()))
             .and_then(|n| n.checked_add(super::retirement::Storage::required_bytes(1, true).ok()?))
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherInputStorageAccounting,
             )))?;
         loop {
@@ -70,13 +70,13 @@ impl InputBuffers {
             let retirement = super::retirement::Storage::allocate(1, true)?;
             let mut inputs = Vec::<Buffer>::new();
             inputs.try_reserve_exact(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::CipherContinuation(
+                Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherInputMetadataAllocation,
                 ))
             })?;
             let mut lengths = Vec::<usize>::new();
             lengths.try_reserve_exact(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::CipherContinuation(
+                Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherInputLayoutAllocation,
                 ))
             })?;
@@ -98,7 +98,7 @@ impl InputBuffers {
                             .checked_mul(std::mem::size_of::<usize>())?,
                     )
                 })
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherInputStorageAccounting,
                 )))?;
             if actual > required {
@@ -132,7 +132,7 @@ impl InputBuffers {
 
 fn check_owner(operation: &Operation, session: &Session, id: u64, ready: bool) -> Result<()> {
     if operation.id != id {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::StaleCipherTicket,
         )));
     }
@@ -145,12 +145,12 @@ fn check_owner(operation: &Operation, session: &Session, id: u64, ready: bool) -
         || operation.continuation_status.is_frozen()
         || operation.validation_pending()
     {
-        return Err(Error::Busy(crate::BusyReason::CipherContinuation(
+        return Err(Error::busy(crate::BusyReason::CipherContinuation(
             crate::CipherContinuationBusy::CipherControlInProgress,
         )));
     }
     let OperationBody::Cipher(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::CipherTicketRequired,
         )));
     };
@@ -165,7 +165,7 @@ fn check_owner(operation: &Operation, session: &Session, id: u64, ready: bool) -
                 Stage::Final | Stage::Query(super::OutputStep::Final)
             ) || !body.frame.inputs.is_empty())
     {
-        return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+        return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherIsNotReadyForAnotherInput,
         )));
     }
@@ -174,7 +174,7 @@ fn check_owner(operation: &Operation, session: &Session, id: u64, ready: bool) -
 
 fn ticket_owner(session: &Session, ticket: &OperationTicket) -> Result<()> {
     if !Arc::ptr_eq(&session.inner, &ticket.owner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedCipherTicket,
         )));
     }
@@ -243,7 +243,7 @@ fn submit(
                 .inputs
                 .capacity()
                 .checked_mul(std::mem::size_of::<Buffer>())
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherInputMetadataAccounting,
                 )))?;
             displaced_credit = body.frame._credit.split(old_capacity)?;
@@ -293,7 +293,7 @@ fn submit(
         match InputBuffers::prepare(diagnostics.budget(), bytes, || {
             preparation::context(session)?;
             if waiting.changed() {
-                return Err(Error::Busy(crate::BusyReason::CipherContinuation(
+                return Err(Error::busy(crate::BusyReason::CipherContinuation(
                     crate::CipherContinuationBusy::CipherControlChanged,
                 )));
             }
@@ -363,12 +363,12 @@ fn take_output(session: &Session, ticket: &OperationTicket) -> Result<CipherStre
     };
     let decrypting = body.frame.direction.decrypts();
     if decrypting && super::parameters::is_aead(body.frame.parameters.kind() as u64) {
-        return Err(Error::Busy(crate::BusyReason::CipherContinuation(
+        return Err(Error::busy(crate::BusyReason::CipherContinuation(
             crate::CipherContinuationBusy::AeadPlaintextAwaitsSuccessfulFinal,
         )));
     }
     let next = body.input.delivered(body.used)?;
-    let output = body.frame.output.as_mut().ok_or(Error::Rejected(
+    let output = body.frame.output.as_mut().ok_or(Error::rejected(
         crate::RejectionReason::CipherContinuation(
             crate::CipherContinuationRejection::CipherOutputAlreadyTransferred,
         ),
@@ -420,6 +420,7 @@ impl Session {
         parameters: CipherParameters,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             self,
@@ -439,6 +440,7 @@ impl Session {
         parameters: CipherParameters,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             self,
@@ -461,10 +463,11 @@ impl Session {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = poll::PollDiagnostics::default();
-        submit(
+        (submit(
             self,
             ticket,
             bytes,
@@ -472,17 +475,20 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Explicitly close input and invoke Final once capacity is available.
     pub fn finish_cipher_stream(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retired_owner = None;
-        finish(self, ticket, OperationPacing::Eager, &mut retired_owner)
+        (finish(self, ticket, OperationPacing::Eager, &mut retired_owner))
+            .map(crate::owners::deliver)
     }
     /// Transfer established intermediate output exactly once. The final result
     /// subsequently contains only the tail not already transferred by this call.
     pub fn take_cipher_stream_output(&self, ticket: &OperationTicket) -> Result<CipherStreamChunk> {
-        take_output(self, ticket)
+        (take_output(self, ticket)).map(crate::owners::deliver)
     }
 }
 
@@ -494,6 +500,7 @@ impl AdvancedSession {
         parameters: CipherParameters,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             &self.session,
@@ -512,6 +519,7 @@ impl AdvancedSession {
         parameters: CipherParameters,
         output: CipherOutputPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
             &self.session,
@@ -533,10 +541,11 @@ impl AdvancedSession {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = poll::PollDiagnostics::default();
-        submit(
+        (submit(
             &self.session,
             ticket,
             bytes,
@@ -544,17 +553,19 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Close input with the selected pacing, including any validation read.
     /// Ordinary polling never closes an open stream.
     pub fn finish_cipher_stream(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired_owner = None;
-        finish(&self.session, ticket, self.pacing, &mut retired_owner)
+        (finish(&self.session, ticket, self.pacing, &mut retired_owner)).map(crate::owners::deliver)
     }
     /// Transfer established bytes, preserving authentication and delivery rules.
     pub fn take_cipher_stream_output(&self, ticket: &OperationTicket) -> Result<CipherStreamChunk> {
-        take_output(&self.session, ticket)
+        (take_output(&self.session, ticket)).map(crate::owners::deliver)
     }
 }
 
@@ -562,7 +573,7 @@ impl OperationTicket {
     /// Read stream closure and established counters without a native call.
     pub fn cipher_progress(&self) -> Result<(StreamInputStatus, StreamProgress)> {
         if self.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ConsumedCipherTicket,
             )));
         }
@@ -576,15 +587,19 @@ impl OperationTicket {
         )?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleCipherTicket,
             )));
         }
         let OperationBody::Cipher(body) = &operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::CipherTicketRequired,
             )));
         };
         Ok((body.input.status, body.input.progress))
     }
 }
+
+crate::owners::identify_by!(CipherStreamChunk, bytes);
+
+crate::owners::delivers!(CipherStreamChunk, bytes);

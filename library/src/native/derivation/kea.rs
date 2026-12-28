@@ -81,7 +81,7 @@ impl KeaStorage {
             .checked_add(a)
             .and_then(|n| n.checked_add(b))
             .and_then(|n| n.checked_add(peer))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeaParameterAccounting,
             )))
     }
@@ -103,7 +103,7 @@ impl Kea {
 
     pub(crate) fn allocation_bytes(request: &KeaRequest<'_>) -> Result<usize> {
         if request.random_a.len() != request.random_b.len() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeaSharedRandomLength,
             )));
         }
@@ -117,7 +117,7 @@ impl Kea {
             bytes = len
                 .checked_mul(2)
                 .and_then(|n| bytes.checked_add(n))
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::KeaParameterAccounting,
                 )))?;
         }
@@ -231,19 +231,19 @@ impl Kea {
         cleanup: Option<&mut crate::error::CleanupStorage>,
     ) -> Result<Completed> {
         let call = MutationCall::Derive;
-        let native = access.native.table.C_DeriveKey.ok_or(Error::Rejected(
+        let native = access.native.table.C_DeriveKey.ok_or(Error::rejected(
             crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             ),
         ))?;
         let creating = self.phase.creates();
         if creating != has_creation {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeaCreationScope,
             )));
         }
         if creating && cleanup.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeaCreationDiagnosticsAbsent,
             )));
         }
@@ -326,7 +326,7 @@ impl Kea {
         if !unchanged {
             let cause = diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeDerivation(
+                Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::KeaNativeInputMutation,
                 )),
             );
@@ -351,7 +351,7 @@ impl Kea {
                 let cleanup = cleanup.expect("creation diagnostics checked before dispatch");
                 if data.handle == base {
                     drop(aliases.arm());
-                    return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+                    return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                         crate::RejectionReason::NativeDerivation(
                             crate::NativeDerivationRejection::KeaOutputAliasesSource,
                         ),
@@ -394,7 +394,7 @@ impl Completed {
         CompletionDiagnostic,
     )> {
         let Effect::Key(effect) = self.effect else {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeaCreationPhase,
             )));
         };

@@ -142,9 +142,10 @@ pub fn missing(
         id: symmetric::ID.to_vec(),
     });
     match result {
-        Err(Error::Rejected(RejectionReason::ObjectSearch(
-            ObjectSearchRejection::SelectedSearchResultAbsent,
-        ))) => Ok(()),
+        Err(Error::Rejected(
+            RejectionReason::ObjectSearch(ObjectSearchRejection::SelectedSearchResultAbsent),
+            _,
+        )) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("absent_rsa_selection_succeeded")),
     }

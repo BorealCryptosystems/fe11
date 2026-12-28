@@ -96,7 +96,7 @@ impl SingleKeyCase for Case {
                 SymmetricParametersRejection::ClassicAeadTagLength
             };
             return match result {
-                Err(Error::Rejected(RejectionReason::SymmetricParameters(actual)))
+                Err(Error::Rejected(RejectionReason::SymmetricParameters(actual), _))
                     if actual == expected =>
                 {
                     Ok(())

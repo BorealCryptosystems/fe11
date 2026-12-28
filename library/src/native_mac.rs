@@ -388,7 +388,7 @@ pub enum NativeMacParameters<'a> {
 }
 fn native_scalar(value: u64) -> Result<CK_ULONG> {
     CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeMac(
+        Error::rejected(crate::RejectionReason::NativeMac(
             crate::NativeMacRejection::MacParameterNativeScalarWidth,
         ))
     })
@@ -451,7 +451,7 @@ impl NativeMacParameters<'_> {
             Self::AesGmac { tag_bits, .. } => tag_bits.div_ceil(8),
         };
         usize::try_from(bytes).map(Some).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeMac(
+            Error::rejected(crate::RejectionReason::NativeMac(
                 crate::NativeMacRejection::MacOutputLengthRepresentation,
             ))
         })
@@ -645,3 +645,7 @@ pub(crate) fn with_parameters<T>(
     }?;
     Ok(result)
 }
+
+crate::owners::identify_by!(NativeMac, bytes);
+
+crate::owners::delivers!(NativeMac, bytes);

@@ -160,7 +160,7 @@ pub(in crate::advanced) fn total(parts: &[usize]) -> Result<usize> {
     parts
         .iter()
         .try_fold(0usize, |total, bytes| total.checked_add(*bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+        .ok_or(Error::rejected(crate::RejectionReason::Restoration(
             crate::RestorationRejection::TransferStorageAccounting,
         )))
 }

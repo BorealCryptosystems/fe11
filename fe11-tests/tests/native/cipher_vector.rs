@@ -226,9 +226,12 @@ fn check_boundary<W: Write>(
         (
             Boundary::CounterWidth,
             Err(Failure::Product(
-                error @ Error::Rejected(RejectionReason::SymmetricParameters(
-                    SymmetricParametersRejection::AesCtrCounterWidth,
-                )),
+                error @ Error::Rejected(
+                    RejectionReason::SymmetricParameters(
+                        SymmetricParametersRejection::AesCtrCounterWidth,
+                    ),
+                    _,
+                ),
             )),
         ) => Some(error),
         (

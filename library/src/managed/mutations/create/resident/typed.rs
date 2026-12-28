@@ -19,7 +19,7 @@ pub(crate) fn create<'a>(
         crate::session::ReferenceMode::Synchronous,
         epoch,
         |state| {
-            state.native.table.C_CreateObject.ok_or(Error::Rejected(
+            state.native.table.C_CreateObject.ok_or(Error::rejected(
                 crate::RejectionReason::PublicVerification(
                     crate::PublicVerificationRejection::CCreateObjectUnavailable,
                 ),
@@ -33,7 +33,7 @@ pub(crate) fn create<'a>(
     let fixed = Initial::fixed_bytes()?
         .checked_add(ObjectCreation::typed_frame_bytes())
         .and_then(|bytes| bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::CreationStorageSize,
         )))?;
     let observation_bytes = Initial::requested(
@@ -46,7 +46,7 @@ pub(crate) fn create<'a>(
     let mut required = fixed
         .checked_add(plan.prepared_allocation_bytes()?)
         .and_then(|bytes| bytes.checked_add(observation_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::CreationStorageSize,
         )))?;
     let (((diagnostic, call, observations, registry, permit, prepaid), reservation), access) =
@@ -57,7 +57,7 @@ pub(crate) fn create<'a>(
             progress,
             |overhead, current| loop {
                 context(session, Some(epoch), epoch)?;
-                let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -65,7 +65,7 @@ pub(crate) fn create<'a>(
                 let group = reference.managed_with_observation_storage(1, admitted, || {
                     context(session, Some(epoch), epoch)?;
                     if !current()? {
-                        return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+                        return Err(Error::busy(crate::BusyReason::ObjectCreation(
                             crate::ObjectCreationBusy::TypedObjectCreationPlanChanged,
                         )));
                     }
@@ -73,9 +73,12 @@ pub(crate) fn create<'a>(
                 });
                 let (permit, mut prepaid) = match group {
                     Ok(group) => group,
-                    Err(Error::Busy(crate::BusyReason::ObjectCreation(
-                        crate::ObjectCreationBusy::TypedObjectCreationPlanChanged,
-                    ))) => return Ok(None),
+                    Err(Error::Busy(
+                        crate::BusyReason::ObjectCreation(
+                            crate::ObjectCreationBusy::TypedObjectCreationPlanChanged,
+                        ),
+                        _,
+                    )) => return Ok(None),
                     Err(error) => return Err(error),
                 };
                 let template = plan.allocate()?;
@@ -91,10 +94,10 @@ pub(crate) fn create<'a>(
                 let actual = fixed
                     .checked_add(template_bytes)
                     .and_then(|bytes| bytes.checked_add(observation_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreationStorageSize,
                     )))?;
-                let actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+                let actual = actual.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -102,7 +105,7 @@ pub(crate) fn create<'a>(
                 if actual > admitted {
                     drop((template, observations));
                     drop((prepaid, permit));
-                    required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                    required = actual.checked_sub(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                         ),

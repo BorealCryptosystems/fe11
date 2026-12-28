@@ -45,7 +45,7 @@ impl Pending {
             AeadStep::StreamUpdate(index) => Call::StreamUpdate(index),
             AeadStep::StreamLast(index) => Call::StreamLast(index),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadOutputCallAbsent,
                 )))
             }
@@ -68,7 +68,7 @@ impl Pending {
 
     pub(super) fn batch_record(self) -> Result<crate::advanced::record::aead_batch::Output> {
         if !matches!(self.call, Call::Single(_) | Call::Next(_, _)) {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::QueuedAeadCapacityCall,
             )));
         }
@@ -138,11 +138,11 @@ impl AeadMessageOperation {
     ) -> Result<(CipherBufferRequest, usize)> {
         let request =
             self.buffer_request()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadIsNotWaitingForStorage,
                 )))?;
         if self.pending() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadOutputStillReferencedByPendingCall,
             )));
         }
@@ -152,21 +152,21 @@ impl AeadMessageOperation {
             unreachable!("checked AEAD output request")
         };
         let frame = &self.frames[pending.index()];
-        let total = frame.used.checked_add(capacity).ok_or(Error::Rejected(
+        let total = frame.used.checked_add(capacity).ok_or(Error::rejected(
             crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadOutputCapacityOverflow,
             ),
         ))?;
         self.outputs
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadOutputsAbsent,
             )))?
             .entries[pending.index()]
         .bytes
         .as_slice()
         .get(..frame.used)
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadRetainedOutputRange,
         )))?;
         Ok((request, total))
@@ -181,7 +181,7 @@ impl AeadMessageOperation {
     ) -> Result<Option<Buffer>> {
         let (_, total) = self.output_preparation(capacity)?;
         if replacement.capacity() != total || replacement.as_slice().len() != total {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadPreparedOutputWidth,
             )));
         }

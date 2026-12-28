@@ -35,6 +35,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
           python3 -B ci/scripts/candidate_inputs.py
+          python3 -B ci/scripts/test_compare_packages.py -v
           python3 -B fe11-tests/tests/driver/fixture_archive.py check
           python3 -B ci/scripts/candidate_matrix.py
           test -z "$(git status --porcelain)"
@@ -48,10 +49,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: build-linux-msrv, os: ubuntu-24.04, rust: '1.81.0', python: python3 }
-          - { name: build-linux-current, os: ubuntu-24.04, rust: '1.100.0', python: python3 }
-          - { name: build-windows-msrv, os: windows-2022, rust: '1.81.0', python: python }
-          - { name: build-windows-current, os: windows-2022, rust: '1.100.0', python: python }
+          - { name: build-linux-msrv, os: ubuntu-24.04, rust: '1.87.0', python: python3 }
+          - { name: build-linux-comparison, os: ubuntu-24.04, rust: '1.100.0', python: python3 }
+          - { name: build-linux-current, os: ubuntu-24.04, rust: '1.101.0', python: python3 }
+          - { name: build-windows-msrv, os: windows-2022, rust: '1.87.0', python: python }
+          - { name: build-windows-comparison, os: windows-2022, rust: '1.100.0', python: python }
+          - { name: build-windows-current, os: windows-2022, rust: '1.101.0', python: python }
     env:
       FE11_EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       FE11_BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
@@ -142,6 +145,36 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  token-contracts:
+    needs: [build, runtime]
+    name: Packaged diagnostics and key binding
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: native-kit-1.101.0
+          path: ${{ runner.temp }}/native-kit
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: native-runtime
+          path: ${{ runner.temp }}/native-runtime
+      - name: Run each named contract on a disposable token
+        run: |
+          (cd "$RUNNER_TEMP/native-runtime" && sha256sum --check SHA256SUMS)
+          python3 -B ci/scripts/token_contracts.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: token-contracts
+          path: ${{ runner.temp }}/token-contracts.json
+          retention-days: 90
+          if-no-files-found: error
+
   softhsm:
     needs: [build, runtime]
     name: SoftHSM ${{ matrix.rust }} ${{ matrix.backend }} ${{ matrix.interface }} ${{ matrix.shard }}
@@ -187,7 +220,7 @@ jobs:
   acceptance:
     name: Reconcile native coverage
     if: ${{ always() && !inputs.build_only }}
-    needs: softhsm
+    needs: [softhsm, token-contracts]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -202,12 +235,14 @@ jobs:
       - name: Reconcile every declared coordinate
         if: always()
         env:
+          TOKEN_JOB_RESULT: ${{ needs.token-contracts.result }}
           NATIVE_JOB_RESULT: ${{ needs.softhsm.result }}
         run: |
           mkdir -p "$RUNNER_TEMP/reports"
           python3 -B fe11-tests/tests/driver/fixture_archive.py unpack
           python3 -B ci/scripts/native_matrix.py reconcile --root "$RUNNER_TEMP/reports" --package fe11-tests
           test "$NATIVE_JOB_RESULT" = success
+          test "$TOKEN_JOB_RESULT" = success
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

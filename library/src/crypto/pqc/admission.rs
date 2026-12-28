@@ -30,7 +30,6 @@ pub(super) fn templates_as<T: crate::attributes::TemplateSink>(
     (public, private)
 }
 
-
 impl Session {
     /// Generate a native PQC pair with explicit public/private mechanism policies,
     /// private-key protection and public visibility.
@@ -47,6 +46,7 @@ impl Session {
         protection: crate::CurrentKeyProtection,
         public_visibility: crate::ObjectVisibility,
     ) -> Result<crate::CreatedObjects<PqcKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.generate_pqc_key_pair_selected(
             spec,
             public_policy,
@@ -76,22 +76,23 @@ impl Session {
         crate::advanced::pqc_pair_synchronous(self, prepared, true, &mut diagnostics)
     }
 
-    /// Readmit one existing generated pair by class/ID and independently supplied
-    /// canonical SPKI. Possession and property observations follow the caller selections;
-    /// an absent or inconclusive witness does not attest private correspondence.
+    /// Select by class and ID. The supplied SPKI selects the parameter set.
+    /// Public bytes come from CKA_VALUE. Selection neither compares these bytes
+    /// to the supplied key nor establishes private correspondence.
     pub fn find_pqc_key_pair(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
 
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<PqcKeyPair> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.find_pqc_key_pair_selected(
             id,
-            expected_spki,
+            parameter_spki,
             public_policy,
             private_policy,
             public_admission,
@@ -102,7 +103,7 @@ impl Session {
     fn find_pqc_key_pair_selected(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
 
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
@@ -112,7 +113,7 @@ impl Session {
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::pqc::PqcOwnerPlan::selected(
             id,
-            expected_spki,
+            parameter_spki,
             public_policy,
             private_policy,
             public_admission,

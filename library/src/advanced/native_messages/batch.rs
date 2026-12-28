@@ -106,7 +106,7 @@ pub(crate) fn execute(
     OwnedGraph::recipe_bytes(request.parameters.recipe())?;
     bounds::ck_length(capacity)?;
     bounds::ck_length(signature.len())?;
-    let count = updates.len().checked_add(1).ok_or(Error::Rejected(
+    let count = updates.len().checked_add(1).ok_or(Error::rejected(
         crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::MessagePartCountOverflow,
         ),
@@ -127,7 +127,7 @@ pub(crate) fn execute(
     {
         parameters.contract.check(&session.inner, operation)?;
         if parameters.contract.native_mechanism() != request.contract.native_mechanism() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::MessageParameterMechanismMismatch,
             )));
         }
@@ -256,7 +256,7 @@ pub(crate) fn execute(
                 OperationProgress::NativeMessages(result) => {
                     NativeMessageResult::from_messages(result)
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                _ => Err(Error::rejected(crate::RejectionReason::NativeMessages(
                     crate::NativeMessagesRejection::GenericMessageFacadeIncomplete,
                 ))),
             });
@@ -308,7 +308,7 @@ fn ready(progress: OperationProgress, _mutates: bool) -> Result<()> {
         OperationProgress::SignatureBufferRequired(request) => {
             Err(Error::SignatureBufferRequired(request))
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        _ => Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageInputBoundaryNotEstablished,
         ))),
     }
@@ -322,19 +322,19 @@ fn verification_refusal(
 ) -> Result<Option<Error>> {
     let operation = held.lock().map_err(|_| Error::Poisoned)?;
     if operation.id != id {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::StaleGenericMessageTicket,
         )));
     }
     let OperationBody::NativeMessages(body) = &operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageTicketRequired,
         )));
     };
     let message =
         body.messages
             .first()
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageResultAbsent,
             )))?;
     Ok(match message.output {
@@ -359,23 +359,23 @@ fn park_ticket(
     held: &Arc<crate::advanced::ledger::OperationCell>,
 ) -> Result<()> {
     if ticket.id == 0 || ticket.uid != session.uid || !Arc::ptr_eq(&ticket.owner, &session.inner) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::ForeignOrConsumedGenericMessageTicket,
         )));
     }
     let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
     if operation.id != ticket.id {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::StaleGenericMessageTicket,
         )));
     }
     let OperationBody::NativeMessages(body) = &mut operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageTicketRequired,
         )));
     };
     if body.observer != Observer::Ticket {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageTicketAlreadyTransferred,
         )));
     }
@@ -395,12 +395,12 @@ pub(super) fn take_ticket(session: &Session) -> Result<OperationTicket> {
     let held = state.operations.get(session.uid)?;
     let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
     let OperationBody::NativeMessages(body) = &mut operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageTicketRequired,
         )));
     };
     if body.observer != Observer::Session {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::GenericMessageContinuationTicketUnavailable,
         )));
     }

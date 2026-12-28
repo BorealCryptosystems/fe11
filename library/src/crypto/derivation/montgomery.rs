@@ -49,7 +49,7 @@ impl MontgomeryDomain {
             Self::X25519 => Ok(ObjectIdentifier::new_unwrap("1.3.101.110")),
             Self::X448 => Ok(ObjectIdentifier::new_unwrap("1.3.101.111")),
             Self::Curve25519 | Self::Curve448 => {
-                Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::Rfc7748NamedDomainHasNoImplicitRfc8410Conversion,
                 )))
             }
@@ -72,7 +72,7 @@ impl MontgomeryPublicKey {
         bytes
             .try_reserve_exact(domain.public_key_length())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyDerivation(
+                Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::MontgomeryPublicAllocation,
                 ))
             })?;
@@ -82,7 +82,7 @@ impl MontgomeryPublicKey {
 
     pub(super) fn observe_native(&mut self, bytes: &[u8]) -> Result<()> {
         if bytes.len() != self.domain.public_key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomeryPublicCoordinateWidth,
             )));
         }
@@ -94,13 +94,13 @@ impl MontgomeryPublicKey {
     /// This does not attest the peer, its private key, or an agreement result.
     pub fn from_native(domain: MontgomeryDomain, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != domain.public_key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomeryPublicCoordinateWidth,
             )));
         }
         let mut owned = Vec::new();
         owned.try_reserve_exact(bytes.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomeryPublicAllocation,
             ))
         })?;
@@ -114,12 +114,12 @@ impl MontgomeryPublicKey {
     /// The result selects X25519 or X448, never an RFC7748 curve-name variant.
     pub fn from_spki(encoded: &[u8]) -> Result<Self> {
         let spki = SubjectPublicKeyInfoRef::from_der(encoded).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomerySpkiDer,
             ))
         })?;
         if spki.algorithm.parameters.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomerySpkiParametersMustBeAbsent,
             )));
         }
@@ -127,19 +127,19 @@ impl MontgomeryPublicKey {
             oid if oid == MontgomeryDomain::X25519.spki_oid()? => MontgomeryDomain::X25519,
             oid if oid == MontgomeryDomain::X448.spki_oid()? => MontgomeryDomain::X448,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::MontgomerySpkiAlgorithm,
                 )))
             }
         };
-        let bytes = spki.subject_public_key.as_bytes().ok_or(Error::Rejected(
+        let bytes = spki.subject_public_key.as_bytes().ok_or(Error::rejected(
             crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomerySpkiUnusedBits,
             ),
         ))?;
         let key = Self::from_native(domain, bytes)?;
         if key.to_spki()? != encoded {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomerySpkiNoncanonical,
             )));
         }
@@ -154,14 +154,14 @@ impl MontgomeryPublicKey {
                 parameters: None,
             },
             subject_public_key: BitStringRef::from_bytes(&self.bytes).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyDerivation(
+                Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::MontgomeryPublicBitString,
                 ))
             })?,
         }
         .to_der()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomerySpkiEncoding,
             ))
         })
@@ -206,6 +206,7 @@ pub struct MontgomeryKeySpec {
 }
 /// Opaque native Montgomery private key with caller-requested native observations.
 pub struct MontgomeryKey {
+    pub(super) evidence: crate::KeyEvidence,
     pub(super) managed: ManagedObjectRef,
     pub(super) spec: MontgomeryKeySpec,
     pub(super) protection: BaseProtection,
@@ -213,6 +214,10 @@ pub struct MontgomeryKey {
     pub(super) mechanism_report: crate::MechanismObservationReport,
 }
 impl MontgomeryKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Administrative alias; mutations revoke cryptographic aliases.
     pub fn managed(&self) -> &ManagedObjectRef {
         &self.managed
@@ -235,9 +240,33 @@ impl MontgomeryKey {
 /// Association is generation provenance, not an additional private-key proof.
 pub struct MontgomeryKeyPair {
     /// Opaque native private key.
-    pub private: MontgomeryKey,
+    pub(crate) private: MontgomeryKey,
     /// Administrative public reference.
-    pub public: ManagedObjectRef,
+    pub(crate) public: ManagedObjectRef,
     /// Public coordinate and its exact parameter representation.
-    pub public_key: MontgomeryPublicKey,
+    pub(crate) public_key: MontgomeryPublicKey,
 }
+impl MontgomeryKeyPair {
+    /// Borrow the private object.
+    pub fn private(&self) -> &MontgomeryKey {
+        &self.private
+    }
+    /// Borrow the public object.
+    pub fn public(&self) -> &ManagedObjectRef {
+        &self.public
+    }
+    /// Borrow the public representation.
+    pub fn public_key(&self) -> &MontgomeryPublicKey {
+        &self.public_key
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().generated_pair()
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (MontgomeryKey, ManagedObjectRef, MontgomeryPublicKey) {
+        (self.private, self.public, self.public_key)
+    }
+}
+
+crate::owners::identify_by!(MontgomeryKey, managed);

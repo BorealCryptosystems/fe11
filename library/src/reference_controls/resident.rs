@@ -111,7 +111,7 @@ impl ReferenceOwner {
         handle: CK_OBJECT_HANDLE,
     ) -> Result<()> {
         if handle != self.handle {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceSourceChanged,
             )));
         }
@@ -146,7 +146,7 @@ impl ReferenceOwner {
                 Stage::NeedContent(_) if content_plan(&self.content).is_some() => return Ok(()),
                 Stage::Complete { .. } => return Ok(()),
                 Stage::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::ReferenceObservationStopped,
                     )))
                 }
@@ -176,7 +176,7 @@ impl ReferenceOwner {
                     let content =
                         std::mem::replace(&mut self.content, ContentObservation::NotRequested)
                             .observe_with(|_| {
-                                Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                                Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                                     crate::ObjectReferencesRejection::UnselectedReferenceContent,
                                 )))
                             })?;
@@ -197,7 +197,7 @@ impl ReferenceOwner {
                     Stage::Complete { observed, content }
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::ReferenceCompletionPhase,
                     )))
                 }
@@ -206,32 +206,32 @@ impl ReferenceOwner {
     }
     pub(crate) fn attach(&mut self, need: Need, candidate: Candidate) -> Result<()> {
         if self.need()? != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceContinuationChanged,
             )));
         }
         match (need, candidate) {
             (Need::Search(_), Candidate::Search(candidate)) => match &mut self.stage {
                 Stage::Search(search) => search.attach(candidate),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceSearchPhase,
                 ))),
             },
             (Need::MetadataValue(need), Candidate::MetadataValue(value)) => match &mut self.stage {
                 Stage::Metadata { read, .. } => read.attach(need, value),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceMetadataPhase,
                 ))),
             },
             (Need::Value(length), Candidate::Value(value)) => match &mut self.stage {
                 Stage::Value { read, .. } => read.attach(length, value),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceContentPhase,
                 ))),
             },
             (Need::Fingerprint(need), Candidate::Fingerprint(candidate)) => match &mut self.stage {
                 Stage::Fingerprint { read, .. } => read.attach(need, candidate),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceFingerprintPhase,
                 ))),
             },
@@ -292,7 +292,7 @@ impl ReferenceOwner {
                 self.stage = Stage::Fingerprint { observed, read };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceCandidateKind,
             ))),
         }
@@ -313,7 +313,7 @@ impl ReferenceOwner {
         access: &SessionAccess<'_>,
     ) -> Result<ObjectReferenceReport> {
         let Stage::Complete { observed, content } = self.stage else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceIncomplete,
             )));
         };

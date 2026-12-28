@@ -226,7 +226,7 @@ impl CaptureStorage {
         self.report
             .allocated_bytes()?
             .checked_add(Capture::control_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReportCapacityAccounting,
             )))
     }
@@ -258,7 +258,7 @@ impl Capture {
     pub(super) fn allocation_bytes(maximum: usize) -> Result<usize> {
         ReportStorage::allocation_bytes(maximum)?
             .checked_add(Self::control_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ValidationReportLength,
             )))
     }
@@ -286,31 +286,31 @@ impl Capture {
 
     pub(super) fn snapshot_capacity(&self) -> Result<usize> {
         if self.waiting() || self.observation.failed() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationIncomplete,
             )));
         }
         self.report
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationAlreadyPublished,
             )))?;
         Ok(self.maximum)
     }
     pub(super) fn copy_snapshot_from(&mut self, source: &Self) -> Result<()> {
         if self.maximum != source.snapshot_capacity()? || self.waiting() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationSnapshotShapeChanged,
             )));
         }
         let source = source.report.as_ref().expect("validated source report");
-        let target = self.report.as_mut().ok_or(Error::Rejected(
+        let target = self.report.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationAlreadyPublished,
             ),
         ))?;
         if source.observations.len() > target.observations.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationSnapshotCapacityChanged,
             )));
         }
@@ -330,11 +330,11 @@ impl Capture {
                     || capture.observation.pending()
                     || capture.observation.failed()
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::ValidationIncomplete,
                     )));
                 }
-                let report = capture.report.as_ref().ok_or(Error::Rejected(
+                let report = capture.report.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::ValidationAlreadyPublished,
                     ),
@@ -355,7 +355,7 @@ impl Capture {
         Ok(capture)
     }
     pub(super) fn restore_record(&mut self, record: &record::ValidationRecord<'_>) -> Result<()> {
-        let report = self.report.as_mut().ok_or(Error::Rejected(
+        let report = self.report.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationAlreadyPublished,
             ),
@@ -364,13 +364,13 @@ impl Capture {
             || !report.observations.is_empty()
             || self.observation.point().is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReconstructionShape,
             )));
         }
         for observation in record.iter() {
             if report.observations.len() == self.maximum {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::ValidationReportLength,
                 )));
             }
@@ -386,7 +386,7 @@ impl Capture {
                 .as_ref()
                 .map_or(true, |r| r.observations.len() >= self.maximum)
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationObservationSequence,
             )));
         }
@@ -403,11 +403,11 @@ impl Capture {
                 .point()
                 .is_some_and(|p| p.function == function && p.message_index.is_none())
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::TerminalValidationAssociation,
             )));
         }
-        let report = self.report.as_ref().ok_or(Error::Rejected(
+        let report = self.report.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationAlreadyPublished,
             ),
@@ -443,12 +443,12 @@ impl Capture {
             .and_then(|point| point.message_index)
         {
             if index >= message_count {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::ValidationMessageIndex,
                 )));
             }
             if index < message_count - 1 {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::IntermediateValidationDetachmentDeferred,
                 )));
             }
@@ -457,13 +457,13 @@ impl Capture {
     }
     pub(super) fn take(&mut self) -> Result<ValidationReport> {
         if self.waiting() || self.observation.failed() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationIncomplete,
             )));
         }
         self.report
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationAlreadyPublished,
             )))
     }
@@ -477,23 +477,23 @@ impl Capture {
             .as_ref()
             .and_then(|r| r.observations.first())
             .map(|v| v.validation)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationObservationAbsent,
             )))
     }
     fn complete(&mut self, value: SessionValidation) -> Result<()> {
-        let point = self.observation.point().ok_or(Error::Rejected(
+        let point = self.observation.point().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationPointAbsent,
             ),
         ))?;
-        let report = self.report.as_mut().ok_or(Error::Rejected(
+        let report = self.report.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationAlreadyPublished,
             ),
         ))?;
         if report.observations.len() >= self.maximum {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationReportLimit,
             )));
         }
@@ -510,7 +510,7 @@ impl Capture {
             || self.observation.failed()
             || self.observation.point().is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationControlNotPending,
             )));
         }
@@ -560,7 +560,7 @@ impl Capture {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.observation.failed() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ValidationFailed,
             )));
         }
@@ -580,7 +580,7 @@ impl Capture {
                 s.native
                     .asynchronous
                     .and_then(|f| f.complete)
-                    .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                    .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                         crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                     )))?;
             s.native.record("C_AsyncComplete")?;
@@ -620,7 +620,7 @@ impl Capture {
                 // Fixed flags stay at their original address. pValue is not used
                 // to replace that allocation or interpreted as the flags scalar.
                 if completing && self.observation.frame.completion.ulVersion != 0 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::ValidationAsynchronousVersion,
                     )));
                 }
@@ -719,6 +719,7 @@ impl AdvancedSession {
     /// Explicit validation reads and digest_with_validation are independent of
     /// this setting. No cryptographic result becomes a certification claim.
     pub fn set_validation_capture(&mut self, mode: ValidationCaptureMode) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         {
             let _access = self.session.advanced_access()?;
             if self
@@ -728,7 +729,7 @@ impl AdvancedSession {
                 .load(Ordering::Acquire)
                 != 0
             {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 )));
             }
@@ -762,3 +763,7 @@ impl crate::symmetric::memory::RetainedStorage for Capture {
         }
     }
 }
+
+crate::owners::identify_by!(ValidationReport, _credit);
+
+crate::owners::delivers!(ValidationReport, _credit);

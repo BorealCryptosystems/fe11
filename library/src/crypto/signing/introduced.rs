@@ -68,6 +68,22 @@ macro_rules! observations {
     };
 }
 observations!(IntroducedSigningKey);
+impl IntroducedSigningKey {
+    pub(in crate::crypto) fn binding_algorithm(&self) -> ClassicalKeyAlgorithm {
+        self.inner.algorithm
+    }
+    /// Admission facts, independent of CKA_LOCAL.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        if self.inner.report.origin() == crate::IntroductionOrigin::Generated {
+            return crate::KeyEvidence::classical(
+                true,
+                !matches!(self.inner.algorithm, ClassicalKeyAlgorithm::Rsa { .. }),
+                true,
+            );
+        }
+        crate::KeyEvidence::introduced(self.inner.report.origin(), true)
+    }
+}
 fn template(
     spec: &SigningIntroductionSpec,
     importing: bool,
@@ -97,7 +113,9 @@ fn template_recipe<T: crate::attributes::TemplateSink>(
     k.private_usages.apply(&mut t);
     // PKCS11 3.2 tables65/67 footnote6: domain parameters come from the
     // wrapped PrivateKeyInfo and MUST NOT be supplied to C_UnwrapKey.
-    // They remain mandatory at import and are verified after both operations.
+    // Import supplies the requested CKA_EC_PARAMS. Neither this template
+    // nor decoding the input proves that the module returned the attribute.
+    // Consult evidence().private().parameters() for the read-back status.
     if importing && !matches!(k.algorithm, ClassicalKeyAlgorithm::Rsa { .. }) {
         t.bytes(
             CKA_EC_PARAMS,
@@ -145,15 +163,59 @@ pub(super) fn from_signing_key(
 /// A native pair with explicit private-key attributes and history observations.
 pub struct TransportSigningKeyPair {
     /// Representations actually read from the public companion, when Edwards.
-    pub public_edwards_encoding: Option<crate::EdwardsEncodingReport>,
+    pub(crate) public_edwards_encoding: Option<crate::EdwardsEncodingReport>,
     /// Selected native mechanism observation for the public companion.
-    pub public_mechanism_report: crate::MechanismObservationReport,
+    pub(crate) public_mechanism_report: crate::MechanismObservationReport,
     /// Private signer with its selected operation/wrapping view and observation report.
-    pub private: IntroducedSigningKey,
+    pub(crate) private: IntroducedSigningKey,
     /// Administrative public companion from the same native generation call.
-    pub public: ManagedObjectRef,
+    pub(crate) public: ManagedObjectRef,
     /// Canonical SPKI decoded from the generated public object; no possession claim.
-    pub public_der: Vec<u8>,
+    pub(crate) public_der: Vec<u8>,
+}
+impl TransportSigningKeyPair {
+    /// Encodings observed on the public object.
+    pub fn public_edwards_encoding(&self) -> Option<crate::EdwardsEncodingReport> {
+        self.public_edwards_encoding
+    }
+    /// Mechanism observations for the public object.
+    pub fn public_mechanism_report(&self) -> &crate::MechanismObservationReport {
+        &self.public_mechanism_report
+    }
+    /// Borrow the private object.
+    pub fn private(&self) -> &IntroducedSigningKey {
+        &self.private
+    }
+    /// Borrow the public object.
+    pub fn public(&self) -> &ManagedObjectRef {
+        &self.public
+    }
+    /// Canonical SPKI. Check its provenance with evidence().
+    pub fn public_der(&self) -> &[u8] {
+        &self.public_der
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().generated_pair()
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(
+        self,
+    ) -> (
+        Option<crate::EdwardsEncodingReport>,
+        crate::MechanismObservationReport,
+        IntroducedSigningKey,
+        ManagedObjectRef,
+        Vec<u8>,
+    ) {
+        (
+            self.public_edwards_encoding,
+            self.public_mechanism_report,
+            self.private,
+            self.public,
+            self.public_der,
+        )
+    }
 }
 // The supplied public declaration is structurally decoded before native
 // guards. No verifier or private/public correspondence check is prepared.
@@ -200,12 +262,12 @@ impl PreparedSigningRestore<'_> {
             key,
             self.spec,
             spki,
-            evidence.mechanisms.ok_or(Error::Rejected(
+            evidence.mechanisms.ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RestoredSigningMechanismReportAbsent,
                 ),
             ))?,
-            evidence.introduction.ok_or(Error::Rejected(
+            evidence.introduction.ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::RestoredSigningHistoryReportAbsent,
                 ),
@@ -267,15 +329,16 @@ impl Session {
         parameters: crate::UnwrapParameters<'_>,
         ciphertext: &[u8],
         spec: SigningIntroductionSpec,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
     ) -> Result<crate::CreatedObjects<IntroducedSigningKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.unwrap_signing_key_selected(
             kek,
             parameters,
             ciphertext,
             spec,
-            expected_spki,
+            declared_spki,
             &mut diagnostics,
         )
     }
@@ -286,17 +349,17 @@ impl Session {
         parameters: crate::UnwrapParameters<'_>,
         ciphertext: &[u8],
         spec: SigningIntroductionSpec,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         diagnostics: &mut crate::error::ObjectCreationDiagnostics,
     ) -> Result<crate::CreatedObjects<IntroducedSigningKey>> {
         spec.validate()?;
         if matches!(parameters, crate::UnwrapParameters::RsaOaep { .. }) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::OaepRequiresASecretKeyDestination,
             )));
         }
         let algorithm = spec.key.algorithm;
-        self.validate_signing_public(expected_spki, algorithm)?;
+        self.validate_signing_public(declared_spki, algorithm)?;
 
         self.unwrap_prepared_signing(
             kek,
@@ -305,7 +368,7 @@ impl Session {
             PreparedSigningRestore {
                 semantics: self.inner.crypto_options.edwards,
                 spec,
-                spki: expected_spki,
+                spki: declared_spki,
             },
             diagnostics,
         )
@@ -318,17 +381,18 @@ impl Session {
         &self,
         spec: SigningIntroductionSpec,
         material: SecretBytes,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
     ) -> Result<crate::CreatedObjects<IntroducedSigningKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
-        self.import_signing_key_selected(spec, material, expected_spki, &mut diagnostics)
+        self.import_signing_key_selected(spec, material, declared_spki, &mut diagnostics)
     }
 
     fn import_signing_key_selected(
         &self,
         spec: SigningIntroductionSpec,
         material: SecretBytes,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         diagnostics: &mut crate::error::ObjectCreationDiagnostics,
     ) -> Result<crate::CreatedObjects<IntroducedSigningKey>> {
         spec.validate()?;
@@ -338,7 +402,7 @@ impl Session {
         let (parsed, binding_report) = parse_pkcs8(
             material.as_slice(),
             algorithm,
-            expected_spki,
+            declared_spki,
             self.inner.crypto_options.limits.maximum_total_bytes,
         )?;
 
@@ -347,7 +411,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -423,7 +487,7 @@ impl Session {
             false,
             &public,
             components,
-            expected_spki,
+            declared_spki,
             || {
                 Ok(import_template(
                     &spec,
@@ -438,7 +502,7 @@ impl Session {
                 reference_admission.check(access)?;
 
                 self.entry(access)?;
-                access.native.table.C_CreateObject.ok_or(Error::Rejected(
+                access.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -458,13 +522,13 @@ impl Session {
             |key, evidence, publication_spki| {
                 let report = evidence
                     .introduction
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::SigningIntroductionReportAbsent,
                         ),
                     ))?
                     .with_private_encoding(binding_report);
-                let permissions = evidence.mechanisms.ok_or(Error::Rejected(
+                let permissions = evidence.mechanisms.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::KeyMechanismReportAbsent,
                     ),
@@ -479,19 +543,19 @@ impl Session {
     pub fn find_introduced_signing_key(
         &self,
         spec: SigningIntroductionSpec,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
     ) -> Result<IntroducedSigningKey> {
-        self.find_introduced_signing_key_selected(spec, expected_spki)
+        self.find_introduced_signing_key_selected(spec, declared_spki)
     }
 
     fn find_introduced_signing_key_selected(
         &self,
         spec: SigningIntroductionSpec,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
     ) -> Result<IntroducedSigningKey> {
         spec.validate()?;
         let algorithm = spec.key.algorithm;
-        self.validate_signing_public(expected_spki, algorithm)?;
+        self.validate_signing_public(declared_spki, algorithm)?;
 
         let reference_admission =
             self.reference_admission(crate::session::ReferenceMode::Synchronous, |state| {
@@ -523,7 +587,7 @@ impl Session {
             &spec.key.id,
             &admission,
             evidence,
-            expected_spki,
+            declared_spki,
             contextual,
             &reference_admission,
             reference_admission.progress(),
@@ -544,7 +608,7 @@ impl Session {
         let permissions =
             evidence
                 .mechanisms
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::KeyMechanismReportAbsent,
                 )))?;
         Ok(finish(key, spec, publication_spki, permissions, report))
@@ -560,17 +624,19 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts(
+        (self.sign_classical_parts(
             key.inner.view(),
             request,
             &[message],
             false,
             limits,
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Multipart signing with an introduced private key.
     /// # Resources read
@@ -583,10 +649,12 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts(key.inner.view(), request, parts, true, limits, diagnostics)
+        (self.sign_classical_parts(key.inner.view(), request, parts, true, limits, diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Explicit caller-prepared RSA digest with an introduced protected key.
@@ -596,9 +664,11 @@ impl Session {
         profile: RsaSignatureProfile,
         digest: &super::super::PreparedDigest,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_rsa_digest_view(key.inner.view(), profile, digest, diagnostics)
+        (self.sign_rsa_digest_view(key.inner.view(), profile, digest, diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Sign with an introduced protected key and a single-use contextual login.
@@ -615,10 +685,11 @@ impl Session {
         authentication: crate::ContextAuthentication,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts_with_context(
+        (self.sign_classical_parts_with_context(
             key.inner.view(),
             request,
             &[message],
@@ -626,7 +697,8 @@ impl Session {
             limits,
             Some(authentication),
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Sign with an introduced protected key and a single-use contextual login.
     /// Authentication follows SignInit; refusal retains the active frame until
@@ -642,10 +714,11 @@ impl Session {
         authentication: crate::ContextAuthentication,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_classical_parts_with_context(
+        (self.sign_classical_parts_with_context(
             key.inner.view(),
             request,
             parts,
@@ -653,7 +726,8 @@ impl Session {
             limits,
             Some(authentication),
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Sign a caller-prepared RSA digest with an introduced protected key,
     /// preserving its encoding/provenance and adding one explicit contextual login.
@@ -664,14 +738,16 @@ impl Session {
         digest: &super::super::PreparedDigest,
         authentication: crate::ContextAuthentication,
     ) -> Result<ClassicalSignature> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
-        self.sign_rsa_digest_view_with_context(
+        (self.sign_rsa_digest_view_with_context(
             key.inner.view(),
             profile,
             digest,
             Some(authentication),
             diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }

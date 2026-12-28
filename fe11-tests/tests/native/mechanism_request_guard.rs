@@ -59,9 +59,10 @@ pub fn execute<W: Write>(
             object_fixture::public_key_options(config.label.as_bytes()),
         );
         match result {
-            Err(Error::Rejected(RejectionReason::Mechanisms(
-                MechanismsRejection::MechanismRequestBudget,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::Mechanisms(MechanismsRejection::MechanismRequestBudget),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(created) => {
                 objects = Some(created.objects);

@@ -56,7 +56,7 @@ impl Source {
     pub(super) fn generation_request(&self) -> Result<&PqcKeySpec> {
         match self {
             Self::Generate { request, .. } => Ok(request),
-            Self::Existing { .. } => Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Self::Existing { .. } => Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::ExistingPqcPairHasNoGenerationRequest,
             ))),
         }
@@ -73,11 +73,9 @@ impl Source {
                 *protection,
                 *visibility,
             )),
-            Self::Existing { .. } => Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Self::Existing { .. } => Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::ExistingPqcPairHasNoCreationTemplates,
             ))),
         }
     }
 }
-
-

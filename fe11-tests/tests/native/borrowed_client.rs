@@ -107,9 +107,10 @@ pub fn execute<W: Write>(config: &Configuration, report: Report<W>) -> io::Resul
     let body = (|| -> std::result::Result<(), Failure> {
         let before = owner.module().call_counts()?;
         match client.close() {
-            Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-                ModuleLifecycleRejection::RuntimeOwnerRequired,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::ModuleLifecycle(ModuleLifecycleRejection::RuntimeOwnerRequired),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(()) => return Err(Failure::Oracle("borrowed_client_finalized")),
         }

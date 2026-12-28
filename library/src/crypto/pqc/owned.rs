@@ -79,7 +79,7 @@ fn owner_bytes(source: usize, public_policy: usize, private_policy: usize) -> Re
     .try_fold(0usize, |total, n| {
         total
             .checked_add(n)
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPairOwnerSize,
             )))
     })
@@ -109,14 +109,14 @@ impl<'a> PqcOwnerPlan<'a> {
 
     pub(crate) fn selected(
         id: &'a [u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<Self> {
         crate::bounds::ck_length(id.len())?;
-        let (algorithm, _) = PqcPublicKey::borrow_spki(expected_spki)?;
+        let (algorithm, _) = PqcPublicKey::borrow_spki(parameter_spki)?;
         super::keys::validate_observation_budgets(
             algorithm,
             &public_admission,
@@ -147,7 +147,7 @@ impl PqcOwnerPlan<'_> {
                 .id
                 .capacity()
                 .checked_add(request.label.capacity())
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcPairSourceStorage,
                 ))),
             PqcOwnerInput::Existing { id, .. } => Ok(id.len()),
@@ -168,7 +168,7 @@ impl PqcOwnerPlan<'_> {
             PqcOwnerInput::Existing { id, .. } => {
                 let mut owned_id = Vec::new();
                 owned_id.try_reserve_exact(id.len()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                    Error::rejected(crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::PqcSelectionIdAllocation,
                     ))
                 })?;
@@ -190,7 +190,7 @@ impl PqcOwnerPlan<'_> {
             }
             (PqcOwnerInput::Existing { .. }, PqcInputStorage::Existing(id)) => id.capacity(),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcInputPreparationChanged,
                 )))
             }
@@ -225,13 +225,13 @@ impl PqcOwnerPlan<'_> {
     ) -> Result<PreparedPqcPair> {
         let input = plan
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyInputPlanAbsent,
             )))?;
         let candidate =
             prepared
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::FamilyOwnerStorageAbsent,
                 )))?;
         if !matches!(
@@ -241,7 +241,7 @@ impl PqcOwnerPlan<'_> {
                 PqcInputStorage::Generation
             ) | (PqcOwnerInput::Existing { .. }, PqcInputStorage::Existing(_))
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcInputPreparationChanged,
             )));
         }
@@ -293,7 +293,7 @@ impl PqcOwnerPlan<'_> {
 impl crate::crypto::KeyGenerationDescription for PqcOwnerPlan<'_> {
     fn generation_identity(&self) -> Result<crate::crypto::GenerationIdentity<'_>> {
         let PqcOwnerInput::Generation { request, .. } = &self.input else {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::ExistingPqcPairHasNoGenerationRequest,
             )));
         };
@@ -304,7 +304,7 @@ impl crate::crypto::KeyGenerationDescription for PqcOwnerPlan<'_> {
     }
     fn generation_mechanism(&self) -> Result<CK_MECHANISM_TYPE> {
         let PqcOwnerInput::Generation { request, .. } = &self.input else {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::ExistingPqcPairHasNoGenerationRequest,
             )));
         };
@@ -319,7 +319,7 @@ impl crate::crypto::KeyGenerationDescription for PqcOwnerPlan<'_> {
             visibility,
         } = &self.input
         else {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::ExistingPqcPairHasNoCreationTemplates,
             )));
         };
@@ -432,7 +432,7 @@ impl PreparedPqcPair {
         )?;
         if !private {
             if !matches!(self.public, PublicState::AwaitingIdentity(_)) {
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcPublicIdentityAlreadyObserved,
                 )));
             }
@@ -447,7 +447,7 @@ impl PreparedPqcPair {
     }
     pub(crate) fn observe_public(&mut self, values: &RequiredAttributes) -> Result<()> {
         let PublicState::ReadPermitted(key) = &mut self.public else {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcValueRequiresPublicIdentity,
             )));
         };
@@ -464,7 +464,7 @@ impl PreparedPqcPair {
     fn public(&self) -> Result<(&PqcPublicKey, [u8; 32])> {
         match &self.public {
             PublicState::Observed { key, fingerprint } => Ok((key, *fingerprint)),
-            _ => Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            _ => Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicObservationIncomplete,
             ))),
         }
@@ -485,12 +485,22 @@ impl PreparedPqcPair {
         };
         Ok(PqcKeyPair {
             public: PqcVerificationKey {
+                evidence: crate::KeyEvidence::asymmetric(
+                    matches!(self.source, Source::Generate { .. }),
+                    false,
+                    false,
+                ),
                 managed: public,
                 algorithm: self.source.algorithm(),
                 fingerprint,
                 policy: public_allowed,
             },
             private: PqcSigningKey {
+                evidence: crate::KeyEvidence::asymmetric(
+                    matches!(self.source, Source::Generate { .. }),
+                    true,
+                    true,
+                ),
                 managed: private,
                 algorithm: self.source.algorithm(),
                 fingerprint,

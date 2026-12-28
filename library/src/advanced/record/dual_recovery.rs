@@ -24,7 +24,7 @@ impl<'a> DualRecovery<'a> {
     ) -> Result<Self> {
         let (kind, mut r) = super::decode_with(bytes, limits, observer)?;
         if kind != Kind::DualRecovery {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DualRecoveryKind,
             )));
         }
@@ -38,7 +38,7 @@ impl<'a> DualRecovery<'a> {
             Family::DecryptDigest => "C_DigestInit",
             Family::DecryptVerify => "C_VerifyInit",
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::DualRecoveryFamily,
                 )))
             }
@@ -47,7 +47,7 @@ impl<'a> DualRecovery<'a> {
             || descriptor.phase.name() != initial
             || descriptor.validation_requested
         {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DualRecoveryProfile,
             )));
         }
@@ -57,13 +57,13 @@ impl<'a> DualRecovery<'a> {
             .validate_detached(&keys, &messages, None, limits)?
             .is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::DualRecoveryOutput,
             )));
         }
         if let Some(v) = &validation {
             if v.maximum() != 2 {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::DualRecoveryValidationCapacity,
                 )));
             }
@@ -71,13 +71,13 @@ impl<'a> DualRecovery<'a> {
             if let Some(o) = observations.next() {
                 let o = o?;
                 if o.function != "C_DecryptFinal" || o.message_index.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                    return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                         crate::RecoveryRecordRejection::DualRecoveryHistoricalObservation,
                     )));
                 }
             }
             if observations.next().is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::DualRecoveryHistoricalCompletion,
                 )));
             }

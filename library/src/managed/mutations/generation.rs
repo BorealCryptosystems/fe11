@@ -29,6 +29,7 @@ impl Session {
         generator: KeyGenerator,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeObjectView>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.generate_native_key_selected(
             NativeKeyGeneration::Simple(generator),
@@ -47,6 +48,7 @@ impl Session {
         generator: NativeKeyGeneration<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeGeneratedObject>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.generate_native_key_selected(generator, request, &mut diagnostics)
     }
@@ -73,14 +75,14 @@ impl Session {
             .checked_add(KeyGeneration::allocation_bytes())
             .and_then(|n| n.checked_add(parameter_bytes))
             .and_then(|n| n.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KeyGenerationStorageAccounting,
             )))?;
         let reference_admission = self.reference_admission_at_epoch(
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_GenerateKey.ok_or(Error::Rejected(
+                state.native.table.C_GenerateKey.ok_or(Error::rejected(
                     crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::CGenerateKeyUnavailable,
                     ),
@@ -98,7 +100,7 @@ impl Session {
                 reference_admission.progress(),
                 |overhead, current| loop {
                     self.snapshot.check_authentication_unchanged(epoch)?;
-                    let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::CreationAggregateAccounting,
                         ),
@@ -111,7 +113,7 @@ impl Session {
                                 epoch,
                             )?;
                             if !current()? {
-                                return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+                                return Err(Error::busy(crate::BusyReason::ObjectCreation(
                                     crate::ObjectCreationBusy::GenerationCreationPlanChanged,
                                 )));
                             }
@@ -121,9 +123,12 @@ impl Session {
                         Ok(group) => group,
                         // Internal sizing redirect, never an externally imposed
                         // Immediate policy. The original deadline is unchanged.
-                        Err(Error::Busy(crate::BusyReason::ObjectCreation(
-                            crate::ObjectCreationBusy::GenerationCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::ObjectCreation(
+                                crate::ObjectCreationBusy::GenerationCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let template = plan.allocate()?;
@@ -137,13 +142,13 @@ impl Session {
                         .and_then(|n| n.checked_add(KeyGeneration::allocation_bytes()))
                         .and_then(|n| n.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::KeyGenerationStorageAccounting,
                         )))?;
                     if actual > admitted {
                         drop((template, parameters, observations));
                         drop((prepaid, permits));
-                        required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                        required = actual.checked_sub(overhead).ok_or(Error::rejected(
                             crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::CreationAggregateAccounting,
                             ),
@@ -177,7 +182,7 @@ impl Session {
 
         self.entry(&state)?;
         if state.native.table.C_GenerateKey.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::CGenerateKeyUnavailable,
             )));
         }
@@ -206,11 +211,11 @@ impl Session {
             |access, owner, _cleanup| {
                 let object = owner
                     .take_reference(self, access, 0)?
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::GeneratedObjectAbsent,
                     )))?;
                 let outputs::Output::Key { value, .. } = owner.take_output()? else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::GeneratedOutputKind,
                     )));
                 };
@@ -239,6 +244,7 @@ impl Session {
         public: GenerationTemplate<'_>,
         private: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.generate_native_key_pair_owned(
             generator.native(),
@@ -257,6 +263,7 @@ impl Session {
         public: GenerationTemplate<'_>,
         private: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.generate_extension_key_pair_selected(request, public, private, &mut diagnostics)
     }
@@ -319,14 +326,14 @@ impl Session {
             .and_then(|bytes| bytes.checked_add(parameter_bytes))
             .and_then(|bytes| bytes.checked_add(PairGeneration::allocation_bytes()))
             .and_then(|bytes| bytes.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KeyPairGenerationStorageAccounting,
             )))?;
         let reference_admission = self.reference_admission_at_epoch(
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_GenerateKeyPair.ok_or(Error::Rejected(
+                state.native.table.C_GenerateKeyPair.ok_or(Error::rejected(
                     crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::CGenerateKeyPairUnavailable,
                     ),
@@ -349,7 +356,7 @@ impl Session {
                 reference_admission.progress(),
                 |overhead, current| loop {
                     self.snapshot.check_authentication_unchanged(epoch)?;
-                    let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::CreationAggregateAccounting,
                         ),
@@ -362,7 +369,7 @@ impl Session {
                                 epoch,
                             )?;
                             if !current()? {
-                                return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+                                return Err(Error::busy(crate::BusyReason::ObjectCreation(
                                     crate::ObjectCreationBusy::GenerationCreationPlanChanged,
                                 )));
                             }
@@ -372,9 +379,12 @@ impl Session {
                         Ok(group) => group,
                         // Internal sizing redirect, never an externally imposed
                         // Immediate policy. The original deadline is unchanged.
-                        Err(Error::Busy(crate::BusyReason::ObjectCreation(
-                            crate::ObjectCreationBusy::GenerationCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::ObjectCreation(
+                                crate::ObjectCreationBusy::GenerationCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let parameters = extension
@@ -399,13 +409,13 @@ impl Session {
                         .and_then(|n| n.checked_add(PairGeneration::allocation_bytes()))
                         .and_then(|n| n.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::KeyPairGenerationStorageAccounting,
                         )))?;
                     if actual > admitted {
                         drop((public_storage, private_storage, observations, parameters));
                         drop((prepaid, permits));
-                        required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                        required = actual.checked_sub(overhead).ok_or(Error::rejected(
                             crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::CreationAggregateAccounting,
                             ),
@@ -425,7 +435,7 @@ impl Session {
                         ),
                         (None, None) => Parameters::None,
                         _ => {
-                            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::PairParameterPreparationChanged,
                             )))
                         }
@@ -453,7 +463,7 @@ impl Session {
 
         self.entry(&state)?;
         if state.native.table.C_GenerateKeyPair.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::CGenerateKeyPairUnavailable,
             )));
         }
@@ -482,19 +492,19 @@ impl Session {
             |access, owner, _cleanup| {
                 let public = owner
                     .take_reference(self, access, 0)?
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::GeneratedPublicObjectAbsent,
                     )))?;
                 let private = owner
                     .take_reference(self, access, 1)?
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::GeneratedPrivateObjectAbsent,
                     )))?;
                 let public_access = public.identity.access();
                 let private_access = private.identity.access();
                 private_access.result(self, access, public_access.result(self, access, Ok(())))?;
                 let outputs::Output::Pair { value, .. } = owner.take_output()? else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::PairAuxiliaryOutputOwner,
                     )));
                 };
@@ -515,6 +525,7 @@ impl crate::AdvancedSession {
         generator: NativeKeyGeneration<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeGeneratedObject>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session
             .generate_native_key_selected(generator, request, &mut diagnostics)
@@ -527,6 +538,7 @@ impl crate::AdvancedSession {
         generator: KeyGenerator,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeObjectView>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session
             .generate_native_key_selected(
@@ -545,6 +557,7 @@ impl crate::AdvancedSession {
         public: GenerationTemplate<'_>,
         private: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKeyPair>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session.generate_native_key_pair_owned(
             generator.native(),
@@ -564,6 +577,7 @@ impl crate::AdvancedSession {
         public: GenerationTemplate<'_>,
         private: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKeyPair>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session.generate_extension_key_pair_selected(
             request,

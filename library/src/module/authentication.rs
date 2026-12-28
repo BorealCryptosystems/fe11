@@ -18,13 +18,13 @@ impl TokenContext {
             if !Arc::ptr_eq(&session.inner, &self.inner)
                 || !Arc::ptr_eq(&session.snapshot, &self.snapshot)
             {
-                return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                return Err(Error::rejected(crate::RejectionReason::Authentication(
                     crate::AuthenticationRejection::ForeignAuthenticationSession,
                 )));
             }
         }
         if self.snapshot.domain.has_pending_token_call() {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::NativeTokenCallPending,
             )));
         }
@@ -36,7 +36,7 @@ impl TokenContext {
             .logout_entries(&self.snapshot.domain)?;
         for entry in entries.all() {
             if entry.recovery.has_pending_call() {
-                return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                     crate::ModuleLifecycleBusy::NativeSessionCallPending,
                 )));
             }
@@ -56,7 +56,7 @@ impl TokenContext {
                     && !entry.deferred_close.load(Ordering::Acquire)
             })
             .cloned()
-            .ok_or(Error::Rejected(crate::RejectionReason::Authentication(
+            .ok_or(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::LogoutRequiresLiveSession,
             )))?;
         // No registry guard crosses notification inspection or native dispatch.
@@ -81,7 +81,7 @@ impl TokenContext {
                 if !Arc::ptr_eq(&session.inner, &self.inner)
                     || !Arc::ptr_eq(&session.snapshot, &self.snapshot)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                    return Err(Error::rejected(crate::RejectionReason::Authentication(
                         crate::AuthenticationRejection::ForeignAuthenticationSession,
                     )));
                 }
@@ -121,6 +121,7 @@ impl Session {
     /// attached to the operation that requires it. A native already-logged-in
     /// result does not verify the supplied PIN and remains an error.
     pub fn login_as(&self, role: LoginRole, pin: impl Into<PinRequest>) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.authentication_context().login_on(
             role,
@@ -142,6 +143,7 @@ impl Session {
         pin: impl Into<PinRequest>,
         user_name: Vec<u8>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.authentication_context().login_on(
             role,
@@ -158,6 +160,7 @@ impl Session {
     /// Native execution must have returned. Logout does not free retained
     /// operation buffers or establish completion of those operations.
     pub fn logout(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.authentication_context()
             .logout_on(false, Some(self), &mut diagnostics)
@@ -173,12 +176,12 @@ impl LoginRole {
             Self::SecurityOfficer => Ok(CKU_SO),
             Self::VendorExtension(value) => {
                 let native = CK_USER_TYPE::try_from(value).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::LoginRoleIdentifierConversion,
                     ))
                 })?;
                 if matches!(native, CKU_USER | CKU_SO | CKU_CONTEXT_SPECIFIC) {
-                    return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::StandardLoginRoleRequiresDedicatedVariant,
                     )));
                 }

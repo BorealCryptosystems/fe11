@@ -1,0 +1,41 @@
+{
+  "version": "0.3.0",
+  "state": "sealed-candidate",
+  "source_commits": {
+    "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
+    "fe11": "6b3b1083c6a63039625d062764ce5f2397f1ac05"
+  },
+  "archive_source_commit": "d81f448422f9a322d4c045947726d7faa33f3c53",
+  "repository_files": {
+    "Cargo.lock": "97c863a8b6dc23df2008afe0773a3159dacaca48ca129ae60bd462a2b2a5b88f",
+    "SBOM.json": "8e1db52e2e269ced5f43c21a48a61602c6d792beb248e7d30875747a34eca27e",
+    "ci/candidate/composition.json": "52e33e932511aada941de9502c404d8a4e01656a4d4a552f2b971af704d860d8",
+    "docs/site-manifest.json": "7bab963c6fa4f819ceae202ff6334b893a220454572287184ab91430114df38a",
+    "distribution/0.3.0/README.md": "db7c8bcb500b4900ba0fca48acb660b5e1697e041cc854752a13360d4e0870b9",
+    "distribution/0.3.0/ASSET-SHA256SUMS": "fdf5d18f74e07e09adf0c2b68c2219086dbc13b082a3caa0a38de1b550c8e9ef",
+    "ci/candidate/fe11-0.3.0.crate": "aeea47afbad32723d8557ddb028b7aeefe786ef23d43c8742f966f0bb7871059",
+    "ci/candidate/fe11-sys-0.3.0.crate": "53d72e57fd49dbd3b169c108d8bd51ab3b2039e5ec5260f046833b99d1f1234c",
+    "ci/candidate/fe11-tests-0.3.0.crate": "f700400a4fd045dd94f79378683d26090cfb378e328e0034bbea101aadfac234",
+    "ci/candidate/fe11-verify-engine-0.3.0.crate": "d79673ec9054ab9c970fd8c33740548b31e288af8d4637b493ba5db52c256195",
+    "ci/candidate/fe11-verify-engine-api-0.3.0.crate": "83df0c0dc53eefc336264355cb74d29c279850e5fa3aa81e7989202d067b3375"
+  },
+  "assets": {
+    "fe11-0.3.0-sources.zip": {
+      "sha256": "56cead11af998ecef0e86e7086705f67d08f9923795fc294f838ea1d3fef56c0",
+      "bytes": 45611737,
+      "source_commit": "d81f448422f9a322d4c045947726d7faa33f3c53",
+      "members": 14877
+    },
+    "fe11-sys-0.3.0-sources.zip": {
+      "sha256": "fc35c21e52166b004ccf081332e2068a76d7d44fba666462110809c1e17fb50a",
+      "bytes": 246926,
+      "source_commit": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
+      "members": 41
+    },
+    "fe11-0.3.0-docs-site.zip": {
+      "sha256": "8ee736e942eeb2b852e94216ef7f7f120fc629700d60edb6921f907297819693",
+      "bytes": 75942170,
+      "members": 27756
+    }
+  }
+}

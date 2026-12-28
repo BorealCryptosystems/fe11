@@ -72,12 +72,12 @@ impl CancellationFlags {
     /// Validate standard operation-category bits without dispatching.
     pub fn from_bits(bits: u64) -> Result<Self> {
         let native = CK_FLAGS::try_from(bits).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::Cancellation(
+            Error::rejected(crate::RejectionReason::Cancellation(
                 crate::CancellationRejection::CancellationFlagRange,
             ))
         })?;
         if native & !CATEGORIES != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::Cancellation(
+            return Err(Error::rejected(crate::RejectionReason::Cancellation(
                 crate::CancellationRejection::CancellationFlagCategory,
             )));
         }
@@ -208,6 +208,7 @@ impl AdvancedSession {
     /// If the native function is unsupported, its error leaves the existing
     /// operation unchanged and reports that the cancellation had no effect.
     pub fn cancel(&self, flags: CancellationFlags) -> Result<CancellationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired = None;
         let mut peer_retirements = Default::default();
         let _retired_anchor;
@@ -218,7 +219,7 @@ impl AdvancedSession {
                 .native
                 .messages
                 .and_then(|f| f.cancel)
-                .ok_or(Error::Rejected(crate::RejectionReason::Cancellation(
+                .ok_or(Error::rejected(crate::RejectionReason::Cancellation(
                     crate::CancellationRejection::CSessionCancelUnavailable,
                 )))?;
             if self
@@ -260,22 +261,22 @@ impl AdvancedSession {
         drop(prepared);
         let mut op = operation.lock().map_err(|_| Error::Poisoned)?;
         if op.rejoin().is_some() {
-            return Err(Error::Busy(crate::BusyReason::Cancellation(
+            return Err(Error::busy(crate::BusyReason::Cancellation(
                 crate::CancellationBusy::OperationRejoinControl,
             )));
         }
         if op.detachment().is_some() {
-            return Err(Error::Busy(crate::BusyReason::Cancellation(
+            return Err(Error::busy(crate::BusyReason::Cancellation(
                 crate::CancellationBusy::OperationDetachmentControl,
             )));
         }
         if op.restore_owner().is_some() {
-            return Err(Error::Busy(crate::BusyReason::Cancellation(
+            return Err(Error::busy(crate::BusyReason::Cancellation(
                 crate::CancellationBusy::StateRestorationActive,
             )));
         }
         if op.cancel.is_submitted() {
-            return Err(Error::Busy(crate::BusyReason::Cancellation(
+            return Err(Error::busy(crate::BusyReason::Cancellation(
                 crate::CancellationBusy::CancellationPending,
             )));
         }
@@ -366,6 +367,7 @@ impl AdvancedSession {
     /// Observe one pending C_SessionCancel. This cannot reissue that function,
     /// complete the original operation or publish its output.
     pub fn poll_cancellation(&self) -> Result<CancellationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retired = None;
         let mut peer_retirements = Default::default();
         let s = self.session.advanced_access()?;
@@ -375,11 +377,11 @@ impl AdvancedSession {
         let control =
             op.cancel
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::Cancellation(
+                .ok_or(Error::rejected(crate::RejectionReason::Cancellation(
                     crate::CancellationRejection::CancellationAbsent,
                 )))?;
         if !matches!(control.call, CancellationCall::Pending) {
-            return Err(Error::Rejected(crate::RejectionReason::Cancellation(
+            return Err(Error::rejected(crate::RejectionReason::Cancellation(
                 crate::CancellationRejection::CancellationNotPending,
             )));
         }
@@ -387,7 +389,7 @@ impl AdvancedSession {
             .native
             .asynchronous
             .and_then(|f| f.complete)
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
             )))?;
         group.claim(&s, &self.session.entry, id, control.flags)?;
@@ -493,7 +495,7 @@ fn finish(
     let observed =
         op.cancel
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::Cancellation(
+            .ok_or(Error::rejected(crate::RejectionReason::Cancellation(
                 crate::CancellationRejection::CancellationControlAbsent,
             )))?;
     let source = match observed.call {
@@ -504,7 +506,7 @@ fn finish(
             CancellationReturnSource::AsyncComplete
         }
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::Cancellation(
+            return Err(Error::rejected(crate::RejectionReason::Cancellation(
                 crate::CancellationRejection::CancellationReturnUnproven,
             )));
         }
@@ -525,7 +527,7 @@ fn finish(
     let control = op
         .cancel
         .take()
-        .ok_or(Error::Rejected(crate::RejectionReason::Cancellation(
+        .ok_or(Error::rejected(crate::RejectionReason::Cancellation(
             crate::CancellationRejection::CancellationControlAbsent,
         )))?;
     if rv == CKR_FUNCTION_NOT_SUPPORTED && source == CancellationReturnSource::SessionCancel {

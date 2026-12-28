@@ -1,20 +1,19 @@
 # Third-party notices
 
-This inventory records reference dependency versions and their source licenses,
-including the optional verification engine and target/build dependencies.
-Cargo resolves these dependencies separately. The application supplies its native
-PKCS#11 module; the optional verification engine uses its own OpenSSL installation.
+This inventory includes all locked registry dependencies, including optional,
+development and build entries. It identifies source archives, not linked
+binary qualification. The application supplies its native PKCS#11 module.
+The optional engine uses the separately inventoried native OpenSSL source.
 
 - base64ct 1.6.0: Apache-2.0 OR MIT; source archive SHA-256 `8c3c1a368f70d6cf7302d78f8f7093da241fb8e8807c05cc9e51a125895a6d5b`; notices in `LICENSES/third-party/base64ct-1.6.0/`.
 - block-buffer 0.10.4: MIT OR Apache-2.0; source archive SHA-256 `3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71`; notices in `LICENSES/third-party/block-buffer-0.10.4/`.
 - cc 1.7.0: MIT OR Apache-2.0; source archive SHA-256 `50a649af8a827553c29fb0cb4bd4a6f1a0dd695bd3232b9bc98bd9c8a3ffbb8b`; notices in `LICENSES/third-party/cc-1.7.0/`.
 - cfg-if 1.0.5: MIT OR Apache-2.0; source archive SHA-256 `4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600`; notices in `LICENSES/third-party/cfg-if-1.0.5/`.
-- const-oid 0.9.6: Apache-2.0 OR MIT; source archive SHA-256 `c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8`; notices in `LICENSES/third-party/const-oid-0.9.6/`.
+- const-oid 0.10.3: Apache-2.0 OR MIT; source archive SHA-256 `be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a`; notices in `LICENSES/third-party/const-oid-0.10.3/`.
 - cpufeatures 0.2.17: MIT OR Apache-2.0; source archive SHA-256 `59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280`; notices in `LICENSES/third-party/cpufeatures-0.2.17/`.
-- crypto-bigint 0.5.5: Apache-2.0 OR MIT; source archive SHA-256 `0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76`; notices in `LICENSES/third-party/crypto-bigint-0.5.5/`.
 - crypto-common 0.1.6: MIT OR Apache-2.0; source archive SHA-256 `1bfb12502f3fc46cca1bb51ac28df9d618d813cdc3d2f25b9fe775a34af26bb3`; notices in `LICENSES/third-party/crypto-common-0.1.6/`.
-- der 0.7.10: Apache-2.0 OR MIT; source archive SHA-256 `e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb`; notices in `LICENSES/third-party/der-0.7.10/`.
-- der_derive 0.7.3: Apache-2.0 OR MIT; source archive SHA-256 `8034092389675178f570469e6c3b0465d3d30b4505c294a6550db47f3c17ad18`; notices in `LICENSES/third-party/der_derive-0.7.3/`.
+- der 0.8.3: Apache-2.0 OR MIT; source archive SHA-256 `6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004`; notices in `LICENSES/third-party/der-0.8.3/`.
+- der_derive 0.8.0: Apache-2.0 OR MIT; source archive SHA-256 `59600e2c2d636fde9b65e99cc6445ac770c63d3628195ff39932b8d6d7409903`; notices in `LICENSES/third-party/der_derive-0.8.0/`.
 - digest 0.10.7: MIT OR Apache-2.0; source archive SHA-256 `9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292`; notices in `LICENSES/third-party/digest-0.10.7/`.
 - find-msvc-tools 0.1.14: MIT OR Apache-2.0; source archive SHA-256 `aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484`; notices in `LICENSES/third-party/find-msvc-tools-0.1.14/`.
 - flagset 0.4.7: Apache-2.0; source archive SHA-256 `b7ac824320a75a52197e8f2d787f6a38b6718bb6897a35142d749af3c0e8f4fe`; notices in `LICENSES/third-party/flagset-0.4.7/`.
@@ -29,7 +28,7 @@ PKCS#11 module; the optional verification engine uses its own OpenSSL installati
 - sha2 0.10.9: MIT OR Apache-2.0; source archive SHA-256 `a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283`; notices in `LICENSES/third-party/sha2-0.10.9/`.
 - sha3 0.10.9: MIT OR Apache-2.0; source archive SHA-256 `77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874`; notices in `LICENSES/third-party/sha3-0.10.9/`.
 - shlex 2.0.1: MIT OR Apache-2.0; source archive SHA-256 `f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba`; notices in `LICENSES/third-party/shlex-2.0.1/`.
-- spki 0.7.3: Apache-2.0 OR MIT; source archive SHA-256 `d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d`; notices in `LICENSES/third-party/spki-0.7.3/`.
+- spki 0.8.1: Apache-2.0 OR MIT; source archive SHA-256 `7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9`; notices in `LICENSES/third-party/spki-0.8.1/`.
 - subtle 2.6.1: BSD-3-Clause; source archive SHA-256 `13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292`; notices in `LICENSES/third-party/subtle-2.6.1/`.
 - syn 2.0.119: MIT OR Apache-2.0; source archive SHA-256 `872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297`; notices in `LICENSES/third-party/syn-2.0.119/`.
 - tls_codec 0.4.2: Apache-2.0 OR MIT; source archive SHA-256 `0de2e01245e2bb89d6f05801c564fa27624dbd7b1846859876c7dad82e90bf6b`; notices in `LICENSES/third-party/tls_codec-0.4.2/`.
@@ -39,14 +38,14 @@ PKCS#11 module; the optional verification engine uses its own OpenSSL installati
 - vcpkg 0.2.15: MIT OR Apache-2.0; source archive SHA-256 `accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426`; notices in `LICENSES/third-party/vcpkg-0.2.15/`.
 - version_check 0.9.5: MIT OR Apache-2.0; source archive SHA-256 `0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a`; notices in `LICENSES/third-party/version_check-0.9.5/`.
 - windows-link 0.2.1: MIT OR Apache-2.0; source archive SHA-256 `f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5`; notices in `LICENSES/third-party/windows-link-0.2.1/`.
-- x509-cert 0.2.5: Apache-2.0 OR MIT; source archive SHA-256 `1301e935010a701ae5f8655edc0ad17c44bad3ac5ce8c39185f75453b720ae94`; notices in `LICENSES/third-party/x509-cert-0.2.5/`.
+- x509-cert 0.3.2: Apache-2.0 OR MIT; source archive SHA-256 `f475459b263c01a885f4bae7ebff1d4a936bc24a82e0e96188e4c4c70b92704d`; notices in `LICENSES/third-party/x509-cert-0.3.2/`.
 - zeroize 1.8.2: Apache-2.0 OR MIT; source archive SHA-256 `b97154e67e32c85465826e8bcc1c59429aaaf107c1e4a9e53c8d8ccd5eff88d0`; notices in `LICENSES/third-party/zeroize-1.8.2/`.
 - zeroize_derive 1.4.3: Apache-2.0 OR MIT; source archive SHA-256 `85a5b4158499876c763cb03bc4e49185d3cccbabb15b33c627f7884f43db852e`; notices in `LICENSES/third-party/zeroize_derive-1.4.3/`.
 
-The optional engine recipe uses OpenSSL 3.5.9, obtained separately. Its license is
-in LICENSES/third-party/openssl-native-3.5.9/ and its source identity is in SBOM.json.
-BUILDING.txt describes how to obtain and build that native dependency.
+The optional engine recipe selects OpenSSL 3.5.10. Its license is in
+`LICENSES/third-party/openssl-native-3.5.10/`; SBOM.json gives the source
+identity and the two open dependency findings. BUILDING.txt describes the build.
 
-Fe11-sys is a separately published Boreal Cryptosystems package. Its LICENSE,
-COPYRIGHT and OASIS NOTICE.txt accompany that package. The release manifest
-identifies the exact public package. OASIS attribution is retained in full there.
+Fe11-sys is a separate Boreal Cryptosystems package. Its LICENSE, COPYRIGHT
+and OASIS NOTICE.txt accompany that package. The candidate assembly selects matching local sys sources as described in
+ci/PACKAGING.md; the sealed composition records their source and archive identities.

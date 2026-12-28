@@ -33,7 +33,7 @@ fn sum(values: impl IntoIterator<Item = usize>) -> Result<usize> {
     values.into_iter().try_fold(0usize, |total, value| {
         total
             .checked_add(value)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::GenerationParameterAccounting,
             )))
     })
@@ -232,14 +232,14 @@ impl<'a> Storage<'a> {
             ) => {
                 let seed = seed.bind(prepaid)?;
                 if seed.capacity() != *seed_capacity {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                    return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                         crate::NativeExecutionRejection::GenerationPreparationChanged,
                     )));
                 }
                 dsa(*hash, *index, Seed::Output(seed))?
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::GenerationPreparationChanged,
                 )))
             }

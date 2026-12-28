@@ -72,9 +72,10 @@ pub(super) fn execute<W: Write>(
         // Cooperative owns an active native digest; Eager owns the completed
         // but unpublished output. Neither is released by dropping the observer.
         match s.begin_native_digest(NativeDigestAlgorithm::Sha256) {
-            Err(Error::Busy(BusyReason::OperationOwnership(
-                OperationOwnershipBusy::AdvancedOperation,
-            ))) => (),
+            Err(Error::Busy(
+                BusyReason::OperationOwnership(OperationOwnershipBusy::AdvancedOperation),
+                _,
+            )) => (),
             Err(e) => return Err(e.into()),
             Ok(_) => return Err(Failure::Oracle("observer_drop_released_owner")),
         }

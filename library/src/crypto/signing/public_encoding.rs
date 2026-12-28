@@ -36,17 +36,17 @@ impl<'a> PublicEncoding<'a> {
         let point = if algorithm.curve().is_some()
             || semantics.point_encoding == crate::EdwardsPointEncoding::DerOctetString
         {
-            let point = OctetStringRef::from_der(encoded).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            let point = <&OctetStringRef>::from_der(encoded).map_err(|_| {
+                Error::rejected(crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NativePointDer,
                 ))
             })?;
             if !crate::crypto::canonical::matches(&point, encoded).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                Error::rejected(crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::NativePointEncoding,
                 ))
             })? {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::NoncanonicalNativePoint,
                     ),
@@ -59,12 +59,12 @@ impl<'a> PublicEncoding<'a> {
         // Validate the immutable identifier and bit-string representation at
         // the same frontier as the former allocating encoder.
         curve_oid(algorithm).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::CurveOid,
             ))
         })?;
         BitStringRef::from_bytes(point).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::PublicPointBitString,
             ))
         })?;
@@ -73,12 +73,12 @@ impl<'a> PublicEncoding<'a> {
 
     pub(super) fn length(&self) -> Result<usize> {
         usize::try_from(self.encoded_len().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerLength,
             ))
         })?)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyEncoding(
+            Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicDerWidth,
             ))
         })

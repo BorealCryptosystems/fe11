@@ -6,6 +6,7 @@ Requires Python 3.11+ and rustdoc. Writes a new output directory only. Markdown
 rendering does not execute examples. Deployment uses the separate Pages workflow.
 """
 import argparse
+from site_checks import check_api, check_site
 import html
 import os
 from pathlib import Path
@@ -13,8 +14,9 @@ import re
 import shutil
 import subprocess
 from urllib.parse import unquote, urlsplit
+from portable_api import normalize_tree
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 SITE = "https://borealcryptosystems.github.io/fe11/"
 STYLE = """<style>
 :root{color-scheme:light dark;--accent:#176e69;--border:#c5d5d3}
@@ -55,19 +57,18 @@ def main():
             output.is_relative_to(api) or api.is_relative_to(output) or
             output.is_relative_to(previous) or previous.is_relative_to(output)):
         parser.error("Output must be new and disjoint from the source and API trees")
-    for crate in ("fe11", "fe11_sys", "fe11_verify_engine_api", "fe11_verify_engine"):
-        if not (api / crate / "index.html").is_file():
-            parser.error("API tree must contain all four crate indexes")
+    check_api(api)
     if any(p.is_symlink() for p in api.rglob("*")):
         parser.error("API tree must contain regular files and directories")
-    if (any(not (previous / v / "api/fe11/index.html").is_file() for v in ("0.1.0", "0.1.1")) or
+    if (any(not (previous / v / "api/fe11/index.html").is_file() for v in ("0.1.0", "0.1.1", "0.2.0")) or
             any(p.is_symlink() for p in previous.rglob("*"))):
-        parser.error("Previous site must contain the original 0.1.0 and 0.1.1 documentation")
+        parser.error("Previous site must contain the original 0.1.0, 0.1.1 and 0.2.0 documentation")
     version = output / VERSION
     version.mkdir(parents=True)
-    for old_version in ("0.1.0", "0.1.1"):
+    for old_version in ("0.1.0", "0.1.1", "0.2.0"):
         shutil.copytree(previous / old_version, output / old_version)
     shutil.copytree(api, version / "api")
+    normalize_tree(version / "api")
     shutil.copytree(repo / "library/examples/how_to", version / "library/examples/how_to")
     shutil.copyfile(repo / "library/examples/how_to.rs", version / "library/examples/how_to.rs")
     docs = sorted(set(repo.glob("*.md")) | set((repo / "library/docs").rglob("*.md")) |
@@ -149,15 +150,17 @@ def main():
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<title>Fe11 documentation</title>' + STYLE + '<body><h1>Fe11 documentation</h1>'
         '<p>Rust PKCS#11 interfaces, usage recipes and API reference.</p>'
-        '<p><a href="0.2.0/index.html">Fe11 0.2.0 documentation</a> · '
+        '<p><a href="0.3.0/index.html">Fe11 0.3.0 documentation</a> · '
+        '<a href="0.2.0/index.html">Fe11 0.2.0 documentation</a> · '
         '<a href="0.1.1/index.html">Fe11 0.1.1 documentation</a> · '
         '<a href="0.1.0/index.html">Fe11 0.1.0 documentation</a></p>'
-        '<p><a href="0.2.0/library/docs/how-to/index.html">How To</a> · '
-        '<a href="0.2.0/api/index.html">API reference</a></p></body></html>', encoding="utf8")
+        '<p><a href="0.3.0/library/docs/how-to/index.html">How To</a> · '
+        '<a href="0.3.0/api/index.html">API reference</a></p></body></html>', encoding="utf8")
     # Only the known, newly-created renderer scratch directory is removed.
     if work.resolve().parent != output:
         raise ValueError("Unexpected scratch location")
     shutil.rmtree(work)
+    check_site(output, VERSION)
     print(f"Rendered {len(docs)} guides; HTML entry: {output / 'index.html'}")
 
 

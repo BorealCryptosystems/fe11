@@ -67,6 +67,7 @@ impl Session {
         &self,
         spec: SymmetricKeySpec,
     ) -> Result<crate::CreatedObjects<SymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         require_aes(spec.algorithm)?;
         self.generate_symmetric_for(spec)
     }
@@ -83,6 +84,7 @@ impl Session {
     }
     /// Admit AES using the explicit observation plans and controls in its specification.
     pub fn find_aes_key(&self, spec: SymmetricKeySpec) -> Result<SymmetricKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         require_aes(spec.algorithm)?;
         self.find_symmetric_for(spec)
     }
@@ -99,10 +101,8 @@ fn require_aes(algorithm: SymmetricAlgorithm) -> Result<()> {
     ) {
         Ok(())
     } else {
-        Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AesKeyRequired,
         )))
     }
 }
-
-

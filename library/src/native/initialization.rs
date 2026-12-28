@@ -39,7 +39,7 @@ impl<'a> Request<'a> {
     ) -> Result<Self> {
         if let Some(owner) = external {
             if reserved.is_some() || mutexes.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ModuleConfiguration(crate::ModuleConfigurationRejection::InitializationArgumentsDuringAttachment),
                 ));
             }
@@ -96,7 +96,7 @@ pub(super) fn establish(
         Request::Attach { owner, credit, .. } => {
             owner.check(table, interface_flags)?;
             if reservation.borrowed_owner() {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ExternalImageAlreadyHasARuntime,
                 )));
             }
@@ -165,7 +165,7 @@ pub(super) fn establish(
     result?;
     if reservation.borrowed_owner() {
         args.quarantine_loading(&image.uncertain);
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleAcceptedCompetingInitialization,
         )));
     }

@@ -17,6 +17,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
@@ -42,6 +43,7 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
@@ -66,6 +68,7 @@ impl AdvancedSession {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
@@ -89,6 +92,7 @@ impl AdvancedSession {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),

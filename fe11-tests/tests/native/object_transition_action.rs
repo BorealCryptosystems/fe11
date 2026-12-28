@@ -67,7 +67,7 @@ fn local<W: Write>(
     report: &mut Report<W>,
 ) -> std::result::Result<(), Failure> {
     match raw(f, action) {
-        Err(Failure::Product(error @ Error::Rejected(_))) if matches!(&error, Error::Rejected(actual) if *actual == reason) => {
+        Err(Failure::Product(error @ Error::Rejected(_, _))) if matches!(&error, Error::Rejected(actual, _) if *actual == reason) => {
             outcome::record(report, Phase::Body, &Failure::Product(error))
                 .map_err(|_| Failure::Input("report_write"))
         }

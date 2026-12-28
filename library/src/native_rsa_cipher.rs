@@ -136,6 +136,7 @@ impl Session {
         output_capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
@@ -168,6 +169,7 @@ impl Session {
         output_capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         begin(
@@ -199,17 +201,19 @@ impl Session {
         output_capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.encrypt_native_rsa_with_diagnostics(
+        (self.encrypt_native_rsa_with_diagnostics(
             key,
             parameters,
             plaintext,
             output_capacity,
             limits,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -251,10 +255,11 @@ impl Session {
         authentication: Option<ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.decrypt_native_rsa_with_diagnostics(
+        (self.decrypt_native_rsa_with_diagnostics(
             key,
             parameters,
             ciphertext,
@@ -262,7 +267,8 @@ impl Session {
             limits,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -304,17 +310,19 @@ impl crate::AdvancedSession {
         output_capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.encrypt_native_rsa_with_diagnostics(
+        (self.session.encrypt_native_rsa_with_diagnostics(
             key,
             parameters,
             plaintext,
             output_capacity,
             limits,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Synchronous native RSA decryption through the common Session owner.
     /// # Resources read
@@ -330,10 +338,11 @@ impl crate::AdvancedSession {
         authentication: Option<ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.decrypt_native_rsa_with_diagnostics(
+        (self.session.decrypt_native_rsa_with_diagnostics(
             key,
             parameters,
             ciphertext,
@@ -341,6 +350,7 @@ impl crate::AdvancedSession {
             limits,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }

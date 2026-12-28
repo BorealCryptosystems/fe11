@@ -18,7 +18,7 @@ is pre-dispatch. A cause shared by several sites has no single global phase.
 Local detection/handling phase and implementation owner:
 
 - `Session::create_content` — `src/managed/mutations/storage.rs`. Enclosing true branch: `!current()?`.
-- `Session::create_content` — `src/managed/mutations/storage.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectMutation( crate::ObjectMutationBusy::ContentCreationPlanChanged, )))`.
+- `Session::create_content` — `src/managed/mutations/storage.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectMutation( crate::ObjectMutationBusy::ContentCreationPlanChanged, ), _))`.
 
 
 <a id="cause-LabelMutationPlanChanged"></a>
@@ -29,7 +29,7 @@ Local detection/handling phase and implementation owner:
 Local detection/handling phase and implementation owner:
 
 - `set` (module-level helper) — `src/managed/mutations/label/runner.rs`. Enclosing true branch: `!current()?`.
-- `set` (module-level helper) — `src/managed/mutations/label/runner.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectMutation( crate::ObjectMutationBusy::LabelMutationPlanChanged, )))`.
+- `set` (module-level helper) — `src/managed/mutations/label/runner.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectMutation( crate::ObjectMutationBusy::LabelMutationPlanChanged, ), _))`.
 
 
 <a id="cause-ObjectActivity"></a>
@@ -45,7 +45,7 @@ Local detection/handling phase and implementation owner:
 - `Activity::acquire_write_owners` — `src/registry/activity.rs`. Enclosing true branch: `state .owned .iter() .any(|owner| owner.transferred_writers != 0 && !writer_allowed(owner.uid))`.
 - `Activity::acquire_write_owners` — `src/registry/activity.rs`. Enclosing true branch: `!writer_allowed(owner)`.
 - `Activity::acquire_write_owners` — `src/registry/activity.rs`. Enclosing match alternative: `_`.
-- `Reservation::try_operation_permits_retained` — `src/managed/mutations/reservation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectMutation( crate::ObjectMutationBusy::ObjectActivity, )))`.
+- `Reservation::try_operation_permits_retained` — `src/managed/mutations/reservation.rs`. Enclosing match alternative: `Err(Error::Busy(crate::BusyReason::ObjectMutation( crate::ObjectMutationBusy::ObjectActivity, ), _))`.
 - `Reservation::try_prepaid_access` — `src/managed/mutations/possession/prepaid.rs`. Enclosing true branch: `self .try_operation_permits_retained(session, &mut retention.writers)? .is_some()`.
 
 

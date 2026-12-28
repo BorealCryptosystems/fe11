@@ -88,7 +88,7 @@ impl Recipe for super::OwnedGraph {
     }
     fn copy(&self, block: usize, offset: usize, target: &mut [u8]) -> Result<()> {
         if !self.unchanged() {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ChangedRetainedExtensionGraph,
                 ),
@@ -105,7 +105,7 @@ impl Recipe for super::OwnedGraph {
         ) -> Result<()>,
     ) -> Result<()> {
         if !self.unchanged() {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ChangedRetainedExtensionGraph,
                 ),

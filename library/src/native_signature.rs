@@ -411,7 +411,7 @@ impl NativeRecoveredMessage {
 }
 fn put(bytes: &mut [u8], offset: usize, value: u64) -> Result<()> {
     let value = CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeSignature(
+        Error::rejected(crate::RejectionReason::NativeSignature(
             crate::NativeSignatureRejection::SignatureParameterScalarAbiWidth,
         ))
     })?;
@@ -604,3 +604,11 @@ pub(crate) fn with_parameters<T>(
 }
 
 mod api;
+
+crate::owners::identify_by!(NativeSignature, bytes);
+
+crate::owners::identify_by!(NativeRecoveredMessage, bytes);
+
+crate::owners::delivers!(NativeSignature, bytes);
+
+crate::owners::delivers!(NativeRecoveredMessage, bytes);

@@ -33,7 +33,7 @@ impl Progress {
 
     pub(super) fn revision(&self) -> Result<u64> {
         match self.revision.load(Ordering::Acquire) {
-            u64::MAX => Err(Error::Rejected(crate::RejectionReason::Callbacks(
+            u64::MAX => Err(Error::rejected(crate::RejectionReason::Callbacks(
                 crate::CallbacksRejection::NotificationRegistryWithdrawn,
             ))),
             revision => Ok(revision),
@@ -113,7 +113,7 @@ impl Plan {
         self.progress.wake.acquire(admission, || {
             before()?;
             Ok(if self.current()? {
-                Attempt::Occupied(crate::BusyReason::Callbacks(
+                Attempt::occupied(crate::BusyReason::Callbacks(
                     crate::CallbacksBusy::NotificationRegistryCapacity,
                 ))
             } else {

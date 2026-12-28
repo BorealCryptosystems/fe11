@@ -103,9 +103,10 @@ pub fn execute<W: Write>(
                 owner.set_pacing(OperationPacing::Eager)
             };
             match changed {
-                Err(Error::Busy(BusyReason::OperationOwnership(
-                    OperationOwnershipBusy::AdvancedOperation,
-                ))) => (),
+                Err(Error::Busy(
+                    BusyReason::OperationOwnership(OperationOwnershipBusy::AdvancedOperation),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(()) => return Err(Failure::Oracle("settings_active_change_accepted")),
             }

@@ -21,7 +21,7 @@ impl HmacAlgorithm {
             SymmetricAlgorithm::HmacSha256 { .. } => Ok(Self::Sha256),
             SymmetricAlgorithm::HmacSha384 { .. } => Ok(Self::Sha384),
             SymmetricAlgorithm::HmacSha512 { .. } => Ok(Self::Sha512),
-            _ => Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            _ => Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualHmacKeyRequired,
             ))),
         }
@@ -94,7 +94,7 @@ impl Authentication {
     }
     pub(in crate::advanced) fn profile(self, cipher: u8) -> Result<u8> {
         if !(profile::AES128..=profile::AES256).contains(&cipher) {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAesProfile,
             )));
         }
@@ -108,7 +108,7 @@ impl Authentication {
         m: &record::Message<'_>,
     ) -> Result<Self> {
         if !d.family.is_dual() {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAuthenticationFamily,
             )));
         }
@@ -116,12 +116,12 @@ impl Authentication {
         let hash =
             m.params
                 .hash
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualHashAbsent,
                 )))?;
         if (profile::AES128..=profile::AES256).contains(&d.profile) {
             if hash != CKM_SHA256 as u64 {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::LegacyDualHash,
                 )));
             }
@@ -139,12 +139,12 @@ impl Authentication {
             ]
             .into_iter()
             .find(|a| a.hash().mechanism_number() == hash)
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualHmacHash,
             )))?;
             Ok(Self::Hmac(algorithm))
         } else {
-            let algorithm = crate::HashAlgorithm::from_mechanism(hash).ok_or(Error::Rejected(
+            let algorithm = crate::HashAlgorithm::from_mechanism(hash).ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualDigestHash,
                 ),
@@ -175,14 +175,14 @@ impl AuthenticationOwner {
         key: Option<&KeyLease>,
     ) -> Result<()> {
         if mode.mac() != selection.mac().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAuthenticationOwner,
             )));
         }
         match (selection, key) {
             (Authentication::LegacyDigestSha256 | Authentication::Digest(_), None)
             | (Authentication::LegacyHmacSha256 | Authentication::Hmac(_), Some(_)) => Ok(()),
-            _ => Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            _ => Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAuthenticationOwner,
             ))),
         }
@@ -243,7 +243,7 @@ pub(in crate::advanced) fn cipher_profile(d: record::Descriptor) -> Result<u8> {
         profile::DUAL_AES128_SELECTED..=profile::DUAL_AES256_SELECTED => {
             Ok(d.profile - profile::DUAL_SELECTION_OFFSET)
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+        _ => Err(Error::rejected(crate::RejectionReason::CombinedOperations(
             crate::CombinedOperationsRejection::DualCipherProfile,
         ))),
     }
@@ -256,11 +256,11 @@ pub(in crate::advanced) fn record_selection(
         return Ok(None);
     }
     if messages.len() != 1 {
-        return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+        return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
             crate::CombinedOperationsRejection::DualMessageCount,
         )));
     }
-    let m = messages.iter().next().ok_or(Error::Rejected(
+    let m = messages.iter().next().ok_or(Error::rejected(
         crate::RejectionReason::CombinedOperations(
             crate::CombinedOperationsRejection::DualMessageAbsent,
         ),
@@ -272,7 +272,7 @@ pub(in crate::advanced) fn check_record_key(
     keys: &record::KeyBindings<'_>,
 ) -> Result<()> {
     if let Some(mac) = selection.mac() {
-        let key = keys.authentication.ok_or(Error::Rejected(
+        let key = keys.authentication.ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualMacKeyAbsent,
             ),
@@ -280,7 +280,7 @@ pub(in crate::advanced) fn check_record_key(
         if key.key_type != Some(CKK_GENERIC_SECRET as u64)
             && key.key_type != Some(mac.key_type() as u64)
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualMacKeyType,
             )));
         }

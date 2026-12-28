@@ -32,7 +32,7 @@ pub(crate) fn validate(spec: &KemSharedKeySpec) -> Result<()> {
         KemSharedKeySpec::Hkdf { key: spec, .. } => {
             identity(&spec.id, &spec.label)?;
             if spec.length != 32 {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::MlKemSharedSecretLengthIs32Bytes,
                 )));
             }
@@ -46,7 +46,7 @@ pub(crate) fn validate_symmetric(spec: &crate::SymmetricKeySpec) -> Result<()> {
     // ML-KEM returns a 32-byte raw secret. A smaller/larger destination
     // requires an explicit subsequent KDF, never local truncation.
     if spec.algorithm.key_length() != 32 {
-        return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::MlKemSharedSecretLengthIs32Bytes,
         )));
     }
@@ -107,7 +107,7 @@ pub(crate) fn finish_observed(
             spec,
             protection,
         })),
-        _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::KemOutputEvidenceFamilyMismatch,
         ))),
     }

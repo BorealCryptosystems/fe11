@@ -16,10 +16,10 @@ use std::{
 mod observer;
 #[path = "owner_progress.rs"]
 mod owner_progress;
-#[path = "resource_preparation.rs"]
-mod preparation;
 #[path = "resource_preferences.rs"]
 mod preferences;
+#[path = "resource_preparation.rs"]
+mod preparation;
 
 fn expired() -> ResourceAdmission {
     ResourceAdmission::WaitUntil {
@@ -30,7 +30,7 @@ fn expired() -> ResourceAdmission {
 
 fn deadline<T>(result: Result<T>) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::AdmissionDeadline) => Ok(()),
+        Err(Error::AdmissionDeadline(_)) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("expired_admission_dispatched")),
     }
@@ -77,7 +77,11 @@ pub(super) fn execute<W: Write>(
     report: Report<W>,
 ) -> io::Result<bool> {
     if matches!(action, "preferences-3" | "preferences-4") {
-        return preferences::execute(config, if action == "preferences-3" { 3 } else { 4 }, report);
+        return preferences::execute(
+            config,
+            if action == "preferences-3" { 3 } else { 4 },
+            report,
+        );
     }
     if action.starts_with("owner-") {
         return owner_progress::execute(config, action, report);
@@ -144,7 +148,7 @@ pub(super) fn execute<W: Write>(
                     cancellation: signal,
                 };
                 match with_resource_admission(policy, || s.info()) {
-                    Err(Error::AdmissionCancelled) => (),
+                    Err(Error::AdmissionCancelled(_)) => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("cancelled_admission_dispatched")),
                 }

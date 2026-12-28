@@ -11,7 +11,7 @@ impl SessionPolicy {
                 .iter()
                 .any(|other| other.identity == entry.identity)
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::DuplicateSessionPolicyToken,
                 )));
             }

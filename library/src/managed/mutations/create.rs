@@ -18,7 +18,7 @@ fn object_class(input: &[AttributeInput<'_>]) -> Result<ManagedClass> {
         .filter(|attribute| attribute.attribute == StandardAttribute::CLASS)
     {
         let AttributeInputValue::Unsigned(value) = &attribute.value else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationClassAbiRepresentation,
             )));
         };
@@ -28,13 +28,13 @@ fn object_class(input: &[AttributeInput<'_>]) -> Result<ManagedClass> {
             ),
         ))?;
         if selected.is_some_and(|previous| previous != class) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ConflictingCreationClasses,
             )));
         }
         selected = Some(class);
     }
-    selected.ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+    selected.ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
         crate::ObjectCreationRejection::CreationClassIsRequired,
     )))
 }
@@ -65,6 +65,7 @@ impl Session {
         destination_plan: DestinationPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
@@ -94,6 +95,7 @@ impl crate::AdvancedSession {
         destination: DestinationPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;

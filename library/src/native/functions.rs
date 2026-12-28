@@ -30,7 +30,7 @@ impl Lifecycle {
 }
 
 fn required<T>(pointer: Option<T>, function: &'static str) -> Result<T> {
-    pointer.ok_or(Error::Rejected(crate::RejectionReason::NativeLoading(
+    pointer.ok_or(Error::rejected(crate::RejectionReason::NativeLoading(
         crate::NativeLoadingRejection::RequiredFunctionMissing { function },
     )))
 }

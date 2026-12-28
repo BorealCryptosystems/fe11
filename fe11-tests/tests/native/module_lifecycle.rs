@@ -31,9 +31,10 @@ fn read(path: &Path) -> std::result::Result<String, Failure> {
 }
 fn closed_again(module: &Module) -> std::result::Result<(), Failure> {
     match module.close() {
-        Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-            ModuleLifecycleRejection::ModuleClosed,
-        ))) => Ok(()),
+        Err(Error::Rejected(
+            RejectionReason::ModuleLifecycle(ModuleLifecycleRejection::ModuleClosed),
+            _,
+        )) => Ok(()),
         Err(error) => Err(error.into()),
         Ok(()) => Err(Failure::Oracle("closed_module_accepted")),
     }
@@ -100,9 +101,12 @@ fn check(
             *session = Some(context.open_session(true)?);
             let before = module.call_counts()?;
             match context.refresh() {
-                Err(Error::Rejected(RejectionReason::TokenAdministration(
-                    TokenAdministrationRejection::ChangedTokenSessionsRequireClose,
-                ))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::TokenAdministration(
+                        TokenAdministrationRejection::ChangedTokenSessionsRequireClose,
+                    ),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("refresh_live_session_accepted")),
             }
@@ -122,9 +126,10 @@ fn check(
             // Release even after an unexpected return before ordinary cleanup.
             drop(permit);
             match rejected {
-                Err(Error::Busy(BusyReason::LocalAdmission(
-                    LocalAdmissionBusy::ModuleDraining,
-                ))) => (),
+                Err(Error::Busy(
+                    BusyReason::LocalAdmission(LocalAdmissionBusy::ModuleDraining),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(unexpected) => {
                     *session = Some(unexpected);

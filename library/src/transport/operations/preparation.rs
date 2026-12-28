@@ -16,12 +16,12 @@ impl<'a> TransportStorage<'a> {
             UnwrapParameters::RsaOaep { label, hash, mgf } => {
                 bounds::ck_length(label.len())?;
                 CK_MECHANISM_TYPE::try_from(*hash).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyTransport(
+                    Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::OaepHashIdentifierWidth,
                     ))
                 })?;
                 CK_RSA_PKCS_MGF_TYPE::try_from(*mgf).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyTransport(
+                    Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::OaepMgfIdentifierWidth,
                     ))
                 })?;
@@ -50,12 +50,12 @@ impl<'a> TransportStorage<'a> {
             WrapParameters::RsaOaep { label, hash, mgf } => {
                 bounds::ck_length(label.len())?;
                 CK_MECHANISM_TYPE::try_from(*hash).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyTransport(
+                    Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::OaepHashIdentifierWidth,
                     ))
                 })?;
                 CK_RSA_PKCS_MGF_TYPE::try_from(*mgf).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyTransport(
+                    Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::OaepMgfIdentifierWidth,
                     ))
                 })?;

@@ -44,7 +44,7 @@ impl MacOperation {
             .as_ref()
             .is_some_and(|p| !p.unchanged().unwrap_or(false))
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::PssCheckpointParameterIdentity,
             )));
         }
@@ -124,7 +124,7 @@ impl MacOperation {
             || !self.outcome.valid() && !self.input.incremental && processed.is_none()
             || self.step == MessageStep::Failed
         {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::SignatureCheckpointUnavailable,
             )));
         }
@@ -134,12 +134,12 @@ impl MacOperation {
         let outputs = &self
             .signatures
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultsAbsent,
             )))?
             .bytes;
         if self.inputs.len() != self.layouts.len() || outputs.len() != self.inputs.len() {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::SignatureCheckpointShape,
             )));
         }
@@ -206,11 +206,11 @@ impl MacOperation {
         bound: &mut restoration_keys::BoundKeys,
     ) -> Result<()> {
         if keys.encryption.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::UnexpectedRestorationEncryptionKey,
             )));
         }
-        let key = keys.authentication.ok_or(Error::Rejected(
+        let key = keys.authentication.ok_or(Error::rejected(
             crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::RestorationAuthenticationKeyRequired,
             ),
@@ -224,13 +224,13 @@ impl MacOperation {
                     k.message_pss_bits(parameters.selection)?
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::RestoreRsaReferenceRole,
                     )))
                 }
             };
             if (bits / 8 + usize::from(bits % 8 != 0)) != self.size {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::RestoreRsaSize,
                 )));
             }
@@ -275,12 +275,12 @@ impl MacOperation {
         _entry: &SessionEntry,
     ) -> Result<OperationProgress> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageNotComplete,
             )));
         }
         if self.outcome.closing() {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageResultWithheldAfterFailure,
             )));
         }
@@ -292,7 +292,7 @@ impl MacOperation {
                 .as_ref()
                 .is_some_and(|results| results.rejections.iter().any(Option::is_some))
         {
-            let results = self.signatures.take().ok_or(Error::Rejected(
+            let results = self.signatures.take().ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageAlreadyPublished,
                 ),
@@ -312,7 +312,7 @@ impl MacOperation {
                 },
             ))
         } else {
-            let signatures = self.signatures.take().ok_or(Error::Rejected(
+            let signatures = self.signatures.take().ok_or(Error::rejected(
                 crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageAlreadyPublished,
                 ),
@@ -401,7 +401,7 @@ impl MacOperation {
                     .stream_fragment
                     .as_ref()
                     .map(|fragment| Some(fragment.capacity()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::CurrentMessageFragmentAbsent,
                     ))),
                 _ => Ok(None),
@@ -411,7 +411,7 @@ impl MacOperation {
             MessageStep::Single(message) => Some(self.inputs[message][0].capacity()),
             MessageStep::Next(message, part) => Some(self.inputs[message][part].capacity()),
             MessageStep::StreamUpdate(_) | MessageStep::StreamLast(_) => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::StreamPhaseOnBufferedMessage,
                 )))
             }
@@ -424,7 +424,7 @@ impl MacOperation {
             .as_ref()
             .and_then(|signatures| signatures.bytes.get(message))
             .map(Buffer::capacity)
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageSignatureStorageAbsent,
             )))
     }
@@ -464,7 +464,7 @@ impl MacOperation {
             (false, MessageStep::Finish) => "C_MessageSignFinal",
             (true, MessageStep::Finish) => "C_MessageVerifyFinal",
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageNotActive,
                 )))
             }
@@ -501,7 +501,7 @@ impl MacOperation {
 
     pub(in crate::advanced) fn joined_capacity(&self) -> Result<Option<usize>> {
         if !self.pending() {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageOperationNotJoinable,
             )));
         }

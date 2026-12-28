@@ -16,6 +16,7 @@ impl Session {
 
     /// Current session override, or the calling thread's inherited admission.
     pub fn admission(&self) -> crate::SessionAdmission {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.admission
             .clone()
             .unwrap_or_else(crate::admission_wait::current)
@@ -29,6 +30,7 @@ impl Session {
     /// Local callback diagnostics. None means no Notify handler was registered.
     /// This does not acquire native admission or invoke the module.
     pub fn notify_diagnostics(&self) -> Option<crate::NotifyDiagnostics> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.entry
             .notification
             .as_ref()
@@ -64,6 +66,7 @@ impl Session {
     /// A parked cooperative operation keeps its ticket and buffers. This read
     /// takes ordinary session possession without resuming that operation.
     pub fn info(&self) -> Result<SessionInfo> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.check_synchronous_dispatch()?;
         let (data, diagnostic, s) =
             self.prepare_control_with_completion(crate::native::output::session_info)?;

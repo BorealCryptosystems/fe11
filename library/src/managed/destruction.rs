@@ -157,26 +157,29 @@ impl Session {
         plan: crate::ObjectReferencePlan,
         content: crate::ContentObservation,
     ) -> Result<crate::ObjectReferenceReport> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let epoch = self.snapshot.authentication_stamp();
         let progress = crate::session::AdmissionProgress::default();
         {
             let access = self.access_progress_at_epoch(&progress, epoch)?;
             self.managed_handle(&access, object)?;
-            access.native.table.C_DestroyObject.ok_or(Error::Rejected(
+            access.native.table.C_DestroyObject.ok_or(Error::rejected(
                 crate::RejectionReason::ObjectObservation(
                     crate::ObjectObservationRejection::CDestroyObjectUnavailable,
                 ),
             ))?;
         }
-        resident::destroy(self, object, plan, content, &progress, epoch)
+        (resident::destroy(self, object, plan, content, &progress, epoch))
+            .map(crate::owners::deliver)
     }
 
     /// Destroy an exact native owner without reading its attributes first.
     /// The module decides permissions. A native refusal keeps the object; a
     /// successful or uncertain destruction revokes aliases across sessions.
     pub fn destroy_native_object(&self, object: &NativeObjectRef) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if !Arc::ptr_eq(&self.inner, &object.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ForeignNativeObject,
             )));
         }
@@ -241,11 +244,11 @@ impl Session {
             || session_handle != entry.handle
             || resource.handle == CK_INVALID_HANDLE
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ForeignDestructionResource,
             )));
         }
-        let call = state.native.table.C_DestroyObject.ok_or(Error::Rejected(
+        let call = state.native.table.C_DestroyObject.ok_or(Error::rejected(
             crate::RejectionReason::ObjectObservation(
                 crate::ObjectObservationRejection::CDestroyObjectUnavailable,
             ),

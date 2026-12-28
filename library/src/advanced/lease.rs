@@ -57,7 +57,7 @@ impl Identity {
             || ticket == 0
             || domain.advanced_count_invalid.load(Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -66,14 +66,14 @@ impl Identity {
                 return if self.proof_ticket.load(Ordering::Acquire) == ticket {
                     Ok(())
                 } else {
-                    Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                     )))
                 };
             }
             value if value == LeaseClass::Unclassified as u8 => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                 )))
             }
@@ -83,7 +83,7 @@ impl Identity {
             .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
             .map_err(|_| {
                 domain.advanced_count_invalid.store(true, Ordering::Release);
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                 ))
             })?;
@@ -105,7 +105,7 @@ impl Identity {
                     .advanced_stranded
                     .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
             domain.advanced_count_invalid.store(true, Ordering::Release);
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -124,7 +124,7 @@ impl Identity {
         resident_ticket: u64,
     ) -> Result<()> {
         let Binding::Bound { uid, entry, .. } = &self.binding else {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         };
@@ -132,7 +132,7 @@ impl Identity {
             || resident_ticket == 0
             || self.proof_ticket.load(Ordering::Acquire) != resident_ticket
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -214,6 +214,9 @@ impl crate::symmetric::memory::RetainedStorage for TokenLease {
     }
 }
 impl TokenLease {
+    pub(super) fn link_operation(&self, owner: &crate::owners::Lease) {
+        self.identity._credit.link_operation(owner);
+    }
     /// All refusals precede consuming the credited identity. The caller can
     /// retain it beside its access guard and release access first on error.
     pub(super) fn new_retained(
@@ -222,14 +225,14 @@ impl TokenLease {
     ) -> Result<Self> {
         let snapshot = admission.snapshot();
         let entry = admission.entry();
-        let candidate = prepared.as_mut().ok_or(Error::Rejected(
+        let candidate = prepared.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationIdentityAbsent,
             ),
         ))?;
         // No clone escapes preparation. The binding copies fixed-width token
         // identity and weak owners only; it cannot allocate after the increment.
-        let identity = Arc::get_mut(&mut candidate.0).ok_or(Error::Rejected(
+        let identity = Arc::get_mut(&mut candidate.0).ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::SharedUnboundOperationIdentity,
             ),
@@ -239,7 +242,7 @@ impl TokenLease {
             .advanced_count_invalid
             .load(Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -248,7 +251,7 @@ impl TokenLease {
             .advanced_active
             .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationOwnership(
+                Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::TokenOperationCount,
                 ))
             })?;
@@ -275,7 +278,7 @@ impl TokenLease {
             return Ok(());
         }
         if class != LeaseClass::Unclassified as u8 && class != LeaseClass::Stranded as u8 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RetiredOperationLeaseIdentity,
             )));
         }
@@ -288,7 +291,7 @@ impl TokenLease {
                     .advanced_stranded
                     .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1))
                     .map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::OperationOwnership(
+                        Error::rejected(crate::RejectionReason::OperationOwnership(
                             crate::OperationOwnershipRejection::RetiredStrandedCount,
                         ))
                     })?;
@@ -297,7 +300,7 @@ impl TokenLease {
                 .advanced_active
                 .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1))
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::RetiredOperationCount,
                     ))
                 })?;

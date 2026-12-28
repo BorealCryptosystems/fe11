@@ -30,7 +30,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
         let held =
             access
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputPossessionAbsent,
                 )))?;
         let slot = session
@@ -41,7 +41,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputOwnerAbsent,
             )))?
             .outputs_mut()?;
@@ -60,7 +60,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
         let need =
             owner
                 .need()?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputNeedAbsent,
                 )))?;
         if let Need::Destination(index) = need {
@@ -82,7 +82,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputOwnerAbsent,
                 )))?
                 .outputs_mut()?
@@ -120,7 +120,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputOwnerAbsent,
                 )))?
                 .outputs_mut()?;
@@ -145,7 +145,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
                 let item = &owner.slots[index];
                 Some((
                     item.class,
-                    item.admission.clone().ok_or(Error::Rejected(
+                    item.admission.clone().ok_or(Error::rejected(
                         crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::RequestedObservationSelectionAbsent,
                         ),
@@ -179,7 +179,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
                     )?)
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::NativeEffectIsNotAResourceRequest,
                     )))
                 }
@@ -198,24 +198,24 @@ pub(in crate::managed::mutations) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputOwnerAbsent,
                 )))?
                 .outputs_mut()?;
             if owner.need()? != Some(need) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputContinuationChanged,
                 )));
             }
             match (need, candidate) {
                 (Need::Search(_), Candidate::Search(value)) => {
                     let Phase::Destination(index) = owner.phase else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputSearchPhase,
                         )));
                     };
                     let SlotState::Destination { read, .. } = &mut owner.slots[index].state else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputSearchOwner,
                         )));
                     };
@@ -223,14 +223,14 @@ pub(in crate::managed::mutations) fn run<'a, T>(
                 }
                 (Need::Admission(index, need), Candidate::Admission(value)) => {
                     let SlotState::Admission { read, .. } = &mut owner.slots[index].state else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                             crate::ObjectPublicationRejection::NativeOutputAdmissionOwner,
                         )));
                     };
                     read.attach(need, value)?;
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::NativeOutputCandidateKind,
                     )))
                 }
@@ -256,7 +256,7 @@ pub(in crate::managed::mutations) fn run<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputOwnerAbsent,
                 )))?
                 .outputs_mut()?;
@@ -309,19 +309,19 @@ pub(in crate::managed::mutations) fn run<'a, T>(
                 return Ok(());
             }
             if owner.non_search_pending() {
-                return Err(Error::Busy(crate::BusyReason::ObjectPublication(
+                return Err(Error::busy(crate::BusyReason::ObjectPublication(
                     crate::ObjectPublicationBusy::MutationCleanupAwaitsNativeCompletion,
                 )));
             }
             // Retirement is a context fact, not a claim that another native
             // loan has completed or that admission is valid again.
             if initialization_lost {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NativeInitializationRetired,
                 )));
             }
             if held.native.is_uncertain() {
-                return Err(Error::Busy(crate::BusyReason::ObjectPublication(
+                return Err(Error::busy(crate::BusyReason::ObjectPublication(
                     crate::ObjectPublicationBusy::MutationCleanupAwaitsNativeCompletion,
                 )));
             }
@@ -354,12 +354,7 @@ impl OutputsOwner {
     /// A direct refusal can leave no search or returned object to clean up.
     /// This says nothing about unknown effects or frames retained elsewhere;
     /// their reservations and native completion obligations remain unchanged.
-    fn cleanup_is_unneeded(
-        &self,
-        cause: &Error,
-        created: bool,
-        initialization_lost: bool,
-    ) -> bool {
+    fn cleanup_is_unneeded(&self, cause: &Error, created: bool, initialization_lost: bool) -> bool {
         !created
             && initialization_lost
             && matches!(self.phase, Phase::Stopped)

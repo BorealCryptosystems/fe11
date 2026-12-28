@@ -84,9 +84,12 @@ impl SingleKeyCase for Vector {
             },
         )?;
         match session.take_cipher_stream_output(&mut ticket) {
-            Err(Error::Busy(BusyReason::CipherContinuation(
-                CipherContinuationBusy::AeadPlaintextAwaitsSuccessfulFinal,
-            ))) => (),
+            Err(Error::Busy(
+                BusyReason::CipherContinuation(
+                    CipherContinuationBusy::AeadPlaintextAwaitsSuccessfulFinal,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("unauthenticated_plaintext_exposed")),
         }
@@ -135,9 +138,12 @@ impl SingleKeyCase for Vector {
             // Even a tag-only input has not authenticated before Final. An
             // empty successful plaintext owner must not be published early.
             match session.take_cipher_stream_output(&mut ticket) {
-                Err(Error::Busy(BusyReason::CipherContinuation(
-                    CipherContinuationBusy::AeadPlaintextAwaitsSuccessfulFinal,
-                ))) => (),
+                Err(Error::Busy(
+                    BusyReason::CipherContinuation(
+                        CipherContinuationBusy::AeadPlaintextAwaitsSuccessfulFinal,
+                    ),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("empty_plaintext_published_before_final")),
             }

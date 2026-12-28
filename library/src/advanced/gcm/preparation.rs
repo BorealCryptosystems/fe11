@@ -28,7 +28,7 @@ pub(super) fn start_shared_messages(
     // On success this anchor is transferred to the caller unchanged.
     let held: Arc<crate::advanced::ledger::OperationCell>;
     if diagnostics.is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadInvocationDiagnosticsAlreadyInstalled,
         )));
     }
@@ -40,7 +40,7 @@ pub(super) fn start_shared_messages(
     let progress = session.advanced_preflight(|state| {
         check_message_key(state, key, requests.kind(), requests.decrypt(), route)
     })?;
-    let maximum = requests.len().checked_add(1).ok_or(Error::Rejected(
+    let maximum = requests.len().checked_add(1).ok_or(Error::rejected(
         crate::RejectionReason::AeadMessages(crate::AeadMessagesRejection::ValidationReportLength),
     ))?;
     let shape = snapshot::Shape::for_requests(&requests, route, init)?;
@@ -85,7 +85,7 @@ pub(super) fn start_shared_messages(
             let metadata_total = known
                 .checked_sub(shape.metadata_bytes()?)
                 .and_then(|n| n.checked_add(metadata_actual))
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadStorageOverflow,
                 )))?;
             if metadata_total > total {
@@ -139,7 +139,7 @@ pub(super) fn start_shared_messages(
                 }
                 (None, None) => None,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadStorageShapeChanged,
                     )))
                 }

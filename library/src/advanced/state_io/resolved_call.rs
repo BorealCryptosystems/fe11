@@ -31,14 +31,14 @@ impl Call {
         direction: Direction,
     ) -> Result<Self> {
         let capture = || {
-            table.C_GetOperationState.ok_or(Error::Rejected(
+            table.C_GetOperationState.ok_or(Error::rejected(
                 crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::CGetOperationStateUnavailable,
                 ),
             ))
         };
         Ok(match phase {
-            Phase::Info => Self::Info(table.C_GetSessionInfo.ok_or(Error::Rejected(
+            Phase::Info => Self::Info(table.C_GetSessionInfo.ok_or(Error::rejected(
                 crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::CGetSessionInfoUnavailable,
                 ),
@@ -46,7 +46,7 @@ impl Call {
             Phase::Size => Self::Size(capture()?),
             Phase::Bytes => Self::Bytes(capture()?),
             Phase::Restore => {
-                let call = table.C_SetOperationState.ok_or(Error::Rejected(
+                let call = table.C_SetOperationState.ok_or(Error::rejected(
                     crate::RejectionReason::Restoration(
                         crate::RestorationRejection::CSetOperationStateUnavailable,
                     ),
@@ -57,7 +57,7 @@ impl Call {
                     ..
                 } = direction
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                    return Err(Error::rejected(crate::RejectionReason::OperationState(
                         crate::OperationStateRejection::StateIoNotActive,
                     )));
                 };
@@ -68,7 +68,7 @@ impl Call {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                return Err(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateIoNotActive,
                 )))
             }

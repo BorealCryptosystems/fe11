@@ -75,3 +75,18 @@ For GCM, `ulIvLen` preserves the byte length representable in the ABI. `ulIvBits
 `validation_flags` is an explicit read, separate from the cryptographic result. It transmits the requested type for the application to interpret. Correlated capture is available on supporting Advanced ticket owners and helpers that return a report. Synchronous facades provide separate explicit reads. Missing functions and refusals remain distinct from a successful observation of zero flags.
 
 For CCM message records, the declared text length remains binding on a completed result even when accepted-input history is absent. A successful terminal-length assertion requires a completed message; incomplete or rejected messages retain their own dispositions.
+
+## Scope of observations
+
+[Owner queries](library/docs/resources.md) read a bounded index. Accounting
+capacity covers every category even for a filtered query. Missing rows describe
+the selection. Anonymous presence can include an earlier refusal or page.
+A fresh inventory can produce a different answer. Diagnostic IDs grant no
+permission to close, reclaim or retry.
+
+[Key descriptions](library/docs/how-to/key-binding.md) separate caller declarations,
+token observations and verification. A successful import can request parameters
+without reading them back. Only an explicit binding call signs the domain,
+fresh challenge and SPKI digest. A mismatched signature is a completed check.
+A verification error can also follow a completed signature. Preserve the
+signing state when deciding how to recover.

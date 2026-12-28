@@ -78,6 +78,10 @@ mod advanced;
 mod bounds;
 
 pub mod diagnostics;
+mod key_facts;
+mod owners;
+pub use key_facts::*;
+pub use owners::*;
 mod error;
 mod interfaces;
 mod module;
@@ -127,6 +131,7 @@ pub use advanced::{ValidationCaptureMode, ValidationObservation, ValidationRepor
 mod administration;
 mod authentication;
 mod crypto;
+pub use crypto::binding::*;
 mod random;
 pub use crypto::kem::{
     KemCiphertext, KemDecapsulationKey, KemEncapsulation, KemEncapsulationKey, KemKeyPair,
@@ -184,8 +189,8 @@ pub use native_digest::{
 mod transport;
 pub use crypto::derivation::*;
 pub use crypto::{
-    ClassicalKeyAlgorithm, ClassicalKeyPair, ClassicalKeySpec, ClassicalSignature, EcCurve,
-    RsaExponentClass, RsaPssParameters, RsaSignatureProfile, SignatureHashProvenance,
+    ClassicalKeyAlgorithm, ClassicalKeySpec, ClassicalSignature, DescribedClassicalKeyPair,
+    EcCurve, RsaExponentClass, RsaPssParameters, RsaSignatureProfile, SignatureHashProvenance,
     SignatureProfile, SigningKey, SigningRequest,
 };
 pub use crypto::{

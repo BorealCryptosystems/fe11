@@ -93,7 +93,7 @@ impl ClassicAeadParameters<'_> {
                 Ok(n * 8)
             }
             Self::Stream { .. } | Self::ChaCha20IetfBytes { .. } => Ok(128),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::ClassicAeadTagLength,
                 ),
@@ -105,7 +105,7 @@ impl ClassicAeadParameters<'_> {
         let output = if decrypt {
             input.checked_sub(tag).ok_or(Error::InvalidCiphertext)?
         } else {
-            input.checked_add(tag).ok_or(Error::Rejected(
+            input.checked_add(tag).ok_or(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AeadOutputLengthOverflow,
                 ),
@@ -130,7 +130,7 @@ impl ClassicAeadParameters<'_> {
                     || iv.len() as u128 > u32::MAX as u128
                     || aad.len() as u128 > u32::MAX as u128
                 {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::GcmNormativeParameterBounds,
                         ),
@@ -149,7 +149,7 @@ impl ClassicAeadParameters<'_> {
                     0,
                     aad.len(),
                     mac_length,
-                    ccm_data_length.ok_or(Error::Rejected(
+                    ccm_data_length.ok_or(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::CcmRequiresDeclaredPlaintextLength,
                         ),
@@ -190,3 +190,7 @@ impl ClassicAeadCiphertext {
         self.tag_bits
     }
 }
+
+crate::owners::identify_by!(ClassicAeadCiphertext, bytes);
+
+crate::owners::delivers!(ClassicAeadCiphertext, bytes, nonce, retention);

@@ -18,7 +18,7 @@ from native_selection import selection
 from native_qualification import policy as qualification_policy
 from types import SimpleNamespace
 
-RUST = ("1.81.0", "1.100.0")
+RUST = ("1.87.0", "1.100.0")
 STORES = ("file", "db")
 INTERFACES = ("Legacy240", "Standard32")
 SHARDS = 32

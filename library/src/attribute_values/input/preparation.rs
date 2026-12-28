@@ -29,7 +29,7 @@ pub(crate) struct InputTemplateStorage<'a> {
 }
 
 fn bytes<T>(count: usize) -> Result<usize> {
-    count.checked_mul(size_of::<T>()).ok_or(Error::Rejected(
+    count.checked_mul(size_of::<T>()).ok_or(Error::rejected(
         crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataAccountingOverflow,
         ),
@@ -40,7 +40,7 @@ fn sum(values: impl IntoIterator<Item = usize>) -> Result<usize> {
     values.into_iter().try_fold(0usize, |total, value| {
         total
             .checked_add(value)
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeTemplateTotalAccounting,
             )))
     })
@@ -49,7 +49,7 @@ fn sum(values: impl IntoIterator<Item = usize>) -> Result<usize> {
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributeValues(
+        Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataAllocation,
         ))
     })?;
@@ -93,7 +93,7 @@ impl<'a> InputTemplatePlan<'a> {
             next += 1;
             for (offset, attribute) in attributes.iter().enumerate() {
                 if start.checked_add(offset) != Some(storage.witnesses.len()) {
-                    return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributeArenaConstructionOrder,
                     )));
                 }
@@ -103,7 +103,7 @@ impl<'a> InputTemplatePlan<'a> {
                         cursor = cursor
                             .checked_add(children.len())
                             .filter(|end| *end <= self.measured.attributes)
-                            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                                 crate::AttributeValuesRejection::AttributeArenaRange,
                             )))?;
                         pending.push((children, child_start));
@@ -113,7 +113,7 @@ impl<'a> InputTemplatePlan<'a> {
                         }
                     }
                     source => {
-                        let length = value_size(attribute)?.ok_or(Error::Rejected(
+                        let length = value_size(attribute)?.ok_or(Error::rejected(
                             crate::RejectionReason::AttributeValues(
                                 crate::AttributeValuesRejection::FlatInputRequired,
                             ),
@@ -137,7 +137,7 @@ impl<'a> InputTemplatePlan<'a> {
             || storage.witnesses.len() != self.measured.attributes
             || storage.prepared.len() != self.measured.values
         {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeArenaUnfinished,
             )));
         }

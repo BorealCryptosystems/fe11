@@ -43,7 +43,7 @@ impl<'a> RecordPlan<'a> {
         ceilings: crate::CryptoLimits,
         pending: bool,
     ) -> Result<Self> {
-        let message = messages.iter().next().ok_or(Error::Rejected(
+        let message = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::ReconstructionDigestMessageAbsent,
             ),
@@ -62,19 +62,19 @@ impl<'a> RecordPlan<'a> {
         let output_capacity = message
             .params
             .digest_output
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestOutputDescriptorAbsent,
             )))?
             .capacity;
         if selection.route() == crate::advanced::MessageRoute::Single
             && count != usize::from(message.state != record::MessageState::Finished)
         {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::SingleDigestInputCount,
             )));
         }
         if selection.has_oid() != message.params.digest_oid.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestOidSelection,
             )));
         }
@@ -97,7 +97,7 @@ impl<'a> RecordPlan<'a> {
             .and_then(|n| n.checked_add(oid.checked_mul(2)?))
             .and_then(|n| n.checked_add(temporary))
             .and_then(|n| n.checked_add(graph_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestGraphAccounting,
             )))?;
         let mut step = match descriptor.phase.name() {
@@ -106,13 +106,13 @@ impl<'a> RecordPlan<'a> {
             "C_DigestUpdate" => Step::Update(message.next_fragment),
             "C_DigestFinal" => Step::Final,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::ReconstructionDigestPhase,
                 )))
             }
         };
         if graph.is_some() && (pending || step == Step::Init) {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestExtensionAsynchronousModeOrInitReplayIsUnavailable,
             )));
         }
@@ -123,7 +123,7 @@ impl<'a> RecordPlan<'a> {
         {
             if pending || !matches!(step, Step::Single | Step::Final) || descriptor.input.is_open()
             {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestOutputWaitingPhase,
                 )));
             }
@@ -176,7 +176,7 @@ impl<'a> RecordPlan<'a> {
         for (target, source) in frame.parts.iter_mut().zip(self.message.fragments.iter()) {
             let source = source?;
             if target.as_slice().len() != source.len() {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestSnapshotPartCount,
                 )));
             }
@@ -202,7 +202,7 @@ impl Storage {
     pub(in crate::advanced) fn temporary_bytes(count: usize) -> Result<usize> {
         count
             .checked_mul(std::mem::size_of::<UnboundBuffer>())
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestSnapshotMetadataAccounting,
             )))
     }
@@ -232,26 +232,26 @@ impl Storage {
         crate::bounds::ck_length(capacity)?;
         let mut parts = Vec::new();
         parts.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::DigestContinuation(
+            Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::AdvancedInputAllocation,
             ))
         })?;
         let mut destination = Vec::new();
         destination.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::DigestContinuation(
+            Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::AdvancedInputAllocation,
             ))
         })?;
         for length in lengths {
             if parts.len() == count {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestSnapshotPartCount,
                 )));
             }
             parts.push(UnboundBuffer::allocate(length?)?);
         }
         if parts.len() != count {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestSnapshotPartCount,
             )));
         }
@@ -288,7 +288,7 @@ impl Storage {
         provisional
             .checked_sub(requested)
             .and_then(|n| n.checked_add(self.retirement.allocated_bytes().ok()?))
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestRetirementAccounting,
             )))
     }
@@ -297,11 +297,11 @@ impl Storage {
             .metadata_bytes()?
             .checked_add(Self::temporary_bytes(self.parts.capacity())?)
             .and_then(|n| n.checked_add(self.output.allocated()))
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestSnapshotStorageAccounting,
             )))?;
         for part in &self.parts {
-            bytes = bytes.checked_add(part.allocated()).ok_or(Error::Rejected(
+            bytes = bytes.checked_add(part.allocated()).ok_or(Error::rejected(
                 crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestSnapshotStorageAccounting,
                 ),
@@ -311,7 +311,7 @@ impl Storage {
             bytes = bytes
                 .checked_add(value.allocated())
                 .and_then(|n| n.checked_add(witness.allocated()))
-                .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestSnapshotStorageAccounting,
                 )))?;
         }
@@ -367,7 +367,7 @@ impl RecordStorage<'_> {
                     .transpose()?
                     .unwrap_or(0),
             )
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestReconstructionAccounting,
             )))
     }
@@ -383,7 +383,7 @@ impl PreparedCheckpoint {
     ) -> Result<()> {
         match (self.graph.as_ref(), contract) {
             (Some(_), Some(_)) | (None, None) => Ok(()),
-            _ => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            _ => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestDestinationDeclarationAbsentOrUnexpected,
             ))),
         }

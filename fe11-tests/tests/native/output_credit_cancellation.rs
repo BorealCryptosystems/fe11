@@ -65,7 +65,7 @@ pub(super) fn execute(module: &Module, peer: &Session, held: SecretBytes) -> Res
         }
         observed?;
         match outcome {
-            Err(Error::AdmissionCancelled) => (),
+            Err(Error::AdmissionCancelled(_)) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("cancel_wait_unexpected_success")),
         }

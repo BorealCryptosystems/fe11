@@ -22,7 +22,7 @@ pub(in crate::advanced) fn check_message_key(
                 ) => {}
         MessageKey::Native(_) => {}
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageKeyReferenceSelection,
             )))
         }
@@ -30,7 +30,7 @@ pub(in crate::advanced) fn check_message_key(
     let f = s
         .native
         .messages
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::MessageInterfaceUnavailable,
         )))?;
     let available = if decrypt {
@@ -49,7 +49,7 @@ pub(in crate::advanced) fn check_message_key(
             }
     };
     if !available {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadMessageMessageFunctionsUnavailable,
         )));
     }
@@ -102,7 +102,7 @@ impl AeadMessageOperation {
                 if !input_nonce
                     || expected_tag.is_some_and(|expected| tag.as_slice() != expected.as_slice())
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadMessageInitInputBytesMutation,
                     )));
                 }
@@ -146,7 +146,7 @@ impl AeadMessageOperation {
             nonce.as_slice().as_ptr().cast_mut(),
             tag.as_slice().as_ptr().cast_mut(),
         )? {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadNativeParameterIdentity,
             )));
         }
@@ -155,7 +155,7 @@ impl AeadMessageOperation {
             .as_ref()
             .is_some_and(|expected| tag.as_slice() != expected.as_slice())
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageNativeTagMutation,
             )));
         }
@@ -163,13 +163,13 @@ impl AeadMessageOperation {
             // The decrypt IV is an input even when the ignored generator is
             // nonzero. Do not derive a slice bound from ignored fixed bits.
             if nonce.as_slice() != frame.origin.iv() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageDecryptNonceMutation,
                 )));
             }
         } else {
             if !frame.origin.fixed_bits_unchanged(nonce.as_slice()) {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageGeneratedFixedBitsMutation,
                 )));
             }
@@ -180,7 +180,7 @@ impl AeadMessageOperation {
                     observe_generated_nonce(&mut frame.observed_nonce, nonce.as_slice())?;
                 }
             } else if nonce.as_slice() != frame.origin.iv() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageProvidedNonceMutation,
                 )));
             }

@@ -85,7 +85,7 @@ impl PreparedInput {
         let mut required = size
             .checked_mul(2)
             .and_then(|n| n.checked_add(metadata))
-            .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestInjectionStorageSize,
             )))?;
         loop {
@@ -111,7 +111,7 @@ impl PreparedInput {
                         .allocated()
                         .checked_add(expected.allocated())
                         .and_then(|n| n.checked_add(metadata))
-                        .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                        .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                             crate::DigestContinuationRejection::DigestInjectionStorageSize,
                         )))?;
                     if actual > required {
@@ -184,7 +184,7 @@ impl PreparedInput {
             (Some(Self::Bytes(_)), Input::Bytes(..), None) => None,
             (Some(Self::Key { .. }), Input::Key(key), Some(_)) => {
                 if retired_reader.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                         crate::DigestContinuationRejection::DigestReaderRetirementOccupied,
                     )));
                 }
@@ -194,7 +194,7 @@ impl PreparedInput {
                 ))
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestInputPreparation,
                 )))
             }
@@ -223,7 +223,7 @@ impl PreparedInput {
 
 fn synchronous(session: &Session) -> Result<()> {
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::CallerDrivenDigestRequiresASynchronousSession,
         )));
     }
@@ -261,7 +261,7 @@ fn finish(
 ) -> Result<OperationProgress> {
     synchronous(session)?;
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
         )));
     }
@@ -269,7 +269,7 @@ fn finish(
     let access = session.advanced_access()?;
     if session.entry.advanced_progress.retired(ticket.id)? {
         ticket.id = 0;
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
         )));
     }
@@ -283,7 +283,7 @@ fn finish(
         )?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleDigestTicket,
             )));
         }
@@ -296,7 +296,7 @@ fn finish(
             || operation.continuation_status.is_frozen()
             || operation.validation_pending()
         {
-            return Err(Error::Busy(crate::BusyReason::DigestContinuation(
+            return Err(Error::busy(crate::BusyReason::DigestContinuation(
                 crate::DigestContinuationBusy::DigestControlInProgress,
             )));
         }
@@ -307,7 +307,7 @@ fn finish(
                 body.input.close();
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestResultContractMismatch,
                 )))
             }

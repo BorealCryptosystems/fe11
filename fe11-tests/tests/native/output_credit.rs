@@ -53,6 +53,7 @@ fn boundary_attempt(
                 resource: ResourceKind::SymmetricByteBudget,
                 requested,
                 limit: actual,
+                ..
             }) if actual == limit
                 && requested > limit
                 && expected.map_or(true, |v| v == requested) =>
@@ -275,9 +276,10 @@ pub(super) fn execute<W: Write>(
         } else {
             let before = m.call_counts()?;
             match peer.generate_random(OUTPUT_BYTES) {
-                Err(Error::Busy(BusyReason::MemoryAccounting(
-                    MemoryAccountingBusy::SymmetricByteBudget,
-                ))) => (),
+                Err(Error::Busy(
+                    BusyReason::MemoryAccounting(MemoryAccountingBusy::SymmetricByteBudget),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("output_credit_retention_missing")),
             }

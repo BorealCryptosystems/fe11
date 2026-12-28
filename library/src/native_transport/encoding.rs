@@ -88,7 +88,7 @@ impl<'a> Recipe<'a> {
             Some(contract) => {
                 contract.check(&session.inner, operation)?;
                 if contract.mechanism_number() != kind as u64 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeTransport(
+                    return Err(Error::rejected(crate::RejectionReason::NativeTransport(
                         crate::NativeTransportRejection::HistoricalTransportMechanismLayoutMismatch,
                     )));
                 }
@@ -202,7 +202,7 @@ impl<'a> Recipe<'a> {
 
 pub(super) fn scalar(raw: &mut [u8], offset: usize, value: u64) -> Result<()> {
     let value = CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeTransport(
+        Error::rejected(crate::RejectionReason::NativeTransport(
             crate::NativeTransportRejection::TransportScalarAbiWidth,
         ))
     })?;
@@ -305,7 +305,7 @@ pub(super) fn encode<'a>(
             if bytes.is_some_and(|b| b.len() != mechanism.bytes)
                 || (bytes.is_none() && !mechanism.optional)
             {
-                return Err(Error::Rejected(crate::RejectionReason::NativeTransport(
+                return Err(Error::rejected(crate::RejectionReason::NativeTransport(
                     crate::NativeTransportRejection::TransportFixedParameterExtent,
                 )));
             }
@@ -546,7 +546,7 @@ pub(super) fn encode<'a>(
         }
         NativeTransportParameters::SkipjackPrivate(p) => {
             if p.prime.len() != p.base.len() {
-                return Err(Error::Rejected(crate::RejectionReason::NativeTransport(
+                return Err(Error::rejected(crate::RejectionReason::NativeTransport(
                     crate::NativeTransportRejection::SkipjackSharedPGExtent,
                 )));
             }

@@ -22,7 +22,7 @@ mod materialize;
 pub(in crate::advanced) use materialize::Materialized;
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageSnapshotShape,
     ))
 }
@@ -165,12 +165,12 @@ impl NativeMessageOperation {
             || self.released.output.is_some()
             || matches!(self.phase, Phase::Init | Phase::Complete)
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageNotAtACapturableBoundary,
             )));
         }
         if !self.unchanged() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::ChangedGenericMessageSnapshotInput,
             )));
         }

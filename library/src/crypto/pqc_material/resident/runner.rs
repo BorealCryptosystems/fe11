@@ -11,7 +11,7 @@ struct Initial {
 fn add(values: impl IntoIterator<Item = usize>) -> Result<usize> {
     values.into_iter().try_fold(0usize, |sum, value| {
         sum.checked_add(value)
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportMetadataSize,
             )))
     })
@@ -64,7 +64,7 @@ pub(crate) fn export(
     admission: crate::ObjectAdmission,
 ) -> Result<PqcPrivateExport> {
     if key.class() != ManagedClass::PrivateKey {
-        return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+        return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
             crate::PostQuantumKeysRejection::PqcExportRequiresPrivateKey,
         )));
     }
@@ -76,7 +76,7 @@ pub(crate) fn export(
                 .native
                 .table
                 .C_GetAttributeValue
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::CGetAttributeValueUnavailable,
                 )))?;
             Ok(())
@@ -151,7 +151,7 @@ pub(crate) fn export(
                     .publish(registry.bind_pqc_export(owner))?;
                 break (coordination, access);
             }
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(storage);
                 drop(registry);
                 drop(credit);
@@ -168,7 +168,7 @@ pub(crate) fn export(
         let held =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcExportPossessionAbsent,
                 )))?;
         let handle = session.managed_handle(&held, key)?;
@@ -180,7 +180,7 @@ pub(crate) fn export(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportOwnerAbsent,
             )))?
             .pqc_export_mut()?;
@@ -194,7 +194,7 @@ pub(crate) fn export(
         }
         let need = owner
             .need()
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcExportResourceNeedAbsent,
             )))?;
         drop(payload);
@@ -204,7 +204,7 @@ pub(crate) fn export(
             let candidate = prepare(need, encoding, &policy, &waiter)?;
             let resumed = match session.try_operation_access_progress(false, progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(progress)?);
                     continue;
@@ -221,7 +221,7 @@ pub(crate) fn export(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcExportOwnerAbsent,
                 )))?
                 .pqc_export_mut()?

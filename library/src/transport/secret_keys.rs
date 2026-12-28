@@ -87,10 +87,11 @@ impl Session {
         spec: SymmetricIntroductionSpec,
         material: SecretBytes,
     ) -> Result<crate::CreatedObjects<IntroducedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
         if material.as_slice().len() != spec.key.algorithm.key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::TransportSecretLength,
             )));
         }
@@ -101,6 +102,7 @@ impl Session {
         &self,
         spec: SymmetricIntroductionSpec,
     ) -> Result<crate::CreatedObjects<IntroducedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         crate::advanced::introduced_symmetric_synchronous(self, spec, true, &mut diagnostics)
     }
@@ -115,7 +117,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::NativeIntroductionUnavailable,
                     ),
@@ -163,13 +165,13 @@ impl Session {
             reference_admission.progress(),
             diagnostics,
             |key, evidence, _public| {
-                let observed = evidence.introduction.ok_or(Error::Rejected(
+                let observed = evidence.introduction.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::ImportedSymmetricHistoryReportAbsent,
                     ),
                 ))?;
 
-                let mechanisms = evidence.mechanisms.ok_or(Error::Rejected(
+                let mechanisms = evidence.mechanisms.ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::KeyMechanismReportAbsent,
                     ),
@@ -185,6 +187,7 @@ impl Session {
         &self,
         spec: SymmetricIntroductionSpec,
     ) -> Result<IntroducedSymmetricKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         crate::advanced::introduced_symmetric_synchronous(self, spec, false, &mut diagnostics)
             .and_then(|outcome| outcome.observation)
@@ -201,10 +204,11 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::AeadCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
+        (self.symmetric_aead(
             key.key.view(),
             p,
             &[message],
@@ -213,7 +217,8 @@ impl Session {
             false,
             &mut retirement,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// AEAD decryption using an introduced operation key. A zero-bit GCM tag
     /// provides no authentication; the result exposes tag_bits().
@@ -227,20 +232,23 @@ impl Session {
         ciphertext: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
-            key.key.view(),
-            p,
-            &[ciphertext],
-            limits,
-            false,
-            true,
-            &mut retirement,
-            &mut message_diagnostics,
-        )
-        .map(|x| x.into_plaintext())
+        (self
+            .symmetric_aead(
+                key.key.view(),
+                p,
+                &[ciphertext],
+                limits,
+                false,
+                true,
+                &mut retirement,
+                &mut message_diagnostics,
+            )
+            .map(|x| x.into_plaintext()))
+        .map(crate::owners::deliver)
     }
     /// Multipart AEAD using an introduced operation key.
     /// # Resources read
@@ -253,10 +261,11 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::AeadCiphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
+        (self.symmetric_aead(
             key.key.view(),
             p,
             parts,
@@ -265,7 +274,8 @@ impl Session {
             false,
             &mut retirement,
             &mut message_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Multipart authenticated decryption with no intermediate plaintext publication.
     /// # Resources read
@@ -278,20 +288,23 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::AeadPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut message_diagnostics = None;
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        self.symmetric_aead(
-            key.key.view(),
-            p,
-            parts,
-            limits,
-            true,
-            true,
-            &mut retirement,
-            &mut message_diagnostics,
-        )
-        .map(|x| x.into_plaintext())
+        (self
+            .symmetric_aead(
+                key.key.view(),
+                p,
+                parts,
+                limits,
+                true,
+                true,
+                &mut retirement,
+                &mut message_diagnostics,
+            )
+            .map(|x| x.into_plaintext()))
+        .map(crate::owners::deliver)
     }
     /// Native full HMAC with an introduced operation key.
     /// # Resources read
@@ -303,24 +316,27 @@ impl Session {
         message: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::MessageAuthenticationCode> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.symmetric_mac(
-            key.key.view(),
-            &[message],
-            limits,
-            false,
-            None,
-            &mut extension_diagnostics,
-        )
-        .and_then(|r| {
-            r.0.ok_or(Error::Rejected(
-                crate::RejectionReason::SymmetricParameters(
-                    crate::SymmetricParametersRejection::MacOutputUnavailable,
-                ),
-            ))
-        })
+        (self
+            .symmetric_mac(
+                key.key.view(),
+                &[message],
+                limits,
+                false,
+                None,
+                &mut extension_diagnostics,
+            )
+            .and_then(|r| {
+                r.0.ok_or(Error::rejected(
+                    crate::RejectionReason::SymmetricParameters(
+                        crate::SymmetricParametersRejection::MacOutputUnavailable,
+                    ),
+                ))
+            }))
+        .map(crate::owners::deliver)
     }
     /// Native multipart HMAC with an introduced operation key.
     /// # Resources read
@@ -332,24 +348,27 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::MessageAuthenticationCode> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.symmetric_mac(
-            key.key.view(),
-            parts,
-            limits,
-            true,
-            None,
-            &mut extension_diagnostics,
-        )
-        .and_then(|r| {
-            r.0.ok_or(Error::Rejected(
-                crate::RejectionReason::SymmetricParameters(
-                    crate::SymmetricParametersRejection::MacOutputUnavailable,
-                ),
-            ))
-        })
+        (self
+            .symmetric_mac(
+                key.key.view(),
+                parts,
+                limits,
+                true,
+                None,
+                &mut extension_diagnostics,
+            )
+            .and_then(|r| {
+                r.0.ok_or(Error::rejected(
+                    crate::RejectionReason::SymmetricParameters(
+                        crate::SymmetricParametersRejection::MacOutputUnavailable,
+                    ),
+                ))
+            }))
+        .map(crate::owners::deliver)
     }
     /// Native verification with an introduced HMAC operation key.
     /// # Resources read
@@ -362,6 +381,7 @@ impl Session {
         mac: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -386,6 +406,7 @@ impl Session {
         mac: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();

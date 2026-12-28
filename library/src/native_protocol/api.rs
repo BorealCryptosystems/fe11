@@ -12,6 +12,7 @@ impl Session {
         parameters: NativeKipParameters<'_>,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeObjectView>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.derive_native_kip_selected(base, parameters, template, &mut diagnostics)
             .map(|outcome| outcome.map(|created| created.object))
@@ -25,6 +26,7 @@ impl Session {
         parameters: NativeKipParameters<'_>,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeDerivedObject>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.derive_native_kip_selected(base, parameters, template, &mut diagnostics)
     }
@@ -62,14 +64,16 @@ impl Session {
         parameters: NativeKipParameters<'_>,
         output_capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
-        self.wrap_native_kip_with_diagnostic(
+        (self.wrap_native_kip_with_diagnostic(
             wrapping_key,
             target,
             parameters,
             output_capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     pub(super) fn wrap_native_kip_with_diagnostic(
@@ -115,6 +119,7 @@ impl Session {
         parameters: NativeKipParameters<'_>,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeUnwrappedObject>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.unwrap_native_kip_selected(key, blob, parameters, template, &mut diagnostics)
     }
@@ -160,10 +165,11 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.compute_native_kip_mac_with_diagnostics(
+        (self.compute_native_kip_mac_with_diagnostics(
             key,
             parameters,
             input,
@@ -171,7 +177,8 @@ impl Session {
             requested_bytes,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -208,7 +215,7 @@ impl Session {
                         if result.as_bytes().len() == requested_bytes {
                             Ok(result)
                         } else {
-                            Err(Error::Rejected(
+                            Err(Error::rejected(
                                 crate::RejectionReason::NativeProtocols(crate::NativeProtocolsRejection::NativeKipMacLengthDiffersFromRequestedLength),
                             ))
                         }
@@ -231,6 +238,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -295,10 +303,11 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.sign_native_cms_with_diagnostics(
+        (self.sign_native_cms_with_diagnostics(
             key,
             parameters,
             route,
@@ -307,7 +316,8 @@ impl Session {
             capacity,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -326,7 +336,7 @@ impl Session {
         let (input, kind) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeProtocols(
+                    return Err(Error::rejected(crate::RejectionReason::NativeProtocols(
                         crate::NativeProtocolsRejection::SingleCmsCallRequiresOneInput,
                     )));
                 }
@@ -375,10 +385,11 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.sign_native_cms_recover_with_diagnostics(
+        (self.sign_native_cms_recover_with_diagnostics(
             key,
             parameters,
             input,
@@ -386,7 +397,8 @@ impl Session {
             capacity,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -437,6 +449,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -466,7 +479,7 @@ impl Session {
         let (input, kind) = match route {
             MessageRoute::Single => {
                 if parts.len() != 1 {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeProtocols(
+                    return Err(Error::rejected(crate::RejectionReason::NativeProtocols(
                         crate::NativeProtocolsRejection::SingleCmsCallRequiresOneInput,
                     )));
                 }
@@ -515,17 +528,19 @@ impl Session {
         capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.verify_native_cms_recover_with_diagnostics(
+        (self.verify_native_cms_recover_with_diagnostics(
             key,
             parameters,
             signature,
             limits,
             capacity,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     // Internal callers supply their outer publication owner; no helper
@@ -571,6 +586,7 @@ impl crate::AdvancedSession {
         parameters: NativeKipParameters<'_>,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeDerivedObject>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session
             .derive_native_kip_selected(base, parameters, template, &mut diagnostics)
@@ -583,6 +599,7 @@ impl crate::AdvancedSession {
         parameters: NativeKipParameters<'_>,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeObjectView>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session
             .derive_native_kip_selected(base, parameters, template, &mut diagnostics)
@@ -597,14 +614,16 @@ impl crate::AdvancedSession {
         parameters: NativeKipParameters<'_>,
         output_capacity: usize,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostic = None;
-        self.session.wrap_native_kip_with_diagnostic(
+        (self.session.wrap_native_kip_with_diagnostic(
             wrapping_key,
             target,
             parameters,
             output_capacity,
             &mut diagnostic,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Synchronous unwrap native kip through the common Session owner.
@@ -615,6 +634,7 @@ impl crate::AdvancedSession {
         parameters: NativeKipParameters<'_>,
         template: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeUnwrappedObject>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session
             .unwrap_native_kip_selected(key, blob, parameters, template, &mut diagnostics)
@@ -633,10 +653,11 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.compute_native_kip_mac_with_diagnostics(
+        (self.session.compute_native_kip_mac_with_diagnostics(
             key,
             parameters,
             input,
@@ -644,7 +665,8 @@ impl crate::AdvancedSession {
             requested_bytes,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Synchronous verify native kip mac through the common Session owner.
@@ -659,6 +681,7 @@ impl crate::AdvancedSession {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -686,10 +709,11 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.sign_native_cms_with_diagnostics(
+        (self.session.sign_native_cms_with_diagnostics(
             key,
             parameters,
             route,
@@ -698,7 +722,8 @@ impl crate::AdvancedSession {
             capacity,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Synchronous sign native cms recover through the common Session owner.
@@ -714,10 +739,11 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.sign_native_cms_recover_with_diagnostics(
+        (self.session.sign_native_cms_recover_with_diagnostics(
             key,
             parameters,
             input,
@@ -725,7 +751,8 @@ impl crate::AdvancedSession {
             capacity,
             authentication,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Synchronous verify native cms through the common Session owner.
@@ -741,6 +768,7 @@ impl crate::AdvancedSession {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
@@ -767,16 +795,18 @@ impl crate::AdvancedSession {
         capacity: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<ExtensionResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut extension_diagnostics =
             crate::mechanism_extension::operation::Invocation::default();
-        self.session.verify_native_cms_recover_with_diagnostics(
+        (self.session.verify_native_cms_recover_with_diagnostics(
             key,
             parameters,
             signature,
             limits,
             capacity,
             &mut extension_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }

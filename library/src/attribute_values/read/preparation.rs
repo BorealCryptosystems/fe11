@@ -13,7 +13,7 @@ use fe11_sys::CK_ATTRIBUTE;
 use std::mem::size_of;
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::AttributeValues(
+    Error::rejected(crate::RejectionReason::AttributeValues(
         crate::AttributeValuesRejection::AttributeInitialAllocationAccounting,
     ))
 }
@@ -29,7 +29,7 @@ fn capacity<T>(values: &Vec<T>) -> Result<usize> {
 fn entries<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributeValues(
+        Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataAllocation,
         ))
     })?;

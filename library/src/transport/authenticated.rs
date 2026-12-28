@@ -24,7 +24,7 @@ impl<'a> GcmStorage<'a> {
         if expected_tag.is_some_and(|tag| tag.len() != tag_bytes)
             || expected_tag.is_some() && origin.generated()
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::AuthenticatedUnwrapParameters,
             )));
         }
@@ -38,7 +38,7 @@ impl<'a> GcmStorage<'a> {
         .into_iter()
         .try_fold(std::mem::size_of::<GcmBuffers>(), |size, bytes| {
             size.checked_add(bytes)
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::GcmSelectionSize,
                 )))
         })
@@ -73,7 +73,7 @@ impl<'a> GcmStorage<'a> {
         .into_iter()
         .try_fold(std::mem::size_of::<GcmBuffers>(), |size, bytes| {
             size.checked_add(bytes)
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::GcmSelectionSize,
                 )))
         })

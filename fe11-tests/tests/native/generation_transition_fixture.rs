@@ -324,13 +324,13 @@ impl Fixture {
                     return Err(Failure::Oracle("cancelled_generation_admission_dispatched"));
                 }
                 return match result {
-                    Err(Failure::Product(Error::AdmissionCancelled)) => Ok(()),
+                    Err(Failure::Product(Error::AdmissionCancelled(_))) => Ok(()),
                     Err(error) => Err(error),
                     Ok(_) => Err(Failure::Oracle("cancelled_generation_admission_accepted")),
                 };
             }
             return match self.begin(case, &config.label, true) {
-                Err(Failure::Product(Error::Rejected(reason)))
+                Err(Failure::Product(Error::Rejected(reason, _)))
                     if Some(reason) == spec::invalid_reason(&case.route) =>
                 {
                     Ok(())

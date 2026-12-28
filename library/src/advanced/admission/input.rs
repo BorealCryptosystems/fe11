@@ -92,10 +92,10 @@ impl Input<'_> {
                 .id
                 .capacity()
                 .checked_add(value.spec.label.capacity())
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::SymmetricAdmissionMetadataByteCount,
                 ))),
-            Self::Symmetric(None) => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Self::Symmetric(None) => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::FamilyInputAbsent,
             ))),
             _ => Ok(0),
@@ -157,7 +157,7 @@ impl Input<'_> {
             .map(pair::PairFrame::requested_bytes)
             .transpose()?
             .unwrap_or(0);
-        family_bytes.checked_add(envelope).ok_or(Error::Rejected(
+        family_bytes.checked_add(envelope).ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::InitialFamilySize),
         ))
     }
@@ -167,37 +167,37 @@ impl Input<'_> {
             Self::Symmetric(_) => 0,
             Self::Verification(value) => value
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))?
                 .requested_bytes()?,
             Self::Base(value) => value
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))?
                 .requested_bytes()?,
             Self::Classical(value) => value
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))?
                 .requested_bytes()?,
             Self::Kem(value) => value
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))?
                 .requested_bytes()?,
             Self::Pqc(value) => value
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))?
                 .requested_bytes()?,
             Self::Agreement(value) => value
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))?
                 .requested_bytes()?,
@@ -215,7 +215,7 @@ impl Input<'_> {
             Self::Pqc(Some(plan)) => Storage::Pqc(plan.allocate()?),
             Self::Agreement(Some(plan)) => Storage::Agreement(plan.allocate()?),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::FamilyInputAbsent,
                 )))
             }
@@ -238,7 +238,7 @@ impl Input<'_> {
                 plan.allocated_bytes(storage)?
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::InitialFamilyPreparationChanged,
                 )))
             }
@@ -287,7 +287,7 @@ impl Input<'_> {
                 )?),
             },
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::InitialFamilyPreparationChanged,
                 )))
             }
@@ -298,22 +298,18 @@ impl Input<'_> {
 impl Candidate {
     /// Never consumes the candidate on error. Once a family is transferred,
     /// PairOwner::Ready retains it if attaching the envelope is refused.
-    pub(super) fn finish(
-        &mut self,
-        input: &mut Input<'_>,
-
-    ) -> Result<KeyPolicy> {
+    pub(super) fn finish(&mut self, input: &mut Input<'_>) -> Result<KeyPolicy> {
         match self {
             Self::Symmetric => {
                 let Input::Symmetric(value) = input else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::InitialFamilyPreparationChanged,
                     )));
                 };
                 let value =
                     value
                         .take()
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::FamilyInputAbsent,
                         )))?;
                 Ok(KeyPolicy::Symmetric {
@@ -323,34 +319,26 @@ impl Candidate {
             }
             Self::Verification(owner) => {
                 let Input::Verification(plan) = input else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::InitialFamilyPreparationChanged,
                     )));
                 };
                 Ok(KeyPolicy::VerificationPublic {
-                    prepared: VerificationPlan::finish_owner(
-                        plan,
-                        owner,
-
-                    )?,
+                    prepared: VerificationPlan::finish_owner(plan, owner)?,
                 })
             }
             Self::Base { owner, slot } => {
                 let Input::Base(plan) = input else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::InitialFamilyPreparationChanged,
                     )));
                 };
                 if slot.is_none() {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::BaseEnvelopeAbsent,
                     )));
                 }
-                let prepared = DerivationBasePlan::finish_owner(
-                    plan,
-                    owner,
-
-                )?;
+                let prepared = DerivationBasePlan::finish_owner(plan, owner)?;
                 Ok(KeyPolicy::DerivationBase(
                     slot.take()
                         .expect("base envelope checked before transfer")
@@ -360,41 +348,25 @@ impl Candidate {
             Self::Pair { owner, frame } => {
                 if !matches!(owner, PairOwner::Ready(_)) {
                     if frame.is_none() {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::PairEnvelopeAbsent,
                         )));
                     }
                     let prepared = match (&mut *owner, input) {
                         (PairOwner::Classical(storage), Input::Classical(plan)) => {
-                            PreparedPair::Classical(ClassicalPairPlan::finish_owner(
-                                plan,
-                                storage,
-
-                            )?)
+                            PreparedPair::Classical(ClassicalPairPlan::finish_owner(plan, storage)?)
                         }
                         (PairOwner::Kem(storage), Input::Kem(plan)) => {
-                            PreparedPair::Kem(KemOwnerPlan::finish_owner(
-                                plan,
-                                storage,
-
-                            )?)
+                            PreparedPair::Kem(KemOwnerPlan::finish_owner(plan, storage)?)
                         }
                         (PairOwner::Pqc(storage), Input::Pqc(plan)) => {
-                            PreparedPair::Pqc(PqcOwnerPlan::finish_owner(
-                                plan,
-                                storage,
-
-                            )?)
+                            PreparedPair::Pqc(PqcOwnerPlan::finish_owner(plan, storage)?)
                         }
                         (PairOwner::Agreement(storage), Input::Agreement(plan)) => {
-                            PreparedPair::Agreement(AgreementPairPlan::finish_owner(
-                                plan,
-                                storage,
-
-                            )?)
+                            PreparedPair::Agreement(AgreementPairPlan::finish_owner(plan, storage)?)
                         }
                         _ => {
-                            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::InitialFamilyPreparationChanged,
                             )))
                         }
@@ -448,10 +420,10 @@ impl KeyGenerationDescription for Input<'_> {
             Self::Kem(Some(plan)) => plan.generation_identity(),
             Self::Pqc(Some(plan)) => plan.generation_identity(),
             Self::Agreement(Some(plan)) => plan.generation_identity(),
-            Self::Verification(_) => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Self::Verification(_) => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPolicy,
             ))),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::FamilyInputAbsent,
             ))),
         }
@@ -464,10 +436,10 @@ impl KeyGenerationDescription for Input<'_> {
             Self::Kem(Some(plan)) => plan.generation_mechanism(),
             Self::Pqc(Some(plan)) => plan.generation_mechanism(),
             Self::Agreement(Some(plan)) => plan.generation_mechanism(),
-            Self::Verification(_) => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Self::Verification(_) => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPolicy,
             ))),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::FamilyInputAbsent,
             ))),
         }
@@ -482,10 +454,10 @@ impl KeyGenerationDescription for Input<'_> {
             Self::Kem(Some(plan)) => plan.generation_templates_as(),
             Self::Pqc(Some(plan)) => plan.generation_templates_as(),
             Self::Agreement(Some(plan)) => plan.generation_templates_as(),
-            Self::Verification(_) => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Self::Verification(_) => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationPolicy,
             ))),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::FamilyInputAbsent,
             ))),
         }

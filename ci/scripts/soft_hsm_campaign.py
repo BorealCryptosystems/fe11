@@ -232,7 +232,7 @@ if __name__ == "__main__":
     for name in ("package", "output", "recipe", "gate", "worker", "verify-engine"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--source-sha256", required=True)
-    parser.add_argument("--rust", choices=("1.81.0","1.100.0"), required=True)
+    parser.add_argument("--rust", choices=("1.87.0","1.100.0"), required=True)
     parser.add_argument("--recipe-name", choices=("openssl-full","openssl-gost"), required=True)
     parser.add_argument("--backend", choices=("file","db"), required=True)
     parser.add_argument("--interface", choices=("Legacy240","Standard32"), required=True)

@@ -14,7 +14,7 @@ impl Descriptor {
         valid: bool,
     ) -> Result<()> {
         if self.family == Family::NativeMessages {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::GenericMessageAsynchronousModeUnavailable,
                 ),
@@ -25,7 +25,7 @@ impl Descriptor {
             // A terminal result cannot also own an unconsumed native call.
             // Check the header before dispatching any other family adapter.
             if state.output.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::TerminalAeadCapacityContinuation,
                 )));
             }
@@ -35,12 +35,12 @@ impl Descriptor {
             return stream.validate(self, keys, messages, validation, limits, false, Some(valid));
         }
         if messages.output().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalMessageOutputContinuation,
             )));
         }
         if self.family == Family::Signature {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureAsynchronousModeUnavailable,
                 ),
@@ -48,14 +48,14 @@ impl Descriptor {
         }
         for message in messages.iter() {
             if message?.params.signature.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::SignatureParametersOnAnotherFamily,
                 )));
             }
         }
         if self.family.is_cipher() {
             if !valid {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::FailedAesOwnerHasNoTerminalResult,
                 )));
             }
@@ -65,7 +65,7 @@ impl Descriptor {
         }
         if self.family.is_recover() {
             if !valid {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::FailedRecoveryMustNotContainATerminalResult,
                 )));
             }
@@ -85,7 +85,7 @@ impl Descriptor {
             || self.carried_messages > messages.len()
             || self.carried_messages != 0 && self.family != Family::MessageDecrypt
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalResultDisposition,
             )));
         }
@@ -106,24 +106,24 @@ impl Descriptor {
             | Family::CipherDecrypt
             | Family::Signature
             | Family::NativeMessages => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::AesRequiresPhaseSpecificTerminalValidation,
                 )))
             }
         };
         if self.phase.name() != terminal {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalCompletedFunction,
             )));
         }
-        let first = messages.iter().next().ok_or(Error::Rejected(
+        let first = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalEmptyResult,
             ),
         ))??;
         let classic = self.family == Family::Digest || self.family.is_dual();
         if classic && messages.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalClassicBatch,
             )));
         }
@@ -133,19 +133,19 @@ impl Descriptor {
             let m = message?;
             self.message_mode(&m, limits, true, messages.aead_row_layout(index)?)?;
             if m.route != first.route || m.state == MessageState::Engaged {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::TerminalMessageProgression,
                 )));
             }
             if m.state == MessageState::Finished {
                 if planned_suffix {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::TerminalNoncontiguousProcessedPrefix,
                     )));
                 }
                 finished += 1;
             } else if valid || self.family != Family::MessageVerify {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::TerminalUnfinishedResult,
                 )));
             } else {
@@ -153,7 +153,7 @@ impl Descriptor {
             }
             if self.family.is_dual() {
                 let input = m.fragments.iter().try_fold(0usize, |n, p| {
-                    n.checked_add(p?.len()).ok_or(Error::Rejected(
+                    n.checked_add(p?.len()).ok_or(Error::rejected(
                         crate::RejectionReason::OperationRecord(
                             crate::OperationRecordRejection::TerminalInputLength,
                         ),
@@ -170,7 +170,7 @@ impl Descriptor {
                         || m.produced > max
                         || m.residual_start.checked_add(m.residual_length) != Some(m.produced))
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::TerminalCipherResultLength,
                     )));
                 }
@@ -180,14 +180,14 @@ impl Descriptor {
                         || m.residual_start != 0
                         || m.residual_length != 0)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::InvalidTerminalPlaintextDisclosure,
                     )));
                 }
             }
         }
         if finished == 0 || self.carried_messages > finished {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalProcessedPrefix,
             )));
         }
@@ -199,7 +199,7 @@ impl Descriptor {
         }
         // Verification signatures are preserved as supplied. Their semantic
         // acceptance is the native module's result, not a local width rule.
-        let report = validation.ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+        let report = validation.ok_or(Error::rejected(crate::RejectionReason::Restoration(
             crate::RestorationRejection::TerminalReportAbsent,
         )))?;
         let maximum = if self.family == Family::Digest {
@@ -207,14 +207,14 @@ impl Descriptor {
         } else if self.family.is_dual() {
             2
         } else {
-            messages.len().checked_add(1).ok_or(Error::Rejected(
+            messages.len().checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::TerminalReportCapacity,
                 ),
             ))?
         };
         if report.maximum() != maximum {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalReportCapacity,
             )));
         }
@@ -228,11 +228,11 @@ impl Descriptor {
             let observation =
                 prior
                     .next()
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::TerminalCipherObservationAbsent,
                     )))??;
             if observation.function != expected || observation.message_index.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::TerminalCipherCorrelation,
                 )));
             }
@@ -249,20 +249,20 @@ impl Descriptor {
                 _ => unreachable!(),
             };
             for index in self.carried_messages..finished {
-                let observation = prior.next().ok_or(Error::Rejected(
+                let observation = prior.next().ok_or(Error::rejected(
                     crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::TerminalMessageObservationAbsent,
                     ),
                 ))??;
                 if observation.function != expected || observation.message_index != Some(index) {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::TerminalMessageCorrelation,
                     )));
                 }
             }
         }
         if prior.next().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::TerminalUnexpectedObservation,
             )));
         }

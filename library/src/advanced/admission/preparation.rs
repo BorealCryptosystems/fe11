@@ -152,12 +152,12 @@ impl Admission {
             };
         let policy_bytes = policy_bytes
             .checked_add(policy.retained_object_observation_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::ObjectAdmissionMetadataByteCount,
             )))?;
         let bytes = fixed_bytes
             .checked_add(policy_bytes)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
             )))?;
         let destination_plan = if generate {
@@ -216,10 +216,10 @@ impl Admission {
         };
         let child_inline = child_inline
             .checked_add(policy.parent_inline_bytes())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
             )))?;
-        let bytes = bytes.checked_sub(child_inline).ok_or(Error::Rejected(
+        let bytes = bytes.checked_sub(child_inline).ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
             ),
@@ -247,7 +247,7 @@ impl Admission {
             .and_then(|n| n.checked_add(registry_bytes))
             .and_then(|n| n.checked_add(family_requested))
             .and_then(|n| n.checked_add(owner_requested))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
             )))?;
         let recipes = generation_plan
@@ -258,7 +258,7 @@ impl Admission {
                                      current: &dyn Fn() -> Result<bool>|
          -> Result<Option<(InitialCandidate, Credit)>> {
             loop {
-                let total = required.checked_add(overhead).ok_or(Error::Rejected(
+                let total = required.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
                     ),
@@ -270,7 +270,7 @@ impl Admission {
                         authentication,
                     )?;
                     if !current()? {
-                        return Err(Error::Busy(crate::BusyReason::KeyAdmission(
+                        return Err(Error::busy(crate::BusyReason::KeyAdmission(
                             crate::KeyAdmissionBusy::InitialCreationPlanChanged,
                         )));
                     }
@@ -278,9 +278,12 @@ impl Admission {
                 });
                 let (mut permit, mut credit) = match group {
                     Ok(group) => group,
-                    Err(Error::Busy(crate::BusyReason::KeyAdmission(
-                        crate::KeyAdmissionBusy::InitialCreationPlanChanged,
-                    ))) => return Ok(None),
+                    Err(Error::Busy(
+                        crate::BusyReason::KeyAdmission(
+                            crate::KeyAdmissionBusy::InitialCreationPlanChanged,
+                        ),
+                        _,
+                    )) => return Ok(None),
                     Err(error) => return Err(error),
                 };
                 let owner_storage = policy.allocate()?;
@@ -316,7 +319,7 @@ impl Admission {
                     .and_then(|n| n.checked_add(registry_bytes))
                     .and_then(|n| n.checked_add(family_bytes))
                     .and_then(|n| n.checked_add(owner_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AdmissionMetadataByteCount,
                     )))?;
                 if actual > required {
@@ -376,7 +379,7 @@ impl Admission {
                     None
                 };
                 if initial.primary.is_none() && initial.empty_template.is_none() {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::PreparedEmptySelectorAbsent,
                     )));
                 }
@@ -464,7 +467,7 @@ impl Admission {
             }
             match session.try_advanced_access_progress_at_epoch(progress, authentication) {
                 Ok(access) => attempt.access = Some(access),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(attempt);
                     retirement.retire();
                     if matches!(resources, crate::ResourceAdmission::Immediate)
@@ -495,9 +498,12 @@ impl Admission {
                     let Some(prepared) = prepared else { continue };
                     match prepared.acquire_into(&resources, &mut attempt.readers[index]) {
                         Ok(()) => (),
-                        Err(Error::Busy(crate::BusyReason::ReferenceRegistry(
-                            crate::ReferenceRegistryBusy::ObjectMutation,
-                        ))) => {
+                        Err(Error::Busy(
+                            crate::BusyReason::ReferenceRegistry(
+                                crate::ReferenceRegistryBusy::ObjectMutation,
+                            ),
+                            _,
+                        )) => {
                             need = Some(InitialResource::Selection(index));
                             break;
                         }
@@ -524,7 +530,7 @@ impl Admission {
                     }
                     InitialResource::Selection(index) => prepared_readers[index]
                         .as_ref()
-                        .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                        .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::ObjectActivityOwner,
                         )))?
                         .wait_available_in_context(&resources, || {

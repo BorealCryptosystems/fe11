@@ -99,7 +99,7 @@ impl<'a> Parameters<'a> {
                 1 => Some(crate::MessageInitLayout::InitWithoutParameters),
                 2 => Some(crate::MessageInitLayout::InitWithOwnedMessageParameters),
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                    return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                         crate::MessageRecordRejection::RecordMessageInitLayout,
                     )))
                 }
@@ -222,12 +222,12 @@ impl<'a> Iterator for FragmentIter<'a> {
                 lengths,
                 offset,
             } => lengths.next().map(|length| {
-                let end = offset.checked_add(*length).ok_or(Error::Rejected(
+                let end = offset.checked_add(*length).ok_or(Error::rejected(
                     crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FragmentBoundaryOverflow,
                     ),
                 ))?;
-                let part = bytes.get(*offset..end).ok_or(Error::Rejected(
+                let part = bytes.get(*offset..end).ok_or(Error::rejected(
                     crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FragmentBoundaryRange,
                     ),
@@ -271,7 +271,7 @@ pub(in crate::advanced) struct Message<'a> {
 impl<'a> Message<'a> {
     pub(in crate::advanced) fn validate(&self, limits: Limits) -> Result<()> {
         if self.params.message_init.is_some() && self.origin == NonceOrigin::None {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordInitLayoutWithoutAeadParameters,
             )));
         }
@@ -284,7 +284,7 @@ impl<'a> Message<'a> {
             || self.produced != self.result.len()
             || self.produced > self.expected
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageProgression,
             )));
         }
@@ -294,18 +294,18 @@ impl<'a> Message<'a> {
             .filter(|n| *n <= self.produced)
             .is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordResidualRange,
             )));
         }
         match self.state {
             MessageState::Planned if self.next_fragment != 0 || self.produced != 0 => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordPlannedMessageProgressed,
                 )))
             }
             MessageState::Finished if self.next_fragment != self.fragments.len() => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordFinishedMessageIncomplete,
                 )))
             }
@@ -313,19 +313,19 @@ impl<'a> Message<'a> {
         }
         match self.origin {
             NonceOrigin::None if self.params.nonce.is_some() => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordNonceOrigin,
                 )))
             }
             NonceOrigin::Provided if self.params.nonce.is_none() => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordNonceOrigin,
                 )))
             }
             NonceOrigin::Backend
                 if self.state == MessageState::Finished && self.params.nonce.is_none() =>
             {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordCompletedNonceAbsent,
                 )))
             }
@@ -352,7 +352,7 @@ impl<'a> Message<'a> {
             MessageState::Finished => 2,
         })?;
         w.u32(u32::try_from(self.fragments.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MessageRecord(
+            Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordFragmentCount,
             ))
         })?)?;
@@ -360,7 +360,7 @@ impl<'a> Message<'a> {
             w.bytes(fragment?)?;
         }
         w.u32(u32::try_from(self.next_fragment).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MessageRecord(
+            Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordFragmentIndex,
             ))
         })?)?;
@@ -376,7 +376,7 @@ impl<'a> Message<'a> {
             1 => MessageRoute::Single,
             2 => MessageRoute::Multipart,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageRoute,
                 )))
             }
@@ -387,7 +387,7 @@ impl<'a> Message<'a> {
             1 => NonceOrigin::Provided,
             2 => NonceOrigin::Backend,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordNonceOrigin,
                 )))
             }
@@ -397,7 +397,7 @@ impl<'a> Message<'a> {
             1 => MessageState::Engaged,
             2 => MessageState::Finished,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordMessageState,
                 )))
             }
@@ -406,7 +406,7 @@ impl<'a> Message<'a> {
         let next_fragment = r.count(limits.fragments)?;
         let size = |n: u64| {
             usize::try_from(n).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::MessageRecord(
+                Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordSizeConversion,
                 ))
             })
@@ -440,7 +440,7 @@ fn ordered(previous: &mut MessageState, current: MessageState) -> Result<()> {
         MessageState::Engaged | MessageState::Planned => current == MessageState::Planned,
     };
     if !valid {
-        return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+        return Err(Error::rejected(crate::RejectionReason::MessageRecord(
             crate::MessageRecordRejection::RecordMessageOrder,
         )));
     }
@@ -460,7 +460,7 @@ fn ordered_init<'a>(first: &mut Option<Parameters<'a>>, current: Parameters<'a>)
                 .message_init
                 .unwrap_or(MessageInitLayout::InitWithoutParameters)
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMixedMessageInitLayouts,
             )));
         }
@@ -470,7 +470,7 @@ fn ordered_init<'a>(first: &mut Option<Parameters<'a>>, current: Parameters<'a>)
                 || initial.iv_fixed_bits != current.iv_fixed_bits
                 || initial.tag_bits != current.tag_bits)
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordChangedFixedInitScalars,
             )));
         }
@@ -542,14 +542,14 @@ impl<'a> Messages<'a> {
         message: impl FnMut(usize) -> Result<Message<'a>>,
     ) -> Result<()> {
         if count == 0 || count > limits.messages {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageCount,
             )));
         }
         w.u8(8)?;
         state.write(w)?;
         w.u32(u32::try_from(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MessageRecord(
+            Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageWidth,
             ))
         })?)?;
@@ -570,7 +570,7 @@ impl<'a> Messages<'a> {
         message: impl FnMut(usize) -> Result<Message<'a>>,
     ) -> Result<()> {
         if count == 0 && stream.is_none() || count > limits.messages {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageCount,
             )));
         }
@@ -592,7 +592,7 @@ impl<'a> Messages<'a> {
             output.write(w)?;
         }
         w.u32(u32::try_from(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MessageRecord(
+            Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageWidth,
             ))
         })?)?;
@@ -606,7 +606,7 @@ impl<'a> Messages<'a> {
             fragments = fragments
                 .checked_add(message.fragments.len())
                 .filter(|n| *n <= limits.fragments)
-                .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordAggregateFragments,
                 )))?;
             message.write(w, limits)?;
@@ -638,7 +638,7 @@ impl<'a> Messages<'a> {
             4 => return super::aead_messages::Record::read(r, limits, true, false).map(Self::Aead),
             9 => return super::aead_messages::Record::read(r, limits, true, true).map(Self::Aead),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::MessageStreamParent,
                 )))
             }
@@ -652,7 +652,7 @@ impl<'a> Messages<'a> {
         };
         let count = r.count(limits.messages)?;
         if count == 0 && stream.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::RecordMessageCount,
             )));
         }
@@ -667,7 +667,7 @@ impl<'a> Messages<'a> {
             fragments = fragments
                 .checked_add(message.fragments.len())
                 .filter(|n| *n <= limits.fragments)
-                .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::RecordAggregateFragments,
                 )))?;
         }
@@ -723,7 +723,7 @@ impl<'a> Messages<'a> {
         match self {
             Self::Typed(_) => Ok(()),
             Self::Native(_) | Self::Aead(_) => {
-                Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::MessageRepresentationOnAnotherFamily,
                 )))
             }
@@ -784,7 +784,7 @@ impl<'a> Iterator for MessageIter<'a> {
             }
             Self::WrongFamily => {
                 *self = Self::Finished;
-                Some(Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                Some(Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::GenericMessageBodyOnAnotherFamily,
                 ))))
             }

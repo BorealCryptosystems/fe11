@@ -47,7 +47,7 @@ impl DetachKind {
             (false, false) => Ok(Self::Cryptographic),
             (true, false) => Ok(Self::Capture),
             (false, true) => Ok(Self::TerminalValidation),
-            _ => Err(Error::Rejected(crate::RejectionReason::Detachment(
+            _ => Err(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::ConflictingDetachmentOwners,
             ))),
         }
@@ -95,7 +95,7 @@ impl Drop for DetachControl {
 fn limits(maximum: usize) -> Result<record::Limits> {
     // Same closed per-message bounds as the canonical record, not a store rule.
     if maximum < 17 || maximum > isize::MAX as usize {
-        return Err(Error::Rejected(crate::RejectionReason::Detachment(
+        return Err(Error::rejected(crate::RejectionReason::Detachment(
             crate::DetachmentRejection::DetachmentRecordCeiling,
         )));
     }
@@ -108,7 +108,7 @@ fn limits(maximum: usize) -> Result<record::Limits> {
 }
 fn check_ticket(session: &Session, ticket: &OperationTicket) -> Result<()> {
     if ticket.id == 0 || ticket.uid != session.uid || !Arc::ptr_eq(&ticket.owner, &session.inner) {
-        return Err(Error::Rejected(crate::RejectionReason::Authentication(
+        return Err(Error::rejected(crate::RejectionReason::Authentication(
             crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
         )));
     }
@@ -136,6 +136,7 @@ impl AdvancedSession {
         ticket: &mut OperationTicket,
         maximum_bytes: usize,
     ) -> Result<DetachmentProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.session.inner.module_binding.persistent_digest()?;
         check_ticket(&self.session, ticket)?;
         let mut diagnostics = None;
@@ -145,34 +146,34 @@ impl AdvancedSession {
             let s = self.session.advanced_access()?;
             if self.session.entry.advanced_progress.retired(ticket.id)? {
                 ticket.id = 0;
-                return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                return Err(Error::rejected(crate::RejectionReason::Authentication(
                     crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
                 )));
             }
             let operation = s.operations.get_ticket(ticket.uid, ticket.id)?;
             let mut op = operation.lock().map_err(|_| Error::Poisoned)?;
             if op.id != ticket.id {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
             if op.rejoin().is_some() {
-                return Err(Error::Busy(crate::BusyReason::Cancellation(
+                return Err(Error::busy(crate::BusyReason::Cancellation(
                     crate::CancellationBusy::OperationRejoinControl,
                 )));
             }
             if op.detachment().is_some() {
-                return Err(Error::Busy(crate::BusyReason::Cancellation(
+                return Err(Error::busy(crate::BusyReason::Cancellation(
                     crate::CancellationBusy::OperationDetachmentControl,
                 )));
             }
             if op.restore_owner().is_some() {
-                return Err(Error::Busy(crate::BusyReason::Detachment(
+                return Err(Error::busy(crate::BusyReason::Detachment(
                     crate::DetachmentBusy::RestorationRequiresItsTransferTicket,
                 )));
             }
             if self.mode() != AdvancedSessionMode::Asynchronous {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::AsynchronousDetachmentSessionMode,
                 )));
             }
@@ -183,7 +184,7 @@ impl AdvancedSession {
                 .capture_owner()
                 .is_some_and(|capture| capture.is_grouped())
             {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentOwnerAdapterNotIntegrated,
                 )));
             }
@@ -201,14 +202,14 @@ impl AdvancedSession {
                     | OperationBody::Dual(_)
             ) && !(matches!(op.body, OperationBody::Control) && op.capture_owner().is_some())
             {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentOwnerAdapterNotIntegrated,
                 )));
             }
             let capture = op.state_io().is_some();
             let capture_context = if let Some(io) = op.state_io() {
                 op.capture_owner()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+                    .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                         crate::DetachmentRejection::DetachmentCaptureOwnerAbsent,
                     )))?
                     .check_keys(&self.session.entry)?;
@@ -224,7 +225,7 @@ impl AdvancedSession {
             let terminal = op.validation_pending();
             let kind = DetachKind::select(capture, terminal)?;
             if terminal && !op.body.complete() {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::NonterminalValidationAdapterNotIntegrated,
                 )));
             }
@@ -251,7 +252,7 @@ impl AdvancedSession {
                 None
             };
             if s.native.asynchronous.and_then(|f| f.get_id).is_none() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::CAsyncGetIDUnavailable,
                     ),
@@ -373,20 +374,20 @@ impl AdvancedSession {
             let s = self.session.advanced_access()?;
             if self.session.entry.advanced_progress.retired(ticket.id)? {
                 ticket.id = 0;
-                return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                return Err(Error::rejected(crate::RejectionReason::Authentication(
                     crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
                 )));
             }
             let operation = s.operations.get_ticket(ticket.uid, ticket.id)?;
             let mut op = operation.lock().map_err(|_| Error::Poisoned)?;
             if op.id != ticket.id {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
             op.check_authentication(&self.session.entry)?;
             if op.detachment().is_none() {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentAbsent,
                 )));
             }
@@ -403,13 +404,13 @@ impl AdvancedSession {
                 }
                 let control = op.detachment().unwrap();
                 if *publication != control.id.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                    return Err(Error::rejected(crate::RejectionReason::Detachment(
                         crate::DetachmentRejection::DetachmentRecordPhaseChanged,
                     )));
                 }
                 record::DetachedRecord::read(bytes.as_slice(), control.limits)?
                     .context
-                    .check(control.context.as_ref().ok_or(Error::Rejected(
+                    .check(control.context.as_ref().ok_or(Error::rejected(
                         crate::RejectionReason::Detachment(
                             crate::DetachmentRejection::DetachmentContextAbsent,
                         ),
@@ -474,7 +475,7 @@ impl AdvancedSession {
             observe = false;
             match result {
                 Ok(DetachmentProgress::Ready) => {
-                    let control = op.detachment().ok_or(Error::Rejected(
+                    let control = op.detachment().ok_or(Error::rejected(
                         crate::RejectionReason::Detachment(
                             crate::DetachmentRejection::DetachmentAbsent,
                         ),
@@ -500,18 +501,18 @@ impl AdvancedSession {
     ) -> Result<()> {
         let control =
             op.detachment()
-                .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+                .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentAbsent,
                 )))?;
         if publication != control.id.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::Detachment(
+            return Err(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::DetachmentRecordPhaseChanged,
             )));
         }
         control
             .context
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+            .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::DetachmentContextAbsent,
             )))?
             .write(writer)?;
@@ -559,13 +560,13 @@ impl AdvancedSession {
     ) -> Result<DetachmentProgress> {
         let control =
             op.detachment()
-                .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+                .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentAbsent,
                 )))?;
         let limits = control.limits;
         if control.publication_credit.is_none() {
             op.detachment_mut().unwrap().record_storage = Some(bytes);
-            return Err(Error::Rejected(crate::RejectionReason::Detachment(
+            return Err(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::DetachmentPublicationCreditAbsent,
             )));
         }
@@ -610,11 +611,11 @@ impl AdvancedSession {
     ) -> Result<DetachmentProgress> {
         let control =
             op.detachment()
-                .ok_or(Error::Rejected(crate::RejectionReason::Detachment(
+                .ok_or(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentAbsent,
                 )))?;
         if control.get_id.retains_native_memory() {
-            return Err(Error::Rejected(crate::RejectionReason::Detachment(
+            return Err(Error::rejected(crate::RejectionReason::Detachment(
                 crate::DetachmentRejection::DetachmentNativeStateUncertain,
             )));
         }
@@ -723,3 +724,7 @@ impl DetachedOperation {
         })
     }
 }
+
+crate::owners::identify_by!(DetachedOperation, record);
+
+crate::owners::delivers!(DetachedOperation, record, _credit);

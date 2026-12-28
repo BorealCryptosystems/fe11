@@ -137,7 +137,7 @@ impl InventoryOwner {
                             }
                         }
                         ReadPhase::Stopped => {
-                            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                                 crate::ObjectSearchRejection::InventoryMetadataPhase,
                             )))
                         }
@@ -148,13 +148,13 @@ impl InventoryOwner {
                             let raw = identity.bytes(CKA_CLASS)?;
                             let class = ManagedClass::from_raw(CK_ULONG::from_ne_bytes(
                                 raw.try_into().map_err(|_| {
-                                    Error::Rejected(crate::RejectionReason::ObjectSearch(
+                                    Error::rejected(crate::RejectionReason::ObjectSearch(
                                         crate::ObjectSearchRejection::IntegerAttributeWidth,
                                     ))
                                 })?,
                             ));
                             metadata.remaining = metadata.remaining.checked_sub(raw.len()).ok_or(
-                                Error::Rejected(crate::RejectionReason::ObjectSearch(
+                                Error::rejected(crate::RejectionReason::ObjectSearch(
                                     crate::ObjectSearchRejection::InventoryByteQuota,
                                 )),
                             )?;
@@ -174,7 +174,7 @@ impl InventoryOwner {
                 }
                 Phase::Complete(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::InventoryPhase,
                     )))
                 }
@@ -183,7 +183,7 @@ impl InventoryOwner {
     }
     fn attach(&mut self, session: &Session, need: Need, candidate: Candidate) -> Result<()> {
         if self.need()? != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryContinuationChanged,
             )));
         }
@@ -198,7 +198,7 @@ impl InventoryOwner {
                 },
             ) => {
                 let Need::Rows(count) = need else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::InventoryRowsNeed,
                     )));
                 };
@@ -207,7 +207,7 @@ impl InventoryOwner {
                     || rows.capacity() < count
                     || order.capacity() < count
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::InventoryRowsCapacity,
                     )));
                 }
@@ -228,13 +228,13 @@ impl InventoryOwner {
             (Phase::Metadata(metadata), Candidate::Value(value)) => match &mut metadata.phase {
                 ReadPhase::Class(read) | ReadPhase::Details { read, .. } => {
                     let Need::Value(need) = need else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                             crate::ObjectSearchRejection::InventoryValueNeed,
                         )));
                     };
                     read.attach(need, value)
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::InventoryReadPhase,
                 ))),
             },
@@ -246,7 +246,7 @@ impl InventoryOwner {
                 },
             ) => {
                 let Need::Read { kind, maximum } = need else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::InventoryReadNeed,
                     )));
                 };
@@ -267,7 +267,7 @@ impl InventoryOwner {
                 };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryCandidateKind,
             ))),
         }
@@ -280,7 +280,7 @@ impl InventoryOwner {
     }
     fn result(self, session: &Session, access: &SessionAccess<'_>) -> Result<Vec<ObjectMetadata>> {
         let Phase::Complete(rows) = self.phase else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryIncomplete,
             )));
         };
@@ -354,13 +354,13 @@ fn prepare(
                 };
                 let mut rows = Vec::new();
                 rows.try_reserve_exact(count).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::InventoryMetadataAllocation,
                     ))
                 })?;
                 let mut order = Vec::new();
                 order.try_reserve_exact(count).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::InventorySortAllocation,
                     ))
                 })?;
@@ -432,7 +432,7 @@ fn row_bytes(rows: usize, indices: usize) -> Result<usize> {
                 .checked_mul(std::mem::size_of::<usize>())
                 .and_then(|more| bytes.checked_add(more))
         })
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::InventoryMetadataSize,
         )))
 }
@@ -451,12 +451,12 @@ pub(super) fn observe(
         .checked_add(std::mem::size_of::<InventoryOwner>())
         .and_then(|n| n.checked_add(crate::error::PreparedCleanupDiagnostic::allocation_bytes()))
         .and_then(|bytes| bytes.checked_add(inventory_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::InventoryStorageSize,
         )))?;
     let mut required = SearchStorage::requested(&template, search)?
         .checked_add(fixed)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::InventoryStorageSize,
         )))?;
     let (mut search_cleanup, coordination, first_access) = loop {
@@ -469,7 +469,7 @@ pub(super) fn observe(
         let actual = storage
             .allocated_bytes()?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryStorageSize,
             )))?;
         if actual > required {
@@ -485,7 +485,7 @@ pub(super) fn observe(
         let inventory = mutations::PreparedInventory::from_prepaid(session, &mut credit)?;
         let access = match session.try_operation_access_progress(false, &progress) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(search_cleanup);
                 drop(storage);
                 drop(registry);
@@ -527,7 +527,7 @@ pub(super) fn observe(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::InventoryPossessionAbsent,
                 )))?;
         let slot = session
@@ -538,7 +538,7 @@ pub(super) fn observe(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryOwnerAbsent,
             )))?
             .inventory_mut()?;
@@ -555,7 +555,7 @@ pub(super) fn observe(
         }
         let need = owner
             .need()?
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::InventoryResourceNeedAbsent,
             )))?;
         drop(payload);
@@ -565,7 +565,7 @@ pub(super) fn observe(
             let candidate = prepare(need, &waiter, &policy, plan.clarification)?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -581,7 +581,7 @@ pub(super) fn observe(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::InventoryOwnerAbsent,
                 )))?
                 .inventory_mut()?

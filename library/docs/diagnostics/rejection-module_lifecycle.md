@@ -299,8 +299,8 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `Module::open_selected_symmetric` — `src/module/open.rs`. Enclosing true branch: `!source .file .metadata() .map_err(|_| { Error::Rejected(crate::RejectionReason::ModuleLifecycle( crate::ModuleLifecycleRejection::ModuleMetadata, )) })? .is_file()`.
-- `ModuleBuilder::observation_source` — `src/module/configuration/observation.rs`. Enclosing true branch: `!source .file .metadata() .map_err(|_| { crate::Error::Rejected(crate::RejectionReason::ModuleLifecycle( crate::ModuleLifecycleRejection::ModuleMetadata, )) })? .is_file()`.
+- `Module::open_selected_symmetric` — `src/module/open.rs`. Enclosing true branch: `!source .file .metadata() .map_err(|_| { Error::rejected(crate::RejectionReason::ModuleLifecycle( crate::ModuleLifecycleRejection::ModuleMetadata, )) })? .is_file()`.
+- `ModuleBuilder::observation_source` — `src/module/configuration/observation.rs`. Enclosing true branch: `!source .file .metadata() .map_err(|_| { crate::Error::rejected(crate::RejectionReason::ModuleLifecycle( crate::ModuleLifecycleRejection::ModuleMetadata, )) })? .is_file()`.
 
 
 <a id="cause-ModuleMetadata"></a>

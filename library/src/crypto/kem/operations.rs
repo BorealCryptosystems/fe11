@@ -58,7 +58,7 @@ impl Direction<'_> {
             Self::Encapsulate(_) => Ok(()),
             Self::Decapsulate(key, ciphertext) => {
                 if ciphertext.parameter_set() != key.parameter_set {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::MlKemCiphertextParameterMismatch,
                     )));
                 }
@@ -81,7 +81,7 @@ impl Session {
 
         let reference_admission =
             self.reference_admission(crate::session::ReferenceMode::Synchronous, |state| {
-                let functions = state.native.kem.ok_or(Error::Rejected(
+                let functions = state.native.kem.ok_or(Error::rejected(
                     crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::MlKemRequiresSelected32Interface,
                     ),
@@ -89,12 +89,12 @@ impl Session {
                 // Resolve the exact required entry before reserving creation effects.
                 match &direction {
                     Direction::Encapsulate(_) if functions.encapsulate.is_none() => {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                        return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                             crate::KeyEncapsulationRejection::CEncapsulateKeyUnavailable,
                         )))
                     }
                     Direction::Decapsulate(_, _) if functions.decapsulate.is_none() => {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                        return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                             crate::KeyEncapsulationRejection::CDecapsulateKeyUnavailable,
                         )))
                     }
@@ -119,7 +119,7 @@ impl Session {
             .and_then(|bytes| {
                 bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemNativeGraphOverflow,
             )))?;
         let length = variant.ciphertext_length();
@@ -136,7 +136,7 @@ impl Session {
             .checked_add(length)
             .and_then(|bytes| bytes.checked_add(fixed))
             .and_then(|bytes| bytes.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemNativeGraphOverflow,
             )))?;
         let ((completion, permits, prepared, observations, registry, prepaid), state) = reservation
@@ -149,7 +149,7 @@ impl Session {
                 false,
                 reference_admission.progress(),
                 |overhead| loop {
-                    let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::KeyEncapsulation(
                             crate::KeyEncapsulationRejection::MlKemNativeGraphOverflow,
                         ),
@@ -176,14 +176,14 @@ impl Session {
                         .and_then(|bytes| bytes.checked_add(fixed))
                         .and_then(|bytes| bytes.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                             crate::KeyEncapsulationRejection::MlKemNativeGraphOverflow,
                         )))?;
                     if actual > admitted {
                         drop((bytes, template, observations));
                         drop(prepaid);
                         drop(permits);
-                        required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                        required = actual.checked_sub(overhead).ok_or(Error::rejected(
                             crate::RejectionReason::KeyEncapsulation(
                                 crate::KeyEncapsulationRejection::MlKemNativeGraphOverflow,
                             ),
@@ -268,7 +268,7 @@ impl Session {
                 let key = kem_output::finish_observed(reference, output, evidence)?;
                 self.snapshot.check_authentication_unchanged(epoch)?;
                 self.entry(access)?;
-                let bytes = bytes.take().ok_or(Error::Rejected(
+                let bytes = bytes.take().ok_or(Error::rejected(
                     crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::KemCiphertextOwnerAbsent,
                     ),
@@ -290,6 +290,7 @@ impl Session {
         key: &KemEncapsulationKey,
         output: KemSharedKeySpec,
     ) -> Result<crate::CreatedObjects<KemEncapsulation>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         let variant = key.public.parameter_set();
         Ok(self
@@ -309,6 +310,7 @@ impl Session {
         ciphertext: &KemCiphertext,
         output: KemSharedKeySpec,
     ) -> Result<crate::CreatedObjects<KemSharedKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.kem_native(
             Direction::Decapsulate(key, ciphertext),
@@ -338,7 +340,7 @@ fn execute_kem(
         state
             .native
             .kem
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemRequiresSelected32Interface,
             )))?;
     // Resolve the exact required entry before reserving creation effects.
@@ -416,7 +418,7 @@ fn execute_kem(
             && matches!(&direction, Direction::Encapsulate(_))
         {
             let local = (!unchanged).then(|| {
-                Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemNativeInputOrOutputCapacityViolation,
                 ))
             });
@@ -426,7 +428,7 @@ fn execute_kem(
                 local,
                 diagnostic
                     .take()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+                    .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                         crate::DiagnosticsRejection::CompletionDiagnosticAlreadyConsumed,
                     )))?,
                 cleanup,
@@ -436,12 +438,12 @@ fn execute_kem(
             let diagnostic =
                 diagnostic
                     .take()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+                    .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                         crate::DiagnosticsRejection::CompletionDiagnosticAlreadyConsumed,
                     )))?;
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                Error::rejected(crate::RejectionReason::KeyEncapsulation(
                     crate::KeyEncapsulationRejection::MlKemNativeInputOrOutputCapacityViolation,
                 )),
             )));
@@ -462,7 +464,7 @@ fn execute_kem(
                     direction.key().identity.resource(),
                     |cause| cleanup.mark_remaining(cause),
                 )?;
-                return Err(cleanup.mark_remaining(Error::Rejected(
+                return Err(cleanup.mark_remaining(Error::rejected(
                     crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::MlKemReturnedBaseHandle,
                     ),

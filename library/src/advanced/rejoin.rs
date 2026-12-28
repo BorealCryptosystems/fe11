@@ -115,7 +115,7 @@ pub(super) fn check_keys(body: &OperationBody, entry: &SessionEntry) -> Result<(
         OperationBody::Recover(b) => b.check_key(entry),
         OperationBody::Signature(b) => b.check_key(entry),
         OperationBody::Cipher(b) => b.check_key(entry),
-        _ => Err(Error::Rejected(
+        _ => Err(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::RejoinOwnerAdapterAbsent,
             ),
@@ -174,7 +174,7 @@ impl PreparedRejoin {
                 session.inner.crypto_options.limits,
             )?;
             record.context.required_session_state()?;
-            let capacity = record.capacity.ok_or(Error::Rejected(
+            let capacity = record.capacity.ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::DetachedCaptureCapacityAbsent,
                 ),
@@ -222,13 +222,13 @@ impl PreparedRejoin {
         let mut metadata = resources.metadata;
         let continuation =
             reconstruction::DestinationContinuation::Prepared(resources.continuation);
-        let call = resources.joined.ok_or(Error::Rejected(
+        let call = resources.joined.ok_or(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::RejoinOutputStorageAbsent,
             ),
         ))?;
         let prepared = if record.capture {
-            let bytes = resources.native.ok_or(Error::Rejected(
+            let bytes = resources.native.ok_or(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::CaptureNativeStorageAbsent,
                 ),
@@ -273,7 +273,7 @@ impl PreparedRejoin {
             super::preparation::PreparedControl,
         )>,
     ) -> Result<(Operation, record::Context, asynchronous::JoinedCall)> {
-        let storage = prepared.as_mut().ok_or(Error::Rejected(
+        let storage = prepared.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::RejoinPreparationAbsent,
             ),
@@ -357,11 +357,12 @@ impl AdvancedSession {
         detached: DetachedOperation,
         keys: RejoinKeys<'_>,
     ) -> std::result::Result<RejoinTicket, RejoinFailure> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut detached = Some(detached);
         let result = (|| -> Result<RejoinTicket> {
             let check_route = |state: &State| -> Result<()> {
                 if self.mode() != AdvancedSessionMode::Asynchronous {
-                    return Err(Error::Rejected(crate::RejectionReason::Persistence(
+                    return Err(Error::rejected(crate::RejectionReason::Persistence(
                         crate::PersistenceRejection::AsynchronousRejoinSessionMode,
                     )));
                 }
@@ -372,17 +373,17 @@ impl AdvancedSession {
                     .load(Ordering::Acquire)
                     != 0
                 {
-                    return Err(Error::Busy(crate::BusyReason::AsynchronousExecution(
+                    return Err(Error::busy(crate::BusyReason::AsynchronousExecution(
                         crate::AsynchronousExecutionBusy::RejoinDestinationActive,
                     )));
                 }
-                let functions = state.native.asynchronous.ok_or(Error::Rejected(
+                let functions = state.native.asynchronous.ok_or(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::AsynchronousInterfaceUnavailable,
                     ),
                 ))?;
                 if functions.join.is_none() || functions.complete.is_none() {
-                    return Err(Error::Rejected(crate::RejectionReason::AsynchronousExecution(crate::AsynchronousExecutionRejection::AsynchronousRejoinFunctionsUnavailable)));
+                    return Err(Error::rejected(crate::RejectionReason::AsynchronousExecution(crate::AsynchronousExecutionRejection::AsynchronousRejoinFunctionsUnavailable)));
                 }
                 Ok(())
             };
@@ -428,7 +429,7 @@ impl AdvancedSession {
                 let (s, anchors) = match readers.try_access_with_progress(&self.session, &progress)
                 {
                     Ok(access) => access,
-                    Err(error @ Error::Busy(_)) => {
+                    Err(error @ Error::Busy(_, _)) => {
                         drop(inspection);
                         drop(prepared);
                         drop(credit);
@@ -479,7 +480,7 @@ impl AdvancedSession {
             )?;
             next.provenance = input.provenance;
             if next.transfer.as_ref().is_some() {
-                return Err(Error::Busy(crate::BusyReason::AsynchronousExecution(
+                return Err(Error::busy(crate::BusyReason::AsynchronousExecution(
                     crate::AsynchronousExecutionBusy::OperationTransferActive,
                 )));
             }
@@ -534,11 +535,12 @@ impl AdvancedSession {
     /// unsubmitted control/buffers; the detached operation remains owned by the
     /// session cleanup path. Polling cannot repeat Join or resume the original call.
     pub fn poll_rejoin(&self, ticket: &mut RejoinTicket) -> Result<RejoinProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         if ticket.id == 0
             || ticket.uid != self.session.uid
             || !Arc::ptr_eq(&ticket.owner, &self.session.inner)
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::ForeignOrConsumedRejoinTicket,
                 ),
@@ -554,19 +556,19 @@ impl AdvancedSession {
         )?;
         let mut op = operation.lock().map_err(|_| Error::Poisoned)?;
         if op.id != ticket.id {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::StaleRejoinTicket,
                 ),
             ));
         }
-        let control = op.rejoin().ok_or(Error::Rejected(
+        let control = op.rejoin().ok_or(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::RejoinAbsent,
             ),
         ))?;
         if control.call.is_none() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::AsynchronousJoinAlreadyAttempted,
                 ),
@@ -589,7 +591,7 @@ impl AdvancedSession {
                 .unwrap()
                 .inspection
                 .as_mut()
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::RejoinInspectionAbsent,
                     ),
@@ -679,5 +681,15 @@ impl AdvancedSession {
         } else {
             RejoinProgress::Attached(next)
         })
+    }
+}
+
+impl crate::owners::sealed::Sealed for RejoinTicket {}
+impl crate::ResourceIdentity for RejoinTicket {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.owner
+            .symmetric_budget
+            .index
+            .operation_id(self.owner.owner_runtime, self.id)
     }
 }

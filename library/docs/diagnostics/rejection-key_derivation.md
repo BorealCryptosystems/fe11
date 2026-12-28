@@ -344,7 +344,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `observe_weierstrass` (module-level helper) — `src/crypto/derivation/owned.rs`. Enclosing true branch: `!super::super::canonical::matches(&point, raw).map_err(|_| { Error::Rejected(crate::RejectionReason::KeyDerivation( crate::KeyDerivationRejection::AgreementPointEncoding, )) })?`.
+- `observe_weierstrass` (module-level helper) — `src/crypto/derivation/owned.rs`. Enclosing true branch: `!super::super::canonical::matches(&point, raw).map_err(|_| { Error::rejected(crate::RejectionReason::KeyDerivation( crate::KeyDerivationRejection::AgreementPointEncoding, )) })?`.
 
 
 <a id="cause-AgreementPrivateFamily"></a>

@@ -92,7 +92,7 @@ impl Reservation {
         before()?;
         let mut overhead = retention_requested(recipes.len())?
             .checked_add(PermissionStorage::requested(N)?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::GenerationCoordinationAccounting,
             )))?;
 
@@ -116,7 +116,7 @@ impl Reservation {
                         let combined =
                             destination_bytes
                                 .checked_add(overhead)
-                                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                                     crate::ObjectMutationRejection::GenerationDestinationAccounting,
                                 )))?;
                         // Query the current map on every wait check, including
@@ -142,7 +142,7 @@ impl Reservation {
             let actual = retention
                 .allocated_bytes()?
                 .checked_add(permissions.allocated_bytes()?)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::GenerationCoordinationAccounting,
                 )))?;
             if actual > overhead {
@@ -165,7 +165,7 @@ impl Reservation {
                             let retention =
                                 retention
                                     .take()
-                                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                                    .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                                     crate::ObjectMutationRejection::GenerationProbeAlreadyConsumed,
                                 )))?;
                             reservation.try_prepaid_access(
@@ -177,7 +177,7 @@ impl Reservation {
             });
             match attempt {
                 Ok(access) => return Ok(((candidate, reservation), access)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     // The failed probe has released all possession. Release the
                     // complete private candidate, including its destination, so
                     // a quota holder cannot wait for our retained byte credit.

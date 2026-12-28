@@ -45,7 +45,7 @@ impl CipherKind {
         } else if mechanism == CKM_SALSA20_POLY1305 as u64 {
             Ok(Self::SalsaPoly1305)
         } else {
-            Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageMechanism,
             )))
         }
@@ -78,7 +78,7 @@ impl Selection {
             Self::Gcm(n) => n.generator(),
             Self::Ccm { nonce, .. } => {
                 CK_GENERATOR_FUNCTION::try_from(nonce.generator).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::AeadMessages(
+                    Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::CcmGeneratorAbiWidth,
                     ))
                 })
@@ -108,7 +108,7 @@ impl Selection {
             {
                 Ok(*mac_length as usize)
             }
-            Self::Ccm { .. } => Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Self::Ccm { .. } => Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::CcmMacLength,
             ))),
         }
@@ -179,7 +179,7 @@ struct Scalars {
 impl Scalars {
     fn compare(self, next: Self) -> Result<()> {
         if self.kind != next.kind {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::MixedAeadMessageMechanisms,
             )));
         }
@@ -230,13 +230,13 @@ impl<'a> RecordSelection<'a> {
                 || parameters.iv_generator != Some(0)
                 || parameters.iv_fixed_bits != Some(0))
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::StreamAeadRecordScalarSelection,
             )));
         }
         let iv = parameters
             .iv_initial
-            .ok_or(Error::Rejected(if kind.stream() {
+            .ok_or(Error::rejected(if kind.stream() {
                 crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::StreamAeadInitialNonceAbsent,
                 )
@@ -249,7 +249,7 @@ impl<'a> RecordSelection<'a> {
             crate::StreamAeadNonce::from_record(kind.mechanism() as u64, iv)?;
         }
         if kind == CipherKind::Ccm && parameters.tag_bits % 8 != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::CcmRecordedMacAlignment,
             )));
         }
@@ -257,12 +257,12 @@ impl<'a> RecordSelection<'a> {
             scalars: Scalars {
                 kind,
                 iv_len: iv.len(),
-                generator: parameters.iv_generator.ok_or(Error::Rejected(
+                generator: parameters.iv_generator.ok_or(Error::rejected(
                     crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadRecordedGenerator,
                     ),
                 ))?,
-                fixed_bits: parameters.iv_fixed_bits.ok_or(Error::Rejected(
+                fixed_bits: parameters.iv_fixed_bits.ok_or(Error::rejected(
                     crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadRecordedFixedBits,
                     ),
@@ -281,7 +281,7 @@ impl<'a> RecordSelection<'a> {
     pub(super) fn tag_bytes(&self) -> Result<usize> {
         match self.scalars.kind {
             CipherKind::Gcm if self.tag_bits() <= 128 => Ok(self.tag_bits().div_ceil(8) as usize),
-            CipherKind::Gcm => Err(Error::Rejected(
+            CipherKind::Gcm => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmTagBitLength,
                 ),
@@ -289,7 +289,7 @@ impl<'a> RecordSelection<'a> {
             CipherKind::Ccm if matches!(self.tag_bits() / 8, 4 | 6 | 8 | 10 | 12 | 14 | 16) => {
                 Ok((self.tag_bits() / 8) as usize)
             }
-            CipherKind::Ccm => Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            CipherKind::Ccm => Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::CcmMacLength,
             ))),
             _ => Ok(16),
@@ -317,7 +317,7 @@ impl<'a> RecordSelection<'a> {
                     self.tag_bits(),
                 )?;
                 if !decrypt && self.scalars.fixed_bits > self.iv.len() as u64 * 8 {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::GcmNormativeParameterBounds,
                         ),
@@ -383,7 +383,7 @@ impl NativeParameters {
     ) -> Result<Self> {
         let length = bounds::ck_length(selection.iv().len())?;
         let fixed = CK_ULONG::try_from(selection.fixed_bits()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AeadMessages(
+            Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadFixedBitsAbiWidth,
             ))
         })?;

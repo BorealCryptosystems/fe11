@@ -76,18 +76,18 @@ impl Function {
         let index = NAMES
             .iter()
             .position(|n| *n == name)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::AsynchronousFunctionIdentity,
             )))?;
         Ok(Self(u16::try_from(index + 1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordFunctionCode,
             ))
         })?))
     }
     pub(in crate::advanced) fn write_phase(self, w: &mut Writer<'_>) -> Result<()> {
         w.u8(u8::try_from(self.0).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordPhaseCode,
             ))
         })?)
@@ -95,7 +95,7 @@ impl Function {
     pub(in crate::advanced) fn read_phase(r: &mut Reader<'_>) -> Result<Self> {
         let code = u16::from(r.u8()?);
         if code == 0 || usize::from(code) > NAMES.len() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordPhaseCode,
             )));
         }
@@ -110,7 +110,7 @@ impl Function {
     pub(in crate::advanced) fn read(reader: &mut Reader<'_>) -> Result<Self> {
         let code = reader.u16()?;
         if code == 0 || usize::from(code) > NAMES.len() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordFunctionCode,
             )));
         }

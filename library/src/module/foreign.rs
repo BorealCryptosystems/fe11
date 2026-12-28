@@ -200,6 +200,7 @@ enum Phase {
 }
 
 struct Participant {
+    diagnostic: crate::owners::Lease,
     id: ClientId,
     image: Arc<crate::native::image::LoadedImage>,
     // Independent of Inner: callbacks and quarantined records must never form
@@ -234,6 +235,7 @@ struct WorkState {
 }
 
 struct Work {
+    diagnostic: crate::owners::Lease,
     native_retired: std::sync::atomic::AtomicBool,
     token_epoch: Option<u64>,
     id: ForeignWorkId,
@@ -291,12 +293,12 @@ impl ForeignParticipant {
             || session.work.kind != ForeignWorkKind::Session
             || kind == ForeignWorkKind::Session
         {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignOperationSessionMismatch,
             )));
         }
         let rv = fe11_sys::CK_RV::try_from(last_return).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ExternalExecution(
+            Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignReturnCodeConversion,
             ))
         })?;
@@ -312,7 +314,7 @@ impl ForeignParticipant {
                 Progress::Sequence
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignAdoptedProgressMismatch,
                 )))
             }
@@ -408,7 +410,7 @@ impl ForeignParticipant {
         owner: T,
     ) -> Result<ForeignWork> {
         if matches!(scope, ForeignScope::Session { .. }) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignSessionOwnerRequired,
             )));
         }
@@ -448,7 +450,7 @@ impl ForeignParticipant {
             || session.work.kind != ForeignWorkKind::Session
             || kind == ForeignWorkKind::Session
         {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignOperationSessionMismatch,
             )));
         }
@@ -499,12 +501,12 @@ impl ForeignParticipant {
             || !Arc::ptr_eq(&self.participant, &session.work.participant)
             || session.work.kind != ForeignWorkKind::Session
         {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignJoinOwnerMismatch,
             )));
         }
         if source.work.state.lock().map_err(|_| Error::Poisoned)?.phase != Phase::Detached {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignJoinSourceNotDetached,
             )));
         }
@@ -541,12 +543,12 @@ impl ForeignParticipant {
         self.inner.check_lifecycle_reentry()?;
         if let ForeignScope::Session { handle, .. } = scope {
             let handle = fe11_sys::CK_SESSION_HANDLE::try_from(handle).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignSessionHandleConversion,
                 ))
             })?;
             if handle == fe11_sys::CK_INVALID_HANDLE {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignSessionHandleInvalid,
                 )));
             }
@@ -555,7 +557,17 @@ impl ForeignParticipant {
             .slot()
             .map(|slot| self.inner.foreign.domain(slot))
             .transpose()?;
+        let origin =
+            crate::owners::Origin::from_inner(&self.inner, self.participant.id, None, None);
         let work = Arc::new(Work {
+            diagnostic: origin.index.watch(
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::ForeignWork,
+                origin.links,
+                None,
+                self.participant.diagnostic.id(),
+                false,
+            ),
             native_retired: std::sync::atomic::AtomicBool::new(false),
             token_epoch: domain.as_ref().map(|domain| {
                 domain
@@ -579,9 +591,12 @@ impl ForeignParticipant {
             }),
             session,
             join_source,
-            gate: crate::admission_wait::ResourceGate::new(crate::BusyReason::ExternalExecution(
-                crate::ExternalExecutionBusy::ForeignSessionActivity,
-            )),
+            gate: crate::admission_wait::ResourceGate::new(
+                self.inner.symmetric_budget.index.clone(),
+                crate::BusyReason::ExternalExecution(
+                    crate::ExternalExecutionBusy::ForeignSessionActivity,
+                ),
+            ),
             held: std::sync::atomic::AtomicBool::new(true),
             callbacks: std::sync::atomic::AtomicUsize::new(0),
         });
@@ -780,7 +795,7 @@ impl Inner {
     pub(crate) fn check_lifecycle_reentry(&self) -> Result<()> {
         let image = self.foreign.image_id();
         if crate::notify::in_callback_for(image) || call::in_call(image) {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::NativeLifecycleReentry,
             )));
         }
@@ -801,7 +816,7 @@ impl super::ModuleDrain {
         owner: T,
     ) -> Result<ForeignWork> {
         if !Arc::ptr_eq(&self.inner, &participant.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignDrainingRuntime,
             )));
         }
@@ -819,7 +834,7 @@ impl super::ModuleDrain {
         step: ForeignStep,
     ) -> Result<ForeignCall<'a>> {
         if !Arc::ptr_eq(&self.inner, &work.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignDrainingRuntime,
             )));
         }
@@ -846,7 +861,7 @@ impl super::TokenDrain {
                 .as_ref()
                 .is_some_and(|domain| Arc::ptr_eq(domain, &self.context.snapshot.domain))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignDrainingSlot,
             )));
         }
@@ -870,10 +885,24 @@ impl super::TokenDrain {
                 .as_ref()
                 .is_some_and(|domain| Arc::ptr_eq(domain, &self.context.snapshot.domain))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignDrainingSlot,
             )));
         }
         work.begin_admitted(step, call::AdmissionMode::Token)
+    }
+}
+
+impl crate::owners::sealed::Sealed for ForeignParticipant {}
+impl crate::ResourceIdentity for ForeignParticipant {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.participant.diagnostic.id()
+    }
+}
+
+impl crate::owners::sealed::Sealed for ForeignWork {}
+impl crate::ResourceIdentity for ForeignWork {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.work.diagnostic.id()
     }
 }

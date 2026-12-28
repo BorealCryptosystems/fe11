@@ -23,7 +23,7 @@ pub(super) enum Call {
 impl Call {
     pub(super) fn resolve(f: MessageFunctions, decrypt: bool, step: AeadStep) -> Result<Self> {
         let missing = || {
-            Error::Rejected(crate::RejectionReason::AeadMessages(
+            Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageMessageFunctionsUnavailable,
             ))
         };
@@ -83,7 +83,7 @@ impl Call {
                 .ok_or_else(missing)?,
             ),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageNotActive,
                 )))
             }

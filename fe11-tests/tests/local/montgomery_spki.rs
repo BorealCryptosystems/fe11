@@ -19,9 +19,10 @@ fn montgomery_spki_algorithm() {
     ];
     assert!(matches!(
         MontgomeryPublicKey::from_spki(malformed),
-        Err(Error::Rejected(RejectionReason::KeyDerivation(
-            KeyDerivationRejection::MontgomerySpkiAlgorithm
-        )))
+        Err(Error::Rejected(
+            RejectionReason::KeyDerivation(KeyDerivationRejection::MontgomerySpkiAlgorithm),
+            _
+        ))
     ));
     assert!(MontgomeryPublicKey::from_spki(VALID).is_ok());
 }
@@ -32,9 +33,10 @@ fn montgomery_spki_der() {
     let malformed = &[0x30, 0x00];
     assert!(matches!(
         MontgomeryPublicKey::from_spki(malformed),
-        Err(Error::Rejected(RejectionReason::KeyDerivation(
-            KeyDerivationRejection::MontgomerySpkiDer
-        )))
+        Err(Error::Rejected(
+            RejectionReason::KeyDerivation(KeyDerivationRejection::MontgomerySpkiDer),
+            _
+        ))
     ));
     assert!(MontgomeryPublicKey::from_spki(VALID).is_ok());
 }
@@ -50,9 +52,12 @@ fn montgomery_spki_parameters_must_be_absent() {
     ];
     assert!(matches!(
         MontgomeryPublicKey::from_spki(malformed),
-        Err(Error::Rejected(RejectionReason::KeyDerivation(
-            KeyDerivationRejection::MontgomerySpkiParametersMustBeAbsent
-        )))
+        Err(Error::Rejected(
+            RejectionReason::KeyDerivation(
+                KeyDerivationRejection::MontgomerySpkiParametersMustBeAbsent
+            ),
+            _
+        ))
     ));
     assert!(MontgomeryPublicKey::from_spki(VALID).is_ok());
 }
@@ -67,9 +72,10 @@ fn montgomery_spki_unused_bits() {
     ];
     assert!(matches!(
         MontgomeryPublicKey::from_spki(malformed),
-        Err(Error::Rejected(RejectionReason::KeyDerivation(
-            KeyDerivationRejection::MontgomerySpkiUnusedBits
-        )))
+        Err(Error::Rejected(
+            RejectionReason::KeyDerivation(KeyDerivationRejection::MontgomerySpkiUnusedBits),
+            _
+        ))
     ));
     assert!(MontgomeryPublicKey::from_spki(VALID).is_ok());
 }

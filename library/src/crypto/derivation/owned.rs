@@ -96,7 +96,7 @@ impl AgreementRequest {
         };
         id.capacity()
             .checked_add(label.capacity())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementRequestSize,
             )))
     }
@@ -140,18 +140,19 @@ fn with_weierstrass_spki<T>(
     point: &[u8],
     encode: impl FnOnce(SubjectPublicKeyInfoRef<'_>) -> Result<T>,
 ) -> Result<T> {
-    let oid = ObjectIdentifier::from_der(curve.curve().domain().oid_der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyDerivation(
-            crate::KeyDerivationRejection::AgreementOid,
-        ))
-    })?;
+    let oid: ObjectIdentifier = ObjectIdentifier::from_der(curve.curve().domain().oid_der)
+        .map_err(|_| {
+            Error::rejected(crate::RejectionReason::KeyDerivation(
+                crate::KeyDerivationRejection::AgreementOid,
+            ))
+        })?;
     encode(SubjectPublicKeyInfoRef {
         algorithm: AlgorithmIdentifierRef {
             oid: ObjectIdentifier::new_unwrap("1.2.840.10045.2.1"),
             parameters: Some(AnyRef::from(&oid)),
         },
         subject_public_key: BitStringRef::from_bytes(point).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPointBitString,
             ))
         })?,
@@ -159,25 +160,26 @@ fn with_weierstrass_spki<T>(
 }
 
 fn weierstrass_material_size(curve: AgreementCurve) -> Result<usize> {
-    // The closed curve catalogue represents each coordinate in U576. Only
-    // the selected width enters DER length calculation; these initialized
-    // stack bytes are never treated as an observed key or passed to C.
-    let sizing_point = [0u8; 1 + 2 * std::mem::size_of::<crypto_bigint::U576>()];
+    // The sizing buffer reserves 72 bytes per coordinate. Every domain in
+    // the closed catalogue fits; only its width enters DER sizing. These
+    // initialized bytes are never treated as an observed key or passed to C.
+    const COORDINATE_CAPACITY: usize = 72;
+    let sizing_point = [0u8; 1 + 2 * COORDINATE_CAPACITY];
     let width = 1 + 2 * curve.curve().domain().width;
     let point =
         sizing_point
             .get(..width)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicSize,
             )))?;
     with_weierstrass_spki(curve, point, |spki| {
         usize::try_from(spki.encoded_len().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementSpkiEncoding,
             ))
         })?)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicSize,
             ))
         })
@@ -185,17 +187,17 @@ fn weierstrass_material_size(curve: AgreementCurve) -> Result<usize> {
 }
 
 fn observe_weierstrass(curve: AgreementCurve, raw: &[u8], output: &mut [u8]) -> Result<()> {
-    let point = OctetStringRef::from_der(raw).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyDerivation(
+    let point = <&OctetStringRef>::from_der(raw).map_err(|_| {
+        Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::AgreementNativePointDer,
         ))
     })?;
     if !super::super::canonical::matches(&point, raw).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyDerivation(
+        Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::AgreementPointEncoding,
         ))
     })? {
-        return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::AgreementPointNoncanonical,
         )));
     }
@@ -203,12 +205,12 @@ fn observe_weierstrass(curve: AgreementCurve, raw: &[u8], output: &mut [u8]) -> 
     with_weierstrass_spki(curve, point.as_bytes(), |spki| {
         let expected = output.len();
         let encoded = spki.encode_to_slice(output).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementSpkiEncoding,
             ))
         })?;
         if encoded.len() != expected {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicSize,
             )));
         }
@@ -234,7 +236,7 @@ impl PublicMaterial {
         }
         let mut storage = Vec::new();
         storage.try_reserve_exact(bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicAllocation,
             ))
         })?;
@@ -256,7 +258,7 @@ impl PublicMaterial {
                 observe_weierstrass(spec.key.curve, raw, bytes)
             }
             (Self::Montgomery(key), AgreementRequest::Montgomery(_)) => key.observe_native(raw),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicStorageFamily,
             ))),
         }
@@ -284,7 +286,6 @@ pub(crate) struct PreparedAgreementPair {
     public: PublicState,
     pub(crate) public_mechanisms: crate::MechanismObservationPlan,
     _credit: Credit,
-
 }
 /// An unadmitted agreement request. Only caller-transferred buffers and
 /// scalar geometry survive an initial retry; observation storage does not.
@@ -336,7 +337,7 @@ impl AgreementPairPlan {
         std::mem::size_of::<PreparedAgreementPair>()
             .checked_add(self.request.retained_bytes()?)
             .and_then(|n| n.checked_add(self.public_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementOwnerSize,
             )))
     }
@@ -350,7 +351,7 @@ impl AgreementPairPlan {
     pub(crate) fn allocated_bytes(&self, storage: &AgreementPairStorage) -> Result<usize> {
         self.requested_bytes()?
             .checked_add(storage.public.allocated().saturating_sub(self.public_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementOwnerSize,
             )))
     }
@@ -375,15 +376,14 @@ impl AgreementPairPlan {
     pub(crate) fn finish_owner(
         plan: &mut Option<Self>,
         prepared: &mut Option<AgreementPairOwnerStorage>,
-
     ) -> Result<PreparedAgreementPair> {
         if plan.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyInputPlanAbsent,
             )));
         }
         if prepared.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyOwnerStorageAbsent,
             )));
         }
@@ -393,7 +393,6 @@ impl AgreementPairPlan {
             .expect("family storage checked before transfer");
 
         Ok(PreparedAgreementPair {
-
             request: Some(plan.request),
             protection: plan.protection,
             history: plan.history,
@@ -491,7 +490,7 @@ impl PreparedAgreementPair {
     }
     pub(crate) fn observe_history(&mut self, snapshot: BaseProtection) -> Result<()> {
         if self.history_observation.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementHistoryAlreadyObserved,
             )));
         }
@@ -513,13 +512,13 @@ impl PreparedAgreementPair {
         )?;
         values.integer(CKA_KEY_TYPE, self.key_type())?;
         if values.bytes(CKA_EC_PARAMS)? != self.request().parameters() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementNativeDomain,
             )));
         }
         if !private {
             if !matches!(self.public, PublicState::AwaitingIdentity(_)) {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::AgreementPublicIdentityAlreadyObserved,
                 )));
             }
@@ -534,7 +533,7 @@ impl PreparedAgreementPair {
     }
     pub(crate) fn observe_public(&mut self, values: &RequiredAttributes) -> Result<()> {
         let PublicState::ReadPermitted(storage) = &mut self.public else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicMaterialRequiresIdentity,
             )));
         };
@@ -556,7 +555,7 @@ impl PreparedAgreementPair {
         if matches!(self.public, PublicState::Observed(_)) {
             Ok(())
         } else {
-            Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicObservationIncomplete,
             )))
         }
@@ -568,7 +567,7 @@ impl PreparedAgreementPair {
         mechanism_report: crate::MechanismObservationReport,
     ) -> Result<AgreementPairResult> {
         self.public_complete()?;
-        let protection = self.history_observation.ok_or(Error::Rejected(
+        let protection = self.history_observation.ok_or(Error::rejected(
             crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementHistoryObservationAbsent,
             ),
@@ -590,7 +589,7 @@ impl PreparedAgreementPair {
         let request =
             self.request
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::AgreementRequestAlreadyPublished,
                 )))?;
         let material = std::mem::replace(&mut self.public, PublicState::Published);
@@ -601,6 +600,7 @@ impl PreparedAgreementPair {
                 FinalHistory::Ordinary,
             ) => Ok(AgreementPairResult::Weierstrass(AgreementKeyPair {
                 private: AgreementKey {
+                    evidence: crate::KeyEvidence::asymmetric(true, true, false),
                     managed: private,
                     spec,
                     protection,
@@ -616,6 +616,7 @@ impl PreparedAgreementPair {
                 FinalHistory::Ordinary,
             ) => Ok(AgreementPairResult::Montgomery(MontgomeryKeyPair {
                 private: MontgomeryKey {
+                    evidence: crate::KeyEvidence::asymmetric(true, true, false),
                     managed: private,
                     spec,
                     protection,
@@ -634,7 +635,7 @@ impl PreparedAgreementPair {
                 public,
                 public_der,
             })),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPublicationFamilyMismatch,
             ))),
         }

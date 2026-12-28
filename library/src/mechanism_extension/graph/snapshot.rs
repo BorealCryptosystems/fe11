@@ -72,7 +72,7 @@ impl OwnedGraph {
     /// Call only at an established native return while the operation is held.
     pub(crate) fn write_snapshot(&self, write: &mut impl FnMut(&[u8]) -> Result<()>) -> Result<()> {
         if !self.unchanged() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ChangedGraphCannotBeCaptured,
                 ),
@@ -218,7 +218,7 @@ impl<'a> SnapshotRecipe<'a> {
                     0,
                 ]
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::GraphSnapshotAbiOrVersion,
                 ),

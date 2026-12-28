@@ -1,6 +1,6 @@
 # SoftHSM CI profile
 
-The CI uses the public `fe11-tests` package with Rust 1.81 and 1.100, file and
+The CI uses the public `fe11-tests` package with Rust 1.87 and 1.100, file and
 SQLite storage, and the legacy and 3.2 interface selectors. The native recipe
 is pinned to SoftHSM commit `7380895665c3094a6f57640085bee97dcfeb1496`.
 The metadata gate checks the recipe mechanism inventory before execution.
@@ -107,3 +107,41 @@ volume per shard and in the reconciled report. Native result artifacts are
 retained for 90 days, matching the repository's existing diagnostic retention;
 GitHub compresses the uploaded files. Raw streams and token storage remain
 excluded. Durable release evidence must be archived before artifact expiry.
+
+## Current recipes and historical comparison identities
+
+`native-runtime-reference.json` has two distinct roles. Its `inputs`,
+`recipe_driver` and `recipe_support` identify the current source recipe, including
+OpenSSL 3.5.10. Its `images` are historical canonical comparison identifiers,
+retained with the observation catalogue; they are not hashes of a new build.
+
+Every run verifies the actual loaded module and dependencies against its new
+build receipt before substituting those historical image identities solely for
+the semantic comparison fingerprint. Native codes, lengths, shapes, call order,
+assertions and cleanup outcomes are unchanged. The shard `plan.json` preserves
+`runtime.recipe`, `runtime.reference_images` and `runtime.changed_images`, even
+when a divergence is accepted. Raw loaded hashes remain in execution receipts.
+Independent reference executable and loaded-dependency identities stay raw.
+
+The native matrix compiler coordinates use Rust 1.87.0 and 1.100.0. Existing observation
+expectations are preserved, with definition fingerprints recalculated from the
+current manifests. Historical run links above remain historical evidence, not
+execution results for the new sources. The three one-off diagnostic workflows
+tied to those old runs have been retired; the generic CI, single-shard workflow
+and diagnostic driver remain available.
+
+The retained `diagnostic-selection.json` selects current case definitions. Its
+fingerprints have been refreshed by case ID, including entries whose old hashes
+already disagreed with the published definitions. The generic driver can now
+run those selected definitions after the normal preflight; this is an updated
+diagnostic selection, not a replay of the old frozen selection or evidence that
+the newly selected definitions have executed successfully. The old selection
+remains in Git history.
+
+## Packaged token contracts
+
+In addition to the 256 native matrix jobs, the Linux 1.101 build supplies
+the packaged local harness to a required [token contract job](../fe11-tests/tests/README.md#explicit-token-contracts).
+The job verifies the module recipe and kit, provisions isolated tokens and
+archives `token-contracts.json` separately. Reconciliation requires both jobs.
+Windows MSVC and Linux GNU builds cover Rust 1.87, 1.100 and 1.101.

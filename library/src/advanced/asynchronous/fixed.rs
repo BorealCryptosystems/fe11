@@ -29,7 +29,7 @@ impl FixedOutput {
             _ => return Ok(None),
         };
         if capacity != Some(size) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedFixedOutputCapacity,
                 ),
@@ -84,7 +84,7 @@ impl FixedOutput {
 impl JoinedResult {
     fn project_fixed(self, function: &'static str) -> Result<(CK_RV, Option<FixedOutput>)> {
         if self.function != function || self.return_value == CKR_PENDING || self.output.is_some() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedFixedResultShape,
                 ),
@@ -92,7 +92,7 @@ impl JoinedResult {
         }
         if self.return_value != CKR_OK {
             if self.fixed.is_some() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::FailedJoinedFixedOutput,
                     ),
@@ -100,13 +100,13 @@ impl JoinedResult {
             }
             return Ok((self.return_value, None));
         }
-        let fixed = self.fixed.ok_or(Error::Rejected(
+        let fixed = self.fixed.ok_or(Error::rejected(
             crate::RejectionReason::AsynchronousExecution(
                 crate::AsynchronousExecutionRejection::JoinedFixedOutputAbsent,
             ),
         ))?;
         if !fixed.matches(function) || self.value != bounds::ck_length(fixed.capacity())? {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedFixedResultSizeOrType,
                 ),
@@ -160,7 +160,7 @@ impl JoinedResult {
             || self.output.is_some()
             || self.fixed.is_some()
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::JoinedStateSizeResultShape,
                 ),

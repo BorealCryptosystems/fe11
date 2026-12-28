@@ -16,6 +16,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
@@ -42,6 +43,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
@@ -69,6 +71,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
@@ -96,6 +99,7 @@ impl AdvancedSession {
         expected: &[u8; 32],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_dual(
@@ -123,6 +127,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.prepare_dual_selected(
@@ -152,6 +157,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.prepare_dual_selected(
@@ -182,6 +188,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         let authentication = Authentication::Hmac(HmacAlgorithm::from_key(mac.algorithm)?);
@@ -214,6 +221,7 @@ impl AdvancedSession {
         expected: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         let authentication = Authentication::Hmac(HmacAlgorithm::from_key(mac.algorithm)?);
@@ -298,12 +306,12 @@ impl AdvancedSession {
             || mode.mac() != mac.is_some()
             || (mode == Mode::DecryptVerify) != expected.is_some()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAuthenticationRoles,
             )));
         }
         if expected.is_some_and(|value| value.len() != authentication.length()) {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualFullMacLength,
             )));
         }
@@ -329,13 +337,13 @@ impl AdvancedSession {
             key.algorithm,
             SymmetricAlgorithm::Aes128 | SymmetricAlgorithm::Aes192 | SymmetricAlgorithm::Aes256
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAesKeyRequired,
             )));
         }
         limits.validate(self.session.inner.crypto_options.limits, parts)?;
         let input = parts.iter().try_fold(0usize, |n, p| {
-            n.checked_add(p.len()).ok_or(Error::Rejected(
+            n.checked_add(p.len()).ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualInputOverflow,
                 ),
@@ -359,14 +367,14 @@ impl AdvancedSession {
             })
             .map_or(true, |n| n > limits.maximum_total_bytes)
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualContextCeiling,
             )));
         }
         output_bounds(input, mode.decrypt(), cipher_kind as u64, tag_bytes)?;
         if let Some(mac) = mac {
             if Some(HmacAlgorithm::from_key(mac.algorithm)?) != authentication.mac() {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualMacKeyAlgorithm,
                 )));
             }
@@ -380,7 +388,7 @@ impl AdvancedSession {
             .allocation_bytes()
             .checked_add(preparation::Shell::allocation_bytes())
             .and_then(|n| n.checked_add(validation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOperationStorageSize,
             )))?;
         let key_readers = super::super::keys::KeyReaders::prepare(
@@ -404,7 +412,7 @@ impl AdvancedSession {
                     .allocated_bytes()?
                     .checked_add(validation_actual)
                     .and_then(|n| n.checked_add(preparation::Shell::allocation_bytes()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::DualOperationStorageSize,
                     )))?;
                 if actual > total {
@@ -459,7 +467,7 @@ impl AdvancedSession {
                 .load(Ordering::Acquire)
                 != 0
         {
-            return Err(Error::Busy(crate::BusyReason::CombinedOperations(
+            return Err(Error::busy(crate::BusyReason::CombinedOperations(
                 crate::CombinedOperationsBusy::RecoveryDestinationActive,
             )));
         }
@@ -480,7 +488,7 @@ impl AdvancedSession {
         };
         if let Some((profile, bindings)) = &recovery {
             cipher_key.check_checkpoint(
-                bindings.cipher.ok_or(Error::Rejected(
+                bindings.cipher.ok_or(Error::rejected(
                     crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::DualRecoveryCipherKey,
                     ),
@@ -493,7 +501,7 @@ impl AdvancedSession {
                     b,
                     authentication
                         .mac()
-                        .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                        .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                             crate::CombinedOperationsRejection::DualMacSelection,
                         )))?
                         .profile(),
@@ -501,7 +509,7 @@ impl AdvancedSession {
                 )?,
                 (None, None) => {}
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::DualRecoveryKeyRoles,
                     )))
                 }

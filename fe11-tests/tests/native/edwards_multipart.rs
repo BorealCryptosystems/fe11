@@ -17,7 +17,7 @@ pub(super) fn check(
     };
     if sign {
         let result = owner.sign_native(
-            pair.private.native(),
+            pair.private().native(),
             mechanism,
             MessageRoute::Multipart,
             &parts,
@@ -32,7 +32,7 @@ pub(super) fn check(
             return Err(Failure::Oracle("edwards_multipart_signature_changed"));
         }
         owner.verify_native(
-            pair.public.native(),
+            pair.public().native(),
             NativeSignatureParameters::EdDsa(None),
             MessageRoute::Single,
             &[b"abc"],
@@ -45,7 +45,7 @@ pub(super) fn check(
         )?;
     } else {
         owner.verify_native(
-            pair.public.native(),
+            pair.public().native(),
             mechanism,
             MessageRoute::Multipart,
             &parts,

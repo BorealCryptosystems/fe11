@@ -84,7 +84,7 @@ impl Call {
                 resolve(signature.and_then(|f| f.finish), "C_VerifySignatureFinal")?,
             ),
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureNotActive,
                     ),

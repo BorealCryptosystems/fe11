@@ -105,9 +105,12 @@ impl Fixture {
                     maximum_total_bytes: 0,
                 },
             ) {
-                Err(Failure::Product(Error::Rejected(RejectionReason::ClassicalSignatures(
-                    ClassicalSignaturesRejection::CryptoTotalCeiling,
-                )))) => (),
+                Err(Failure::Product(Error::Rejected(
+                    RejectionReason::ClassicalSignatures(
+                        ClassicalSignaturesRejection::CryptoTotalCeiling,
+                    ),
+                    _,
+                ))) => (),
                 Err(error) => return Err(error),
                 Ok(()) => return Err(Failure::Oracle("expected_local_input_ceiling")),
             }

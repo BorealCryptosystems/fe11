@@ -15,8 +15,9 @@ impl Session {
         mechanisms: crate::MechanismObservationPlan,
         admission: crate::ObjectAdmission,
     ) -> Result<(PqcSigningKey, crate::ObjectObservationReport)> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let PqcPrivateKeyAlgorithm::MlDsa(parameter_set) = key.algorithm() else {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::MlDsaImportedKeyFamily,
             )));
         };
@@ -36,6 +37,7 @@ impl Session {
                 self.entry(access)?;
                 Ok((
                     PqcSigningKey {
+                        evidence: crate::KeyEvidence::imported(true, true, true),
                         managed,
                         algorithm,
                         fingerprint,

@@ -9,7 +9,7 @@ use crate::symmetric::memory::{Buffer, Credit, UnboundBuffer};
 use crate::{Error, MechanismExtension, Result};
 
 fn overflow() -> Error {
-    Error::Rejected(crate::RejectionReason::DigestContinuation(
+    Error::rejected(crate::RejectionReason::DigestContinuation(
         crate::DigestContinuationRejection::DigestExtensionSnapshotAccounting,
     ))
 }
@@ -43,7 +43,7 @@ pub(in crate::advanced) enum Materialized {
 }
 impl DigestOperation {
     pub(in crate::advanced) fn extension_snapshot_shape(&self) -> Result<Shape> {
-        let extension = self.frame.extension.as_ref().ok_or(Error::Rejected(
+        let extension = self.frame.extension.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestExtensionParametersAbsent,
             ),
@@ -55,7 +55,7 @@ impl DigestOperation {
             || self.activity.inactive()
             || !self.frame.unchanged()
         {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestExtensionNotCapturable,
             )));
         }
@@ -114,7 +114,7 @@ impl Shape {
 impl Packet {
     pub(in crate::advanced) fn copy_from(&mut self, source: &DigestOperation) -> Result<()> {
         if source.extension_snapshot_shape()? != self.shape {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestExtensionSnapshotChanged,
             )));
         }
@@ -173,7 +173,7 @@ impl Packet {
             self.shape.output_capacity,
         )?;
         if parts.bytes.len() != self.shape.output_length {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestExtensionSnapshotTrailingBytes,
             )));
         }
@@ -186,7 +186,7 @@ impl Packet {
             return Ok(Materialized::Retry(actual));
         }
         prepaid.release(admitted - actual);
-        let metadata = self.metadata.take().ok_or(Error::Rejected(
+        let metadata = self.metadata.take().ok_or(Error::rejected(
             crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::UncopiedDigestSnapshot,
             ),

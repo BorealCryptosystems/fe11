@@ -12,17 +12,19 @@ impl ModuleDrain {
         session: &crate::AdvancedSession,
         ticket: &mut crate::OperationTicket,
     ) -> Result<crate::OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if !Arc::ptr_eq(&self.inner, &session.session.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ForeignDrainingSession,
             )));
         }
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
-        session.poll_admitted(
+        (session.poll_admitted(
             ticket,
             crate::session::CleanupAdmission::Module,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Explicit cleanup of an advanced session, including a pending native close.
@@ -33,9 +35,10 @@ impl ModuleDrain {
         &self,
         session: &crate::AdvancedSession,
     ) -> Result<crate::AdvancedCloseStatus> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         if !Arc::ptr_eq(&self.inner, &session.session.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ForeignDrainingSession,
             )));
         }
@@ -56,9 +59,10 @@ impl ModuleDrain {
     /// allows local publication of an already returned close receipt;
     /// explicit module finalization remains subject to its own recovery contract.
     pub fn close_session(&self, session: &crate::Session) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         if !Arc::ptr_eq(&self.inner, &session.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ForeignDrainingSession,
             )));
         }
@@ -75,6 +79,7 @@ impl ModuleDrain {
     /// allows local publication of an already returned close receipt;
     /// explicit module finalization remains subject to its own recovery contract.
     pub fn reap_sessions(&self, maximum: usize) -> Result<usize> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         crate::session::reap_entries(
             &self.inner,
@@ -90,6 +95,7 @@ impl ModuleDrain {
     /// Recovery may retire unusable synchronous session owners, but cannot
     /// complete pending calls or close an asynchronous session on their behalf.
     pub fn close(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.inner.foreign.wait_callbacks(&self.inner, None)?;
         let mut retired = FinalizationRetired::default();
         close_owner(&self.inner, true, &mut retired)
@@ -110,19 +116,21 @@ impl TokenDrain {
         session: &crate::AdvancedSession,
         ticket: &mut crate::OperationTicket,
     ) -> Result<crate::OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if !Arc::ptr_eq(&self.context.inner, &session.session.inner)
             || !Arc::ptr_eq(&self.context.snapshot, &session.session.snapshot)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ForeignDrainingSession,
             )));
         }
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
-        session.poll_admitted(
+        (session.poll_admitted(
             ticket,
             crate::session::CleanupAdmission::Token,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Close an advanced session of this drained context. Pending closure keeps
@@ -131,11 +139,12 @@ impl TokenDrain {
         &self,
         session: &crate::AdvancedSession,
     ) -> Result<crate::AdvancedCloseStatus> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         if !Arc::ptr_eq(&self.context.inner, &session.session.inner)
             || !Arc::ptr_eq(&self.context.snapshot, &session.session.snapshot)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ForeignDrainingSession,
             )));
         }
@@ -155,6 +164,7 @@ impl TokenDrain {
     /// Busy performs no dispatch. Success proves session closure, not absence of
     /// effects of interrupted requests. Refresh/select/login remain explicit.
     pub fn recover_sessions(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.context.lifecycle_access.require_owner()?;
         self.context.inner.foreign.wait_callbacks(
             &self.context.inner,
@@ -212,7 +222,7 @@ impl TokenDrain {
                     Ok(writer) => writer,
                     Err(std::sync::TryLockError::WouldBlock) => {
                         if matches!(admission, crate::ResourceAdmission::Immediate) {
-                            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                                 crate::ModuleLifecycleBusy::TokenActivity,
                             )));
                         }
@@ -222,14 +232,14 @@ impl TokenDrain {
                 };
                 let (active, stranded) = snapshot.recovery_population()?;
                 if active < stranded {
-                    return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                     )));
                 }
                 if snapshot.domain.closing_active.load(Ordering::Acquire) != 0 || active > stranded
                 {
                     if matches!(admission, crate::ResourceAdmission::Immediate) {
-                        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                             crate::ModuleLifecycleBusy::AdvancedTokenActivity,
                         )));
                     }
@@ -240,7 +250,7 @@ impl TokenDrain {
                     recovery_owners.insert(state.operations.recovery_owners(&snapshot.domain)?);
                 owners.prove(&state.session_ledger)?;
                 if owners.len() > stranded {
-                    return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                     )));
                 }
@@ -248,7 +258,7 @@ impl TokenDrain {
                     break (state, writer);
                 }
                 if matches!(admission, crate::ResourceAdmission::Immediate) {
-                    return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                    return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                         crate::ModuleLifecycleBusy::AdvancedTokenActivity,
                     )));
                 }
@@ -275,18 +285,18 @@ impl TokenDrain {
                 .iter()
                 .any(|t| Arc::ptr_eq(t, snapshot))
             {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::TokenAdministration(
                         crate::TokenAdministrationRejection::TokenContextReplaced,
                     ),
                 ));
             }
-            let call = s.native.table.C_CloseAllSessions.ok_or(Error::Rejected(
+            let call = s.native.table.C_CloseAllSessions.ok_or(Error::rejected(
                 crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::CCloseAllSessionsUnavailable,
                 ),
             ))?;
-            let observe = s.native.table.C_GetTokenInfo.ok_or(Error::Rejected(
+            let observe = s.native.table.C_GetTokenInfo.ok_or(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::CGetTokenInfoUnavailable,
                 ),
@@ -295,7 +305,7 @@ impl TokenDrain {
             // A token-wide invocation may still be executing even when no
             // session receipt exists. It excludes collective close on this slot.
             if snapshot.domain.has_pending_token_call() {
-                return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                     crate::ModuleLifecycleBusy::NativeTokenCallPending,
                 )));
             }
@@ -308,7 +318,7 @@ impl TokenDrain {
                 .entries_for_close()
                 .any(|entry| entry.recovery.has_pending_call())
             {
-                return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                     crate::ModuleLifecycleBusy::NativeRecoveryCallPending,
                 )));
             }
@@ -344,12 +354,12 @@ impl TokenDrain {
             }
             let count = batch.entries_for_close().count();
             closed_frames.try_reserve(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoverySnapshotAllocation,
                 ))
             })?;
             closed_operations.try_reserve(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoverySnapshotAllocation,
                 ))
             })?;
@@ -387,9 +397,12 @@ impl TokenDrain {
                 .seal_callbacks(Some((slot as u64, snapshot.domain.clone())))
             {
                 Ok(seal) => seal,
-                Err(Error::Busy(crate::BusyReason::ExternalExecution(
-                    crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
-                ))) => {
+                Err(Error::Busy(
+                    crate::BusyReason::ExternalExecution(
+                        crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
+                    ),
+                    _,
+                )) => {
                     drop(_activity);
                     drop(s);
                     drop(close_reservation.take());
@@ -407,7 +420,7 @@ impl TokenDrain {
         };
         let diagnostic = diagnostics
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::CollectiveCloseDiagnosticAbsent,
             )))?
             .take()?;
@@ -442,7 +455,7 @@ impl TokenDrain {
             };
             if observed != snapshot.capabilities.identity {
                 s.retire_context(snapshot)?;
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoveryTokenIdentityChanged,
                 )));
             }
@@ -540,6 +553,7 @@ impl TokenDrain {
     /// Authenticate through this drain after native calls have returned.
     /// Suspended operations remain owned; successful login may end them natively.
     pub fn login_as(&self, role: LoginRole, pin: impl Into<crate::PinRequest>) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.context
             .login_admitted(role, pin.into(), None, true, &mut diagnostic)
@@ -553,6 +567,7 @@ impl TokenDrain {
         pin: impl Into<crate::PinRequest>,
         user_name: Vec<u8>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.context
             .login_admitted(role, pin.into(), Some(user_name), true, &mut diagnostic)
@@ -569,7 +584,7 @@ impl TokenDrain {
         if !Arc::ptr_eq(&self.context.inner, &session.inner)
             || !Arc::ptr_eq(&self.context.snapshot, &session.snapshot)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ForeignDrainingSession,
             )));
         }
@@ -579,6 +594,7 @@ impl TokenDrain {
     /// Close an exact-context session during this drain. Busy retains its owner;
     /// calls already in flight are never cancelled or closed underneath.
     pub fn close_session(&self, session: &crate::Session) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.check_session(session)?;
         crate::session::close_entry(
@@ -592,6 +608,7 @@ impl TokenDrain {
     /// Attempt bounded deferred first closures only within this drained context.
     /// Other tokens and previously failed native closures are never selected.
     pub fn reap_sessions(&self, maximum: usize) -> Result<usize> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         crate::session::reap_entries(
             &self.context.inner,
@@ -610,6 +627,7 @@ impl TokenDrain {
         session: &crate::Session,
         pin: impl Into<crate::PinRequest>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.check_session(session)?;
         let mut diagnostic = None;
         session.initialize_pin_admitted(pin.into(), true, &mut diagnostic)
@@ -624,6 +642,7 @@ impl TokenDrain {
         old: SecretPin,
         new: SecretPin,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.check_session(session)?;
         let mut diagnostic = None;
         session.change_pin_admitted(
@@ -639,6 +658,7 @@ impl TokenDrain {
         session: &crate::Session,
         change: crate::PinChange,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.check_session(session)?;
         let mut diagnostic = None;
         session.change_pin_admitted(change, true, &mut diagnostic)

@@ -306,7 +306,7 @@ Local detection/handling phase and implementation owner:
 
 - `Recipe<'a>::aead_recovery` — `src/advanced/reconstruction.rs`. Enclosing true branch: `capture`.
 - `RecoveryManifest<'a>::read_with` — `src/advanced/record/recovery_manifest.rs`. Enclosing true branch: `let Some(v) = &validation`.
-- `RecoveryManifest<'a>::read_with` — `src/advanced/record/recovery_manifest.rs`. Enclosing true branch: `v.maximum() != section .messages .len() .checked_add(1) .ok_or(Error::Rejected(crate::RejectionReason::Restoration( crate::RestorationRejection::RecoveryValidationCapacity, )))?`.
+- `RecoveryManifest<'a>::read_with` — `src/advanced/record/recovery_manifest.rs`. Enclosing true branch: `v.maximum() != section .messages .len() .checked_add(1) .ok_or(Error::rejected(crate::RejectionReason::Restoration( crate::RestorationRejection::RecoveryValidationCapacity, )))?`.
 
 
 <a id="cause-RestorationInitializationAccounting"></a>

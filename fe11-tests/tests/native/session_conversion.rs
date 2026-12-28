@@ -57,8 +57,8 @@ fn converted(owner: &AdvancedSession, pair: &KeyPair) -> std::result::Result<(),
     };
     // These are the exact generated references, not objects re-found by label.
     // Their successful use exercises the preserved owner/session bindings.
-    let private = pair.private.native_object();
-    let public = pair.public.native_object();
+    let private = pair.private().native_object();
+    let public = pair.public().native_object();
     let signature = owner.sign_native(
         &private,
         signature_parameters(),
@@ -161,7 +161,7 @@ pub fn execute<W: Write>(
                     return Err(Failure::Input("session_owner"));
                 };
                 let result = session.verify_pss(
-                    &pair.public,
+                    pair.public(),
                     Digest32::from_bytes(&[0; 32])?,
                     PssParams {
                         hash: fe11_sys::CKM_SHA384 as u64,
@@ -171,9 +171,12 @@ pub fn execute<W: Write>(
                     &[0; 256],
                 );
                 match result {
-                    Err(Error::Rejected(RejectionReason::SessionLifecycle(
-                        SessionLifecycleRejection::Digest32RequiresSha256,
-                    ))) => (),
+                    Err(Error::Rejected(
+                        RejectionReason::SessionLifecycle(
+                            SessionLifecycleRejection::Digest32RequiresSha256,
+                        ),
+                        _,
+                    )) => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("digest32_wrong_hash_accepted")),
                 }

@@ -843,7 +843,7 @@ def main():
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--backend", choices=("file", "db"), required=True)
     parser.add_argument("--interface", choices=("Legacy240", "Standard32"), required=True)
-    parser.add_argument("--rust", choices=("1.81.0", "1.100.0"), required=True)
+    parser.add_argument("--rust", choices=("1.87.0", "1.100.0"), required=True)
     parser.add_argument("--recipe-name", choices=("openssl-full", "openssl-gost"), required=True)
     parser.add_argument("--verify-engine", type=Path)
     parser.add_argument("--verify-engine-sha256")

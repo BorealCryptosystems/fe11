@@ -96,6 +96,7 @@ pub struct ModuleBuilder {
     resources: crate::ResourceDefaults,
     verify_engine: Option<crate::VerifyEngine>,
     session_policy: SessionPolicy,
+    owner_slots: Option<usize>,
     symmetric_limits: SymmetricLimits,
     chacha_nonce_length_encoding: ChaChaNonceLengthEncoding,
 }
@@ -132,6 +133,7 @@ impl Module {
             resources: options.resources,
             verify_engine: None,
             session_policy: options.session_policy,
+            owner_slots: None,
             symmetric_limits: options.symmetric_limits,
             chacha_nonce_length_encoding: options.chacha_nonce_length_encoding,
         }
@@ -322,6 +324,16 @@ impl ModuleBuilder {
         self.symmetric_limits = limits;
         self
     }
+    /// Set the total number of diagnostic slots across all five categories.
+    /// The configured memory ceiling stays fixed. Resident diagnostic storage
+    /// reduces the bytes available to operations within that same ceiling.
+    /// Zero disables row storage, but fixed accounting overhead remains.
+    /// If the optional index cannot fit, coverage reports the resulting gaps.
+    /// Successors use the index of the existing byte account.
+    pub fn owner_diagnostic_capacity(mut self, slots: usize) -> Self {
+        self.owner_slots = Some(slots);
+        self
+    }
 
     /// Select the explicit native ChaCha nonce-length encoding. Compatibility
     /// encodings retain their documented limits; this never changes nonce size.
@@ -361,7 +373,7 @@ impl ModuleBuilder {
         if external.is_some()
             && (self.reserved_initialization.is_some() || self.initialization_mutexes.is_some())
         {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::ModuleConfiguration(
                     crate::ModuleConfigurationRejection::InitializationArgumentsDuringAttachment,
                 ),
@@ -381,6 +393,7 @@ impl ModuleBuilder {
             self.resources,
             self.session_policy,
             self.symmetric_limits,
+            self.owner_slots,
             self.chacha_nonce_length_encoding,
             self.windows_file_pinning,
             self.windows_dependency_search,

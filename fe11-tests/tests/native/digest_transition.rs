@@ -76,7 +76,7 @@ fn rejected(
     reason: RejectionReason,
 ) -> std::result::Result<(), Failure> {
     match result {
-        Err(Failure::Product(Error::Rejected(actual))) if actual == reason => Ok(()),
+        Err(Failure::Product(Error::Rejected(actual, _))) if actual == reason => Ok(()),
         Err(error) => Err(error),
         Ok(()) => Err(Failure::Oracle("expected_local_refusal")),
     }
@@ -178,9 +178,10 @@ fn action<W: Write>(
                 .subject()?
                 .begin_native_digest(NativeDigestAlgorithm::Sha256)
             {
-                Err(Error::Busy(BusyReason::OperationOwnership(
-                    OperationOwnershipBusy::AdvancedOperation,
-                ))) => (),
+                Err(Error::Busy(
+                    BusyReason::OperationOwnership(OperationOwnershipBusy::AdvancedOperation),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("dropped_observer_lost_owner")),
             }
@@ -231,9 +232,10 @@ fn action<W: Write>(
                 finished = true;
             } else {
                 match result {
-                    Err(Error::Busy(BusyReason::OperationOwnership(
-                        OperationOwnershipBusy::AdvancedOperation,
-                    ))) => (),
+                    Err(Error::Busy(
+                        BusyReason::OperationOwnership(OperationOwnershipBusy::AdvancedOperation),
+                        _,
+                    )) => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("second_digest_init_not_refused")),
                 }

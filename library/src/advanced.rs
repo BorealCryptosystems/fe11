@@ -198,7 +198,7 @@ impl OperationTicket {
     /// native call. Other operation families do not synthesize digest counters.
     pub fn digest_progress(&self) -> Result<(StreamInputStatus, StreamProgress)> {
         if self.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ConsumedOperationTicket,
             )));
         }
@@ -206,13 +206,13 @@ impl OperationTicket {
         let slot = state.operations.get_ticket(self.uid, self.id)?;
         let operation = slot.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
         match &operation.body {
             OperationBody::Digest(body) => Ok((body.input.status, body.input.progress)),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::DigestTicketRequired,
             ))),
         }
@@ -224,7 +224,7 @@ impl OperationTicket {
     /// explicit completion, cancellation or session closure.
     pub fn created_objects(&self) -> Result<Option<crate::CreatedObjectSet>> {
         if self.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ConsumedOperationTicket,
             )));
         }
@@ -232,7 +232,7 @@ impl OperationTicket {
         let slot = state.operations.get_ticket(self.uid, self.id)?;
         let operation = slot.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
@@ -276,8 +276,8 @@ pub enum GeneratedObjects {
     IntroducedSymmetricKey(crate::IntroducedSymmetricKey),
     /// Completed native observations for AesKeyEncryptionKey.
     AesKeyEncryptionKey(crate::AesKeyEncryptionKey),
-    /// Completed native observations for ClassicalKeyPair.
-    ClassicalKeyPair(crate::ClassicalKeyPair),
+    /// Completed native observations for DescribedClassicalKeyPair.
+    DescribedClassicalKeyPair(crate::DescribedClassicalKeyPair),
     /// Completed native observations for KemKeyPair.
     KemKeyPair(crate::KemKeyPair),
     /// Completed native observations for PqcKeyPair.
@@ -309,7 +309,9 @@ impl GeneratedObjects {
                 Ok(Self::IntroducedSymmetricKey(value))
             }
             OperationProgress::AesKeyEncryptionKey(value) => Ok(Self::AesKeyEncryptionKey(value)),
-            OperationProgress::ClassicalKeyPair(value) => Ok(Self::ClassicalKeyPair(value)),
+            OperationProgress::DescribedClassicalKeyPair(value) => {
+                Ok(Self::DescribedClassicalKeyPair(value))
+            }
             OperationProgress::KemKeyPair(value) => Ok(Self::KemKeyPair(value)),
             OperationProgress::PqcKeyPair(value) => Ok(Self::PqcKeyPair(value)),
             OperationProgress::AgreementKeyPair(value) => Ok(Self::AgreementKeyPair(value)),
@@ -327,7 +329,7 @@ impl GeneratedObjects {
             OperationProgress::IntroducedAgreementKey(value) => {
                 Ok(Self::IntroducedAgreementKey(value))
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::GenerationDescriptiveResultKind,
             ))),
         }
@@ -337,7 +339,9 @@ impl GeneratedObjects {
             Self::SymmetricKey(value) => OperationProgress::SymmetricKey(value),
             Self::IntroducedSymmetricKey(value) => OperationProgress::IntroducedSymmetricKey(value),
             Self::AesKeyEncryptionKey(value) => OperationProgress::AesKeyEncryptionKey(value),
-            Self::ClassicalKeyPair(value) => OperationProgress::ClassicalKeyPair(value),
+            Self::DescribedClassicalKeyPair(value) => {
+                OperationProgress::DescribedClassicalKeyPair(value)
+            }
             Self::KemKeyPair(value) => OperationProgress::KemKeyPair(value),
             Self::PqcKeyPair(value) => OperationProgress::PqcKeyPair(value),
             Self::AgreementKeyPair(value) => OperationProgress::AgreementKeyPair(value),
@@ -401,11 +405,11 @@ pub enum OperationProgress {
     VerificationKey(crate::VerificationKey),
     /// Selected or generated classical pair with completed caller-selected observations.
     /// Its observations do not establish possession or public/private correspondence.
-    ClassicalKeyPair(crate::ClassicalKeyPair),
+    DescribedClassicalKeyPair(crate::DescribedClassicalKeyPair),
     /// Native ML-KEM generation with two admitted references and canonical public material.
     /// Generation does not establish a signature or encapsulation possession proof.
     KemKeyPair(crate::KemKeyPair),
-    /// Generated PQC pair and the exact optional possession-proof observation.
+    /// Generated PQC references and observed public material.
     PqcKeyPair(crate::PqcKeyPair),
     /// Generated Weierstrass agreement pair with selected native history evidence.
     AgreementKeyPair(crate::AgreementKeyPair),
@@ -413,7 +417,7 @@ pub enum OperationProgress {
     MontgomeryKeyPair(crate::MontgomeryKeyPair),
     /// Generated agreement pair with explicit transport view and origin/history report.
     TransportAgreementKeyPair(crate::TransportAgreementKeyPair),
-    /// Generated signing pair with explicit export view, history and witness report.
+    /// Generated signing references with an export view and history.
     TransportSigningKeyPair(crate::TransportSigningKeyPair),
     /// Native RSA transport pair with linked public components and admission reports.
     RsaKeyEncryptionPair(crate::RsaKeyEncryptionPair),
@@ -508,10 +512,11 @@ impl Session {
     /// Consume a synchronous session without changing its UID or admitted keys.
     /// No asynchronous session is exposed or converted back by this API.
     pub fn into_advanced(self) -> Result<AdvancedSession> {
+        let _origin = crate::owners::enter(self.owner_origin());
         {
             let _access = self.access()?;
             if self.entry.mode != AdvancedSessionMode::Synchronous {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::AsynchronousLegacyConversion,
                 )));
             }
@@ -531,8 +536,9 @@ impl TokenContext {
         read_write: bool,
         mode: AdvancedSessionMode,
     ) -> Result<AdvancedSession> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if mode == AdvancedSessionMode::Asynchronous {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::NativeAsynchronousExecutionUnavailable,
             )));
         }
@@ -550,8 +556,9 @@ impl TokenContext {
         mode: AdvancedSessionMode,
         notify: crate::NotifyHandler,
     ) -> Result<AdvancedSession> {
+        let _origin = crate::owners::enter(self.owner_origin());
         if mode == AdvancedSessionMode::Asynchronous {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::NativeAsynchronousExecutionUnavailable,
             )));
         }
@@ -585,6 +592,7 @@ impl AdvancedSession {
     /// Select local pacing only while this session has no tracked operation.
     /// This cannot change the session's native execution mode.
     pub fn set_pacing(&mut self, pacing: OperationPacing) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         {
             let _access = self.session.advanced_access()?;
             if self
@@ -594,7 +602,7 @@ impl AdvancedSession {
                 .load(Ordering::Acquire)
                 != 0
             {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 )));
             }
@@ -617,6 +625,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -638,6 +647,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -661,6 +671,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -684,6 +695,7 @@ impl AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retired_owner = None;
         self.start_digest(
@@ -717,12 +729,14 @@ impl AdvancedSession {
     /// Observe one completion, then submit only subsequent planned steps. At
     /// most one C_AsyncComplete is issued; an operation is never retried.
     pub fn poll(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = PollDiagnostics::default();
-        self.poll_admitted(
+        (self.poll_admitted(
             ticket,
             crate::session::CleanupAdmission::Ordinary,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     pub(crate) fn poll_admitted(
         &self,
@@ -744,6 +758,7 @@ impl AdvancedSession {
     /// Closing during owned generation may leave unpublished persistent objects;
     /// the caller must reconcile, re-admit or explicitly destroy them.
     pub fn close(&self) -> Result<AdvancedCloseStatus> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = None;
         close_status(
             crate::session::close_entry(
@@ -888,5 +903,55 @@ impl Drop for CloseState {
         // explicitly returns permits, reservations, resident loans and finally
         // the unknown/SlotClose barriers, including partial preparation exits.
         drop(self.scope.release());
+    }
+}
+
+impl crate::owners::sealed::Sealed for AdvancedSession {}
+impl crate::ResourceIdentity for AdvancedSession {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.session)
+    }
+}
+
+impl crate::owners::sealed::Sealed for OperationTicket {}
+impl crate::ResourceIdentity for OperationTicket {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.owner
+            .symmetric_budget
+            .index
+            .operation_id(self.owner.owner_runtime, self.id)
+    }
+}
+
+impl crate::owners::Delivered for OperationProgress {
+    fn delivered(&mut self) {
+        use OperationProgress::*;
+        match self {
+            CipherEncrypted(v) => v.delivered(),
+            ClassicAeadEncrypted(v) => v.delivered(),
+            ClassicAeadDecrypted(v) => v.delivered(),
+            CipherDecrypted(v) => v.delivered(),
+            NativeSignature(v)
+            | ExtensionDigest(v)
+            | ExtensionEncrypted(v)
+            | ExtensionDecrypted(v)
+            | NativeVerification(v) => v.delivered(),
+            RecoveredSignature(v) | RecoveredMessage(v) => v.delivered(),
+            Dual(v) => v.delivered(),
+            GcmCiphertexts(v) => v.delivered(),
+            GcmPlaintexts(v) => v.delivered(),
+            DeclaredGcmMessages(v) => v.delivered(),
+            StreamAeadCiphertexts(v) => v.delivered(),
+            StreamAeadPlaintexts(v) => v.delivered(),
+            CcmCiphertexts(v) => v.delivered(),
+            CcmPlaintexts(v) => v.delivered(),
+            MessageSignatures(v) => v.delivered(),
+            MessageVerificationDetails(v) => v.delivered(),
+            NativeMessages(v) => v.delivered(),
+            NativeDigest(v) | NativeDigestWithValidation { digest: v, .. } => v.delivered(),
+            // Tickets, reference holders, fixed values and buffer requests
+            // retain their own dispositions. None transfers a byte buffer.
+            _ => {}
+        }
     }
 }

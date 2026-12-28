@@ -102,6 +102,7 @@ impl Module {
     /// Return initial or explicitly refreshed administrative targets, including blank tokens.
     /// This method does not query native capabilities.
     pub fn administration_targets(&self) -> Result<Vec<TokenAdministrationTarget>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let s = self.inner.read()?;
         let registry = s.token_registry()?;
         Ok(registry
@@ -121,6 +122,7 @@ impl Module {
     /// PIN retry/lock/change flags do not change generations. Capabilities on an existing
     /// context remain its initial immutable observation, not a current health report.
     pub fn refresh_tokens(&self) -> Result<Vec<Capabilities>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let report = self.refresh_tokens_report(crate::DiscoverySelection::AllPresentSlots)?;
         if let Some(failure) = report.failures.into_iter().next() {
             return Err(failure.error);
@@ -136,6 +138,7 @@ impl Module {
         &self,
         selection: crate::DiscoverySelection,
     ) -> Result<crate::DiscoveryReport> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let s = self.inner.read()?;
         let selected = |slot: u64| match &selection {
             crate::DiscoverySelection::AllPresentSlots => true,
@@ -146,7 +149,7 @@ impl Module {
             let r = s.token_registry()?;
             let mut epochs = Vec::new();
             epochs.try_reserve_exact(r.tokens.len()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::TokenAdministration(
+                Error::rejected(crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenRegistryAllocation,
                 ))
             })?;
@@ -166,7 +169,7 @@ impl Module {
             .collect::<Result<Vec<_>>>()?;
         crate::module::Inner::validate(&s)?;
         if s.token_registry()?.revision != revision {
-            return Err(Error::Busy(crate::BusyReason::TokenAdministration(
+            return Err(Error::busy(crate::BusyReason::TokenAdministration(
                 crate::TokenAdministrationBusy::TokenRegistryChanged,
             )));
         }
@@ -207,7 +210,7 @@ impl Module {
             admission.check_available()?;
             let s = self.inner.read()?;
             if s.token_registry()?.revision != revision {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::TokenAdministration(
                         crate::TokenAdministrationRejection::TokenRegistryChangedAfterDiscovery,
                     ),
@@ -247,7 +250,7 @@ impl Module {
                                 retired.push(old.clone());
                             }
                         }
-                        Err(Error::Busy(_)) => {
+                        Err(Error::Busy(_, _)) => {
                             if matches!(admission, crate::ResourceAdmission::WaitUntil { .. })
                                 && !crate::notify::in_callback()
                             {
@@ -276,14 +279,14 @@ impl Module {
         let capacity = current
             .len()
             .checked_add(observed.len())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenRegistryCapacity,
                 ),
             ))?;
         let mut snapshots = Vec::new();
         snapshots.try_reserve_exact(capacity).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::TokenAdministration(
+            Error::rejected(crate::RejectionReason::TokenAdministration(
                 crate::TokenAdministrationRejection::TokenRegistryAllocation,
             ))
         })?;
@@ -297,7 +300,7 @@ impl Module {
             {
                 snapshots.push(old.clone());
             } else {
-                next = next.checked_add(1).ok_or(Error::Rejected(
+                next = next.checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::TokenAdministration(
                         crate::TokenAdministrationRejection::TokenGenerationExhausted,
                     ),
@@ -327,7 +330,7 @@ impl Module {
         );
         // Reserve the failure report before publishing registry changes.
         report.failures.try_reserve(blocked.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::TokenAdministration(
+            Error::rejected(crate::RejectionReason::TokenAdministration(
                 crate::TokenAdministrationRejection::DiscoveryPublicationReportAllocation,
             ))
         })?;
@@ -335,7 +338,7 @@ impl Module {
         {
             let mut r = s.token_registry()?;
             if r.revision != revision {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::TokenAdministration(
                         crate::TokenAdministrationRejection::TokenRegistryChangedAfterDiscovery,
                     ),
@@ -362,7 +365,7 @@ impl Module {
         for slot in blocked {
             report.failures.push(crate::SlotDiscoveryFailure {
                 slot: slot as u64,
-                error: Error::Rejected(crate::RejectionReason::TokenAdministration(
+                error: Error::rejected(crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::ChangedTokenSessionsRequireClose,
                 )),
             });
@@ -393,9 +396,10 @@ impl Module {
         so_pin: impl Into<crate::PinRequest>,
         label: &str,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut native_label = [b' '; 32];
         if label.len() > native_label.len() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenLabel,
                 ),
@@ -417,9 +421,10 @@ impl Module {
         so_pin: impl Into<crate::PinRequest>,
         label: &str,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut native_label = [b' '; 32];
         if label.len() > native_label.len() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenLabel,
                 ),
@@ -439,6 +444,7 @@ impl Module {
         so_pin: impl Into<crate::PinRequest>,
         label: [u8; 32],
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.initialize_observed(target, so_pin.into(), label, false, &mut diagnostic)
     }
@@ -451,6 +457,7 @@ impl Module {
         so_pin: impl Into<crate::PinRequest>,
         label: [u8; 32],
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.initialize_observed(target, so_pin.into(), label, true, &mut diagnostic)
     }
@@ -464,7 +471,7 @@ impl Module {
     ) -> Result<()> {
         self.require_lifecycle_owner()?;
         if !Arc::ptr_eq(&self.inner, &target.inner) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::ForeignAdministrativeTarget,
                 ),
@@ -503,9 +510,12 @@ impl Module {
                 target.snapshot.domain.clone(),
             ))) {
                 Ok(seal) => break (prepared, access, seal),
-                Err(Error::Busy(crate::BusyReason::ExternalExecution(
-                    crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
-                ))) => {
+                Err(Error::Busy(
+                    crate::BusyReason::ExternalExecution(
+                        crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
+                    ),
+                    _,
+                )) => {
                     drop(access);
                     drop(prepared);
                     self.inner.foreign.wait_callbacks(
@@ -524,7 +534,7 @@ impl Module {
             .iter()
             .any(|p| Arc::ptr_eq(p, &target.snapshot))
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::AdministrativeGenerationStale,
                 ),
@@ -537,18 +547,18 @@ impl Module {
         if !access.session_ledger.initialization_sessions_ready(slot)?
             || access.session_ledger.has_retention(&cap.identity)?
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TargetTokenSessionsActive,
                 ),
             ));
         }
-        let init = access.native.table.C_InitToken.ok_or(Error::Rejected(
+        let init = access.native.table.C_InitToken.ok_or(Error::rejected(
             crate::RejectionReason::TokenAdministration(
                 crate::TokenAdministrationRejection::CInitTokenUnavailable,
             ),
         ))?;
-        let query = access.native.table.C_GetTokenInfo.ok_or(Error::Rejected(
+        let query = access.native.table.C_GetTokenInfo.ok_or(Error::rejected(
             crate::RejectionReason::TokenAdministration(
                 crate::TokenAdministrationRejection::CGetTokenInfoUnavailable,
             ),
@@ -586,7 +596,7 @@ impl Module {
             || (info.flags & CKF_TOKEN_INITIALIZED as CK_FLAGS != 0) != destructive
             || (cap.flags & CKF_TOKEN_INITIALIZED as u64 != 0) != destructive
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::AdministrativeTargetIdentityOrStateChanged,
                 ),
@@ -636,7 +646,7 @@ impl Module {
             returned.quarantine(&s.native);
             return Err(diagnostic.take()?.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::TokenAdministration(
+                Error::rejected(crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::NativeTokenInitializationInputChanged,
                 )),
             ));
@@ -651,6 +661,7 @@ impl Session {
     /// a cached role observation does not preempt the native decision.
     /// Returns Busy without dispatch while this token has active operations.
     pub fn initialize_user_pin(&self, pin: impl Into<crate::PinRequest>) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.initialize_pin_admitted(pin.into(), false, &mut diagnostic)
     }
@@ -688,7 +699,7 @@ impl Session {
         let diagnostic = diagnostic_root.insert(diagnostic);
         let e = self.entry(&s)?;
         let h = e.handle;
-        let call = s.native.table.C_InitPIN.ok_or(Error::Rejected(
+        let call = s.native.table.C_InitPIN.ok_or(Error::rejected(
             crate::RejectionReason::TokenAdministration(
                 crate::TokenAdministrationRejection::CInitPINUnavailable,
             ),
@@ -717,7 +728,7 @@ impl Session {
             returned.quarantine(&s.native);
             return Err(diagnostic.take()?.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::TokenAdministration(
+                Error::rejected(crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::NativePinInputChanged,
                 )),
             ));
@@ -731,6 +742,7 @@ impl Session {
     /// observable independently of Fe11's cached authentication observations.
     /// Returns Busy without dispatch while this token has active operations.
     pub fn change_pin(&self, old: SecretPin, new: SecretPin) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.change_pin_admitted(
             crate::PinChange::ProvidedPair { old, new },
@@ -778,7 +790,7 @@ impl Session {
         let diagnostic = diagnostic_root.insert(diagnostic);
         let e = self.entry(&s)?;
         let h = e.handle;
-        let call = s.native.table.C_SetPIN.ok_or(Error::Rejected(
+        let call = s.native.table.C_SetPIN.ok_or(Error::rejected(
             crate::RejectionReason::TokenAdministration(
                 crate::TokenAdministrationRejection::CSetPINUnavailable,
             ),
@@ -809,7 +821,7 @@ impl Session {
             returned.quarantine(&s.native);
             return Err(diagnostic.take()?.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::TokenAdministration(
+                Error::rejected(crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::NativePinInputChanged,
                 )),
             ));
@@ -827,6 +839,7 @@ impl crate::TokenContext {
     /// Live foreign sessions and sequences must first complete/close. A refusal
     /// at that check leaves their epoch usable; prior native loss is not undone.
     pub fn refresh(&self) -> Result<Capabilities> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let _drain = {
             let _state = self.inner.read()?;
             self.reserve_drain()?
@@ -839,14 +852,14 @@ impl crate::TokenContext {
             .iter()
             .any(|t| Arc::ptr_eq(t, &self.snapshot))
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenContextReplaced,
                 ),
             ));
         }
         if !s.session_ledger.refreshable_slot(slot)? {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::ChangedTokenSessionsRequireClose,
                 ),
@@ -859,13 +872,13 @@ impl crate::TokenContext {
         let (revision, next) = {
             let mut r = s.token_registry()?;
             if !r.tokens.iter().any(|t| Arc::ptr_eq(t, &self.snapshot)) {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::TokenAdministration(
                         crate::TokenAdministrationRejection::TokenContextReplaced,
                     ),
                 ));
             }
-            let next = r.next_generation.checked_add(1).ok_or(Error::Rejected(
+            let next = r.next_generation.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenGenerationExhausted,
                 ),
@@ -883,7 +896,7 @@ impl crate::TokenContext {
         })?;
 
         if cap.identity != self.snapshot.capabilities.identity {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::RefreshedTokenIdentityChanged,
                 ),
@@ -892,7 +905,7 @@ impl crate::TokenContext {
         let replacement = Arc::new(self.snapshot.replacement(cap.clone(), next)?);
         let mut r = s.token_registry()?;
         if r.revision != revision {
-            return Err(Error::Busy(crate::BusyReason::TokenAdministration(
+            return Err(Error::busy(crate::BusyReason::TokenAdministration(
                 crate::TokenAdministrationBusy::TokenRegistryChanged,
             )));
         }
@@ -900,7 +913,7 @@ impl crate::TokenContext {
             .tokens
             .iter()
             .position(|t| Arc::ptr_eq(t, &self.snapshot))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenContextReplaced,
                 ),

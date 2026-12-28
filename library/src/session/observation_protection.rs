@@ -28,7 +28,7 @@ impl ObservationProtection {
         inventory: &crate::managed::InventoryGuard,
     ) -> Result<Self> {
         if !inventory.belongs_to(&session.inner, session.uid) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignInventoryProtection,
             )));
         }
@@ -59,11 +59,11 @@ impl ObservationProtection {
         let selected =
             guard
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ObservationSelectionAbsent,
                 )))?;
         if !selected.belongs_to(&session.inner, session.uid) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignObservationSelection,
             )));
         }
@@ -103,7 +103,7 @@ impl MutationProtection {
         prepaid: &mut Credit,
     ) -> Result<Arc<Self>> {
         if !access.owns_session(session) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignMutationPossession,
             )));
         }
@@ -114,7 +114,7 @@ impl MutationProtection {
         if (objects.resources.is_none() && objects.source_free.is_none())
             || objects.creation.is_none()
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::MutationProtectionAbsent,
             )));
         }
@@ -132,7 +132,7 @@ impl MutationProtection {
         session: &Session,
     ) -> Result<&crate::managed::DurableReservation> {
         if self.uid != session.uid {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignMutationProtection,
             )));
         }
@@ -140,7 +140,7 @@ impl MutationProtection {
             .objects
             .creation
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::MutationProtectionAbsent,
             )))?
             ._reservation)
@@ -152,14 +152,14 @@ impl MutationProtection {
         activity: &Arc<crate::registry::Activity>,
     ) -> Result<()> {
         if self.uid != session.uid {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignMutationProtection,
             )));
         }
         self.objects
             .creation
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::MutationProtectionAbsent,
             )))?
             ._reservation

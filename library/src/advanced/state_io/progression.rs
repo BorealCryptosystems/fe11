@@ -48,7 +48,7 @@ impl StateIo {
         before_restore: &mut dyn FnMut() -> Result<()>,
     ) -> Result<()> {
         if self.flow.phase() == Phase::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateIoFailed,
             )));
         }
@@ -66,7 +66,7 @@ impl StateIo {
             }
             entry.snapshot.check()?;
             if s.native.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
@@ -77,7 +77,7 @@ impl StateIo {
                     s.native
                         .asynchronous
                         .and_then(|f| f.complete)
-                        .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                        .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                             crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                         )))?;
                 s.native.record("C_AsyncComplete")?;
@@ -143,7 +143,7 @@ impl StateIo {
             let inspected = pending.inspect(|| {
                 if completing && self.flow.phase() != Phase::Restore {
                     if self.completion.ulVersion != 0 {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateAsynchronousVersion,
                         )));
                     }
@@ -154,7 +154,7 @@ impl StateIo {
                             self.flow.bytes_mut().unwrap().as_mut().as_mut_ptr().cast()
                         };
                         if self.completion.pValue != pointer {
-                            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                            return Err(Error::rejected(crate::RejectionReason::OperationState(
                                 crate::OperationStateRejection::StateAsynchronousOutputIdentity,
                             )));
                         }
@@ -232,7 +232,7 @@ impl StateIo {
             if self.pending && self.flow.phase() != Phase::Restore {
                 if self.completion.ulVersion != 0 {
                     s.native.mark_uncertain();
-                    return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                    return Err(Error::rejected(crate::RejectionReason::OperationState(
                         crate::OperationStateRejection::StateAsynchronousVersion,
                     )));
                 }
@@ -244,7 +244,7 @@ impl StateIo {
                     };
                     if self.completion.pValue != pointer {
                         s.native.mark_uncertain();
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateAsynchronousOutputIdentity,
                         )));
                     }
@@ -321,7 +321,7 @@ impl StateIo {
                     Direction::Capture { .. } => Phase::Size,
                     Direction::Restore { expected, .. } => {
                         if self.info.state != expected {
-                            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                            return Err(Error::rejected(crate::RejectionReason::OperationState(
                                 crate::OperationStateRejection::OperationStateSessionMismatch,
                             )));
                         }
@@ -349,7 +349,7 @@ impl StateIo {
             }
             Phase::Restore => Phase::Done,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                return Err(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::DuplicateStateCompletion,
                 )))
             }

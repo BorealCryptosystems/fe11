@@ -32,7 +32,7 @@ impl RecoveryOrigin {
             || self.model != id.model
             || self.serial != id.serial
         {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RecoveryTokenIdentity,
             )));
         }
@@ -50,7 +50,7 @@ impl RecoveryOrigin {
     pub(in crate::advanced) fn read(r: &mut Reader<'_>) -> Result<Self> {
         fn a<const N: usize>(r: &mut Reader<'_>) -> Result<[u8; N]> {
             r.take(N)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::RecoveryIdentityWidth,
                 ))
             })
@@ -84,7 +84,7 @@ impl<'a> RecoveryManifest<'a> {
     ) -> Result<Self> {
         let (kind, mut r) = super::decode_with(bytes, limits, observer)?;
         if kind != Kind::GcmRecoveryManifest {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RecoveryManifestKind,
             )));
         }
@@ -99,7 +99,7 @@ impl<'a> RecoveryManifest<'a> {
             .take_while(|m| m.as_ref().is_ok_and(|m| m.state == MessageState::Finished))
             .count();
         if carried > finished {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RecoveryHistoricalPrefix,
             )));
         }
@@ -109,11 +109,11 @@ impl<'a> RecoveryManifest<'a> {
                     .messages
                     .len()
                     .checked_add(1)
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::RecoveryValidationCapacity,
                     )))?
             {
-                return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                return Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RecoveryValidationCapacity,
                 )));
             }
@@ -121,7 +121,7 @@ impl<'a> RecoveryManifest<'a> {
                 .messages
                 .iter()
                 .next()
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
                     crate::OperationRecoveryRejection::RecoveryEmptyBatch,
                 )))??
                 .route;
@@ -132,13 +132,13 @@ impl<'a> RecoveryManifest<'a> {
             };
             let mut observations = v.iter();
             for i in carried..finished {
-                let o = observations.next().ok_or(Error::Rejected(
+                let o = observations.next().ok_or(Error::rejected(
                     crate::RejectionReason::RecoveryRecord(
                         crate::RecoveryRecordRejection::RecoveryObservationAbsent,
                     ),
                 ))??;
                 if o.function != name || o.message_index != Some(i) {
-                    return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                    return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                         crate::RecoveryRecordRejection::RecoveryObservationAssociation,
                     )));
                 }
@@ -149,13 +149,13 @@ impl<'a> RecoveryManifest<'a> {
                     || o.function != "C_MessageDecryptFinal"
                     || o.message_index.is_some()
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                    return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                         crate::RecoveryRecordRejection::RecoveryFinalObservation,
                     )));
                 }
             }
             if observations.next().is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+                return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                     crate::RecoveryRecordRejection::RecoveryExcessObservation,
                 )));
             }

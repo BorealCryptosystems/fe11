@@ -86,13 +86,13 @@ impl KeyLease {
         binding: &crate::advanced::signature::binding::Binding,
     ) -> Result<()> {
         if !binding.contract.mutates_key() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::CipherWriterDeclarationRequired,
             )));
         }
         match (binding.own_revocation, binding.revocation.as_ref()) {
             (true, None) | (false, Some(_)) => Ok(()),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::CipherWriterRevocationState,
             ))),
         }
@@ -133,7 +133,7 @@ impl KeyLease {
         candidate: &mut Option<Self>,
     ) -> Result<Self> {
         if candidate.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::KeyLeaseCandidateAlreadyOccupied,
             )));
         }
@@ -143,14 +143,14 @@ impl KeyLease {
             || session.entry.slot != identity.slot
             || session.snapshot.generation != identity.generation
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::ForeignOrStaleNativeWriterKey,
             )));
         }
         let targets =
             revocation
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::NativeWriterRevocationAbsent,
                 )))?;
         *candidate = Some(Self {
@@ -313,7 +313,7 @@ impl KeyLease {
         candidate: &mut Option<Self>,
     ) -> Result<Self> {
         if candidate.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::KeyLeaseCandidateAlreadyOccupied,
             )));
         }
@@ -323,7 +323,7 @@ impl KeyLease {
             || session.entry.slot != identity.slot
             || session.snapshot.generation != identity.generation
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::ForeignOrStaleMessageKey,
             )));
         }
@@ -357,13 +357,13 @@ impl KeyLease {
         match reference {
             StateKeyReference::NativeSignature { .. }
             | StateKeyReference::NativeMessages { .. } => {
-                Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                Err(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::SignatureReferenceRequiresItsSignatureOwner,
                 )))
             }
             StateKeyReference::NativeSecret(key) => {
                 if parameters.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::NativeSecretCipherHasNoPssParameterContract,
                     )));
                 }
@@ -371,7 +371,7 @@ impl KeyLease {
             }
             StateKeyReference::Recovery(key) => {
                 if parameters.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::RecoveryReferenceHasNoPssParameterContract,
                     )));
                 }
@@ -386,7 +386,7 @@ impl KeyLease {
             }
             StateKeyReference::Symmetric(key) => {
                 if parameters.is_some() {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::PssRequiresAnRsaReference,
                     )));
                 }
@@ -399,11 +399,11 @@ impl KeyLease {
             }
             StateKeyReference::Signing(key) => {
                 let parameters =
-                    parameters.ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    parameters.ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::RejoinSigningParameters,
                     )))?;
                 if mechanism != parameters.mechanism(crate::HashExecution::Pkcs11Combined)? {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::RejoinSigningMechanism,
                     )));
                 }
@@ -420,11 +420,11 @@ impl KeyLease {
             }
             StateKeyReference::Verification(key) => {
                 let parameters =
-                    parameters.ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    parameters.ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::RejoinVerificationParameters,
                     )))?;
                 if mechanism != parameters.mechanism(crate::HashExecution::Pkcs11Combined)? {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::RejoinVerificationMechanism,
                     )));
                 }
@@ -484,7 +484,7 @@ impl KeyLease {
             || old.generation != new.generation
             || !self.material.same_parameters(&destination.material)
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::RestoreKeyIdentityMismatch,
             )));
         }
@@ -515,19 +515,19 @@ impl KeyLease {
             && ((expected.class.is_some() && actual.class != expected.class)
                 || (expected.key_type.is_some() && actual.key_type != expected.key_type))
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::CheckpointDestinationKeyBinding,
             )));
         }
         if matches!(profile, profile::RSA_PSS_SHA256 | profile::RSA_PSS_SELECTED) {
             if !matches!(self.material, KeyLeaseMaterial::Rsa { bits } if (bits / 8 + usize::from(bits % 8 != 0)) == size)
             {
-                return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::CheckpointRsaKeySize,
                 )));
             }
         } else if self.checkpoint_profile()? != profile {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::CheckpointDestinationKeyProfile,
             )));
         }
@@ -539,7 +539,7 @@ impl KeyLease {
                 record::Descriptor::symmetric_profile(*algorithm)
             }
             KeyLeaseMaterial::Rsa { .. } => {
-                Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                Err(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::CheckpointAlgorithmAbsent,
                 )))
             }
@@ -566,7 +566,7 @@ impl KeyLease {
     }
     pub(super) fn check(&self, entry: &SessionEntry) -> Result<()> {
         if self.identity.revoked.load(Ordering::Acquire) && !self.permission.owns_revocation() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::RevokedMessageKey,
             )));
         }

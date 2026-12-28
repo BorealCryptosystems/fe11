@@ -246,7 +246,7 @@ pub fn execute<W: Write>(module: Module, path: &Path, mut report: Report<W>) -> 
                             ..fe11::ResourceOverrides::default()
                         }),
                     ) {
-                        Err(Error::Rejected(actual)) if actual == reason.into() => (),
+                        Err(Error::Rejected(actual, _)) if actual == reason.into() => (),
                         Err(error) => return Err(error.into()),
                         Ok(_) => return Err(Failure::Oracle("record_truncated_prefix_accepted")),
                     }
@@ -267,7 +267,7 @@ pub fn execute<W: Write>(module: Module, path: &Path, mut report: Report<W>) -> 
                         ..fe11::ResourceOverrides::default()
                     }),
                 ) {
-                    Err(Error::Rejected(reason)) if reason == case.reason => (),
+                    Err(Error::Rejected(reason, _)) if reason == case.reason => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("record_semantic_negative_accepted")),
                 }

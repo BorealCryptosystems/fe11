@@ -7,7 +7,7 @@ use crate::{
 };
 use fe11_sys::*;
 fn rejected(reason: Reason) -> Error {
-    Error::Rejected(RejectionReason::NativeInterfaces(reason))
+    Error::rejected(RejectionReason::NativeInterfaces(reason))
 }
 
 pub(super) fn collect<T>(

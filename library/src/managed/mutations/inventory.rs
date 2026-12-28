@@ -5,15 +5,26 @@
 use super::*;
 
 impl Catalog {
+    pub(super) fn destination_holder(&self) -> Option<crate::owners::Lease> {
+        crate::owners::scope::watch(
+            &self.index,
+            crate::OwnerCategory::Reference,
+            crate::OwnerState::Reserved,
+            self.account,
+            false,
+        )
+    }
     pub(crate) fn new_with_budget(
         maximum_destinations: Option<usize>,
         _budget: Arc<crate::symmetric::memory::Budget>,
     ) -> Self {
         Self {
+            index: _budget.index.clone(),
             scan_wake: Arc::new(crate::admission_wait::Wake::default()),
 
             maximum_destinations,
-            occupied: std::collections::HashSet::new(),
+            account: crate::OwnerId::new(),
+            occupied: std::collections::HashMap::new(),
             owned: std::collections::HashMap::new(),
             scans: std::collections::HashMap::new(),
             owned_scans: Vec::new(),
@@ -54,13 +65,13 @@ impl Catalog {
         let additional = self
             .publication_reserved
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ResourcePublicationCapacity,
             )))?;
         self.resource_activities
             .try_reserve(additional)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::ResourceActivityAllocation,
                 ))
             })?;
@@ -99,11 +110,14 @@ impl Catalog {
         // Clones share credited immutable bytes. No private staging allocation
         // or fallible step is needed after the shared table has been reserved.
         self.occupied.try_reserve(additional).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationAllocation,
             ))
         })?;
-        self.occupied.extend(keys.iter().cloned());
+        for key in keys {
+            let holder = self.destination_holder();
+            self.occupied.insert(key.clone(), holder);
+        }
         Ok(())
     }
 
@@ -136,7 +150,7 @@ impl Catalog {
                     })
                     .count();
                 if *count != owned {
-                    return Err(Error::Busy(crate::BusyReason::ObjectMutation(
+                    return Err(Error::busy(crate::BusyReason::ObjectMutation(
                         crate::ObjectMutationBusy::TokenInventory,
                     )));
                 }
@@ -151,7 +165,7 @@ impl Catalog {
                     .filter(|owner| closing(owner.session) && owner.keys.contains(selected))
                     .count();
                 if *count != allowed {
-                    return Err(Error::Busy(crate::BusyReason::ObjectMutation(
+                    return Err(Error::busy(crate::BusyReason::ObjectMutation(
                         crate::ObjectMutationBusy::ObjectSelection,
                     )));
                 }
@@ -160,15 +174,17 @@ impl Catalog {
         let additional = keys.clone().try_fold(0usize, |count, _| {
             count
                 .checked_add(1)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::DestinationCount,
                 )))
         })?;
+        let sample =
+            crate::owners::scope::Sample::begin(&self.index, crate::OwnerCategory::Reference);
         let count = self
             .occupied
             .len()
             .checked_add(additional)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationCount,
             )))?;
         if !cleanup
@@ -176,17 +192,39 @@ impl Catalog {
                 .maximum_destinations
                 .is_some_and(|maximum| count > maximum)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            let reason = crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationQuotaExceeded,
-            )));
+            );
+            let refusal = if self.maximum_destinations.is_some_and(|m| additional > m) {
+                crate::ResourceRefusal::intrinsic(crate::OwnerCategory::Reference)
+            } else {
+                sample.pressure(crate::OwnerScope::Account, self.account)
+            };
+            return Err(Error::Rejected(reason, Some(refusal)));
         }
-        if keys.clone().enumerate().any(|(i, key)| {
-            self.occupied.iter().any(|occupied| key.overlaps(occupied))
-                || keys.clone().take(i).any(|prior| prior == key)
-        }) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        for (i, key) in keys.clone().enumerate() {
+            let reason = crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ObjectDestinationReserved,
-            )));
+            );
+            if let Some((_, holder)) = self
+                .occupied
+                .iter()
+                .find(|(destination, _)| key.overlaps(destination))
+            {
+                let refusal = holder
+                    .as_ref()
+                    .map(crate::owners::Lease::conflict)
+                    .unwrap_or_else(crate::ResourceRefusal::unavailable);
+                return Err(Error::Rejected(reason, Some(refusal)));
+            }
+            if keys.clone().take(i).any(|prior| prior == key) {
+                return Err(Error::Rejected(
+                    reason,
+                    Some(crate::ResourceRefusal::intrinsic(
+                        crate::OwnerCategory::Reference,
+                    )),
+                ));
+            }
         }
         Ok(additional)
     }
@@ -197,15 +235,15 @@ impl Catalog {
         }
         if keys
             .iter()
-            .any(|k| self.occupied.iter().any(|o| k.overlaps(o)))
+            .any(|k| self.occupied.keys().any(|o| k.overlaps(o)))
         {
-            return Err(Error::Busy(crate::BusyReason::ReferenceRegistry(
+            return Err(Error::busy(crate::BusyReason::ReferenceRegistry(
                 crate::ReferenceRegistryBusy::ObjectMutation,
             )));
         }
         for (i, k) in keys.iter().enumerate() {
             if keys[..i].contains(k) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::DuplicateSelection,
                 )));
             }
@@ -214,12 +252,12 @@ impl Catalog {
                 .copied()
                 .unwrap_or(0)
                 .checked_add(1)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::SelectionCount,
                 )))?;
         }
         self.selected.try_reserve(keys.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::SelectionAllocation,
             ))
         })?;
@@ -250,7 +288,7 @@ impl Catalog {
                 }
             }
             self.owned.remove(k);
-            if !self.occupied.remove(k) {
+            if self.occupied.remove(k).is_none() {
                 self.broken = true;
             }
         }
@@ -260,8 +298,8 @@ impl Catalog {
         if self.broken {
             return Err(Error::Poisoned);
         }
-        if self.occupied.iter().any(|k| (k.slot, k.generation) == key) {
-            return Err(Error::Busy(crate::BusyReason::ObjectMutation(
+        if self.occupied.keys().any(|k| (k.slot, k.generation) == key) {
+            return Err(Error::busy(crate::BusyReason::ObjectMutation(
                 crate::ObjectMutationBusy::TokenMutation,
             )));
         }
@@ -271,13 +309,13 @@ impl Catalog {
             .copied()
             .unwrap_or(0)
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::InventoryCount,
             )))?;
         self.scans
             .try_reserve(usize::from(!self.scans.contains_key(&key)))
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::InventoryAllocation,
                 ))
             })?;
@@ -344,10 +382,10 @@ impl PreparedInventory {
             let key = (session.entry.slot, session.snapshot.generation);
             if catalog
                 .occupied
-                .iter()
+                .keys()
                 .any(|item| (item.slot, item.generation) == key)
             {
-                Ok(crate::admission_wait::Attempt::Occupied(
+                Ok(crate::admission_wait::Attempt::occupied(
                     crate::BusyReason::ObjectMutation(crate::ObjectMutationBusy::TokenMutation),
                 ))
             } else {
@@ -364,7 +402,7 @@ impl PreparedInventory {
             .checked_add(2 * std::mem::size_of::<usize>())
             .and_then(|bytes| bytes.checked_add(std::mem::size_of::<InventoryRecord>()))
             .and_then(|bytes| bytes.checked_add(std::mem::size_of::<((CK_SLOT_ID, u64), usize)>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::InventoryOwnerSize,
             )))
     }
@@ -376,6 +414,13 @@ impl PreparedInventory {
         let credit = prepaid.split(Self::allocation_bytes()?)?;
         Ok(Self {
             owner: Arc::new(InventoryOwner {
+                _holder: crate::owners::scope::watch(
+                    &credit.budget().index,
+                    crate::OwnerCategory::Reference,
+                    crate::OwnerState::Occupied,
+                    None,
+                    false,
+                ),
                 inner: Arc::downgrade(&session.inner),
                 key: (session.entry.slot, session.snapshot.generation),
                 session: session.uid,
@@ -398,16 +443,16 @@ impl PreparedInventory {
             || owner.key != (session.entry.slot, session.snapshot.generation)
             || owner.session != session.uid
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ForeignInventoryPreparation,
             )));
         }
         let prepared =
-            Arc::get_mut(owner).ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Arc::get_mut(owner).ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::InventoryPreparationAlreadyShared,
             )))?;
         if prepared.registered {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::InventoryPreparationAlreadyPublished,
             )));
         }
@@ -417,7 +462,7 @@ impl PreparedInventory {
             .lock()
             .map_err(|_| Error::Poisoned)?;
         catalog.owned_scans.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::InventoryOwnerAllocation,
             ))
         })?;

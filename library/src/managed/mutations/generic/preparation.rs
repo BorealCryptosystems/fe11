@@ -31,7 +31,7 @@ pub(super) fn prepare<'s>(
         .checked_add(frame_bytes)
         .and_then(|n| n.checked_add(crate::error::PreparedCompletion::allocation_bytes()))
         .and_then(|n| n.checked_add(crate::error::PreparedFailurePair::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::AttributeMutationPreparationAccounting,
         )))?;
     loop {
@@ -63,7 +63,7 @@ pub(super) fn prepare<'s>(
                     let admitted = required
                         .checked_add(revocation_bytes)
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                             crate::ObjectMutationRejection::AttributeMutationPreparationAccounting,
                         )))?;
                     let Some(mut credit) = crate::advanced::reserve_preparation_while(
@@ -96,7 +96,7 @@ pub(super) fn prepare<'s>(
                         })
                         .and_then(|bytes| bytes.checked_add(revocation_actual))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                             crate::ObjectMutationRejection::AttributeMutationPreparationAccounting,
                         )))?;
                     if actual > admitted {
@@ -106,7 +106,7 @@ pub(super) fn prepare<'s>(
                         required = actual
                             .checked_sub(revocation_bytes)
                             .and_then(|bytes| bytes.checked_sub(overhead))
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(crate::ObjectMutationRejection::AttributeMutationPreparationAccounting)))?;
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(crate::ObjectMutationRejection::AttributeMutationPreparationAccounting)))?;
                         continue;
                     }
                     credit.release(admitted - actual);

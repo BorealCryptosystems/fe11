@@ -28,7 +28,7 @@ impl Kind {
             1 => Ok(Self::Sign),
             2 => Ok(Self::Verify),
             3 => Ok(Self::VerifySignature),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::SignatureRecordKind,
             ))),
         }
@@ -73,7 +73,7 @@ fn total(parts: &[usize]) -> Result<usize> {
     parts
         .iter()
         .try_fold(0usize, |n, value| n.checked_add(*value))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureReconstructionAccounting,
             ),
@@ -87,18 +87,18 @@ impl<'a> RecordPlan<'a> {
         pending: bool,
     ) -> Result<Self> {
         if pending {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureAsynchronousModeUnavailable,
                 ),
             ));
         }
-        let message = messages.iter().next().ok_or(Error::Rejected(
+        let message = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureMessageAbsent,
             ),
         ))??;
-        let parameters = message.params.signature.ok_or(Error::Rejected(
+        let parameters = message.params.signature.ok_or(Error::rejected(
             crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureParametersAbsent,
             ),
@@ -129,7 +129,7 @@ impl<'a> RecordPlan<'a> {
             self.fragment
                 .map_or(0, <[u8]>::len)
                 .checked_mul(2)
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureInputAccounting,
                     ),
@@ -138,7 +138,7 @@ impl<'a> RecordPlan<'a> {
                 .tag_or_signature
                 .map_or(0, <[u8]>::len)
                 .checked_mul(2)
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureInputAccounting,
                     ),
@@ -229,7 +229,7 @@ impl<'a> RecordPlan<'a> {
             mechanism: Box::new(CK_MECHANISM {
                 mechanism: fe11_sys::CK_MECHANISM_TYPE::try_from(self.descriptor.mechanism)
                     .map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::OperationRecord(
+                        Error::rejected(crate::RejectionReason::OperationRecord(
                             crate::OperationRecordRejection::SignatureMechanismWidth,
                         ))
                     })?,
@@ -243,7 +243,7 @@ impl<'a> RecordPlan<'a> {
             output_offset,
             length: Box::new(CK_ULONG::try_from(self.parameters.returned_length).map_err(
                 |_| {
-                    Error::Rejected(crate::RejectionReason::SignatureContinuation(
+                    Error::rejected(crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureLengthWidth,
                     ))
                 },
@@ -286,7 +286,7 @@ impl PreparedCheckpoint {
         &self,
         binding: Option<&super::binding::Binding>,
     ) -> Result<()> {
-        let binding = binding.ok_or(Error::Rejected(
+        let binding = binding.ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureDestinationBindingAbsent,
             ),
@@ -294,7 +294,7 @@ impl PreparedCheckpoint {
         if binding.contract.native_mechanism() != self.mechanism.mechanism
             || binding.contract.operation() != self.kind.operation(self.route)
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(crate::SignatureContinuationRejection::SignatureDestinationRepresentationChanged),
             ));
         }
@@ -378,7 +378,7 @@ impl SignatureOperation {
                 previous_capacity: request.previous_capacity,
             },
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignaturePhaseNotSerializable,
                     ),
@@ -430,7 +430,7 @@ impl SignatureOperation {
         writer: &mut record::Writer<'_>,
         limits: record::Limits,
     ) -> Result<()> {
-        let graph = self.parameters.as_ref().ok_or(Error::Rejected(
+        let graph = self.parameters.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SignatureParametersAbsent,
             ),

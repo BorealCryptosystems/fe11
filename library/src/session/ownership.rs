@@ -30,7 +30,7 @@ impl LocalOwnership<'_> {
                     || entry.close_attempted.load(Ordering::Acquire)
                     || entry.close_pending.load(Ordering::Acquire)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                    return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                         crate::SessionLifecycleRejection::SessionStateUncertain,
                     )));
                 }
@@ -107,13 +107,13 @@ impl ObjectRoleLease {
         retained: &mut crate::symmetric::memory::RetainedBytes,
     ) -> Result<()> {
         use crate::symmetric::memory::RetainedStorage;
-        let protections = self._owner.values.get().ok_or(Error::Rejected(
+        let protections = self._owner.values.get().ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::RetainedRoleProtectionsAbsent,
             ),
         ))?;
         if protections.creation.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CreationProtectionInCryptographicContinuation,
             )));
         }
@@ -127,7 +127,7 @@ impl ObjectRoleLease {
                 | ResourceProtection::Readers { .. }
                 | ResourceProtection::Observation { .. },
             ) => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SessionLifecycle(crate::SessionLifecycleRejection::UnplannedProtectionInCryptographicContinuation),
                 ));
             }
@@ -140,7 +140,7 @@ impl ObjectRoleLease {
         activity: &Arc<crate::registry::Activity>,
         destination: &crate::registry::PreparedReader,
     ) -> Result<crate::registry::TransferredWritePermit> {
-        let protections = self._owner.values.get().ok_or(Error::Rejected(
+        let protections = self._owner.values.get().ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SignatureWriterNotInstalled,
             ),
@@ -152,7 +152,7 @@ impl ObjectRoleLease {
             Some(ResourceProtection::Roles { _permissions }) => _permissions.writer_for(activity),
             _ => None,
         }
-        .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SignatureWriterCapabilityAbsent,
         )))?;
         writer.share_for(destination)

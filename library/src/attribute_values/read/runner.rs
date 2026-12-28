@@ -36,7 +36,7 @@ fn prepare<'a>(
     let mut required = owner::Plan::new(session, requests, maximum)?
         .requested_bytes()?
         .checked_add(registry_bytes)
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeOwnerAccounting,
         )))?;
     loop {
@@ -50,7 +50,7 @@ fn prepare<'a>(
         let actual = storage
             .allocated_bytes()?
             .checked_add(registry_bytes)
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeOwnerAccounting,
             )))?;
         if actual > required {
@@ -81,7 +81,7 @@ fn prepare<'a>(
                     .publish(registry.bind(owner))?;
                 return Ok((coordination, access));
             }
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 // No copied input, empty graph or partial permission crosses a
                 // possession wait. The reader's attribution slot is metadata.
                 drop(prepared);
@@ -126,7 +126,7 @@ pub(super) fn observe_batch(
         (|| {
             loop {
                 waiter.check()?;
-                let owned_access = access.take().ok_or(Error::Rejected(
+                let owned_access = access.take().ok_or(Error::rejected(
                     crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributePossessionAbsent,
                     ),
@@ -139,7 +139,7 @@ pub(super) fn observe_batch(
                 let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
                 let owner = payload
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributeOwnerAbsent,
                     )))?
                     .flat_mut()?;
@@ -154,7 +154,7 @@ pub(super) fn observe_batch(
                     drop(owned_access);
                     return result;
                 }
-                let need = owner.need().ok_or(Error::Rejected(
+                let need = owner.need().ok_or(Error::rejected(
                     crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributeValueNeedAbsent,
                     ),
@@ -179,7 +179,7 @@ pub(super) fn observe_batch(
                     waiter.check()?;
                     let resumed = match session.try_advanced_access_progress(&progress) {
                         Ok(access) => access,
-                        Err(Error::Busy(_)) => {
+                        Err(Error::Busy(_, _)) => {
                             drop(value);
                             drop(session.advanced_access_progress(
                                 crate::session::CleanupAdmission::Ordinary,
@@ -198,7 +198,7 @@ pub(super) fn observe_batch(
                     let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
                     let owner = payload
                         .as_mut()
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AttributeOwnerAbsent,
                         )))?
                         .flat_mut()?;

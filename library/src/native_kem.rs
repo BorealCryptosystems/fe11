@@ -91,8 +91,9 @@ impl Session {
         ciphertext_capacity: usize,
         output: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKemResult>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.native_kem(
+        (self.native_kem(
             key,
             parameters,
             CreationInput::Encapsulate {
@@ -100,7 +101,8 @@ impl Session {
             },
             output,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// One C_DecapsulateKey call with exact ciphertext. ML-KEM implicit rejection
     /// is preserved: success does not authenticate the ciphertext or its sender.
@@ -113,14 +115,16 @@ impl Session {
         ciphertext: &[u8],
         output: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKemResult>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.native_kem(
+        (self.native_kem(
             key,
             parameters,
             CreationInput::Decapsulate(ciphertext),
             output,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     fn native_kem(
         &self,
@@ -240,8 +244,9 @@ impl crate::AdvancedSession {
         ciphertext_capacity: usize,
         output: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKemResult>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.session.native_kem(
+        (self.session.native_kem(
             key,
             parameters,
             CreationInput::Encapsulate {
@@ -249,7 +254,8 @@ impl crate::AdvancedSession {
             },
             output,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Synchronous decapsulation through the same owner as Session.
     pub fn decapsulate_native(
@@ -259,14 +265,16 @@ impl crate::AdvancedSession {
         ciphertext: &[u8],
         output: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<NativeKemResult>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.session.native_kem(
+        (self.session.native_kem(
             key,
             parameters,
             CreationInput::Decapsulate(ciphertext),
             output,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -312,7 +320,7 @@ fn agreement_parameters<T>(
         };
     let mut root = [0u8; ROOT_CAPACITY];
     let kdf = CK_ULONG::try_from(kdf).map_err(|_| {
-        crate::Error::Rejected(crate::RejectionReason::NativeEncapsulation(
+        crate::Error::rejected(crate::RejectionReason::NativeEncapsulation(
             crate::NativeEncapsulationRejection::KemKdfAbiWidth,
         ))
     })?;
@@ -362,3 +370,6 @@ fn agreement_parameters<T>(
         },
     })
 }
+
+crate::owners::delivers!(NativeKemResult, ciphertext);
+crate::owners::identify_by!(NativeKemResult, optional ciphertext);

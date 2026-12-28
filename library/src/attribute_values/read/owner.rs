@@ -65,7 +65,7 @@ impl FlatOwner {
         // The caller keeps its original reference. Do not create an Entry ->
         // identity -> creator Entry cycle in this session-owned continuation.
         // Its attributed ReadPermit independently keeps Activity alive for close.
-        let identity = self.source.upgrade().ok_or(Error::Rejected(
+        let identity = self.source.upgrade().ok_or(Error::rejected(
             crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeSourceWithdrawn,
             ),
@@ -97,7 +97,7 @@ impl FlatOwner {
         value: Result<AttributeBytes>,
     ) -> Result<()> {
         if self.need() != Some(expected) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributePreparationChanged,
             )));
         }
@@ -110,7 +110,7 @@ impl FlatOwner {
         match value {
             Ok(bytes) => {
                 if bytes.capacity() != need.length {
-                    return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributePreparationLengthChanged,
                     )));
                 }
@@ -118,7 +118,7 @@ impl FlatOwner {
                     self.data
                         .allocated
                         .checked_add(need.length)
-                        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                             crate::AttributeValuesRejection::AttributeValueAccounting,
                         )))?;
                 pass.second
@@ -241,7 +241,7 @@ impl FlatOwner {
                 }
                 State::Second(call) => {
                     let AttributeBatchCalls::One(first) = self.data.calls else {
-                        return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                        return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                             crate::AttributeValuesRejection::AttributeFirstCallProvenanceAbsent,
                         )));
                     };
@@ -258,7 +258,7 @@ impl FlatOwner {
                         let slot = &mut call.slots[offset];
                         let Phase::Value(bytes) = std::mem::replace(&mut slot.phase, Phase::Size)
                         else {
-                            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                                 crate::AttributeValuesRejection::AttributeValueOwnerAbsent,
                             )));
                         };
@@ -287,7 +287,7 @@ impl FlatOwner {
                 | State::Uncertain
                 | State::Stopped) => {
                     self.data.state = state;
-                    return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+                    return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                         crate::AttributeValuesRejection::AttributeObservationPhaseUnavailable,
                     )));
                 }
@@ -300,7 +300,7 @@ impl FlatOwner {
         access: &SessionAccess<'_>,
     ) -> Result<FlatAttributeBatch> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeObservationIncomplete,
             )));
         }

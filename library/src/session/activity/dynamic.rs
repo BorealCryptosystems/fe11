@@ -31,7 +31,7 @@ fn bytes(readers: usize, permits: usize) -> Result<usize> {
                 .checked_mul(std::mem::size_of::<Option<ReadPermit>>())
                 .and_then(|p| n.checked_add(p))
         })
-        .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::ObjectActivityStorageAccounting,
         )))
 }
@@ -44,13 +44,13 @@ impl DynamicReadStorage {
     pub(crate) fn allocate(count: usize) -> Result<Self> {
         let mut readers = Vec::new();
         readers.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectActivityOwnersAllocation,
             ))
         })?;
         let mut permits = Vec::new();
         permits.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectActivityOwnersAllocation,
             ))
         })?;
@@ -153,7 +153,7 @@ impl<'k, I: Iterator<Item = &'k NativeObjectRef> + Clone> DynamicReadPlan<I> {
     /// drops the entire private candidate before entering an availability wait.
     pub(crate) fn pin(&self, session: &Session, prepared: &mut DynamicReaders) -> Result<()> {
         if prepared.readers.len() != self.count || prepared.permits.len() != self.count {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ObjectActivityStorageShapeChanged,
             )));
         }

@@ -39,7 +39,7 @@ impl ReadPlans {
             if count != 0 {
                 total = total
                     .checked_add(plan_bytes(count)?)
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                     )))?;
             }
@@ -59,7 +59,7 @@ impl ReadPlans {
             Stage::Allowed => Kind::Mechanisms,
             Stage::Properties => Kind::Properties,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributeFrameAbsent,
                 )))
             }
@@ -79,14 +79,14 @@ impl ReadPlans {
                     && p.precise == precise
                     && p.decode_mechanisms == matches!(kind, Kind::Mechanisms)
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionObservationPlanExceeded,
             )))?;
         let mut kinds = plan.kinds.iter();
         let mut matches = true;
         recipe.visit(|kind| matches &= kinds.next() == Some(&kind));
         if !matches || kinds.next().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionObservationPlanExceeded,
             )));
         }
@@ -114,21 +114,21 @@ impl ReadOwner {
     pub(in crate::advanced) fn active_mut(&mut self) -> Result<&mut ReadFrame> {
         match self {
             Self::Active(frame) => Ok(frame),
-            Self::Planned(_) => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            Self::Planned(_) => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeFrameAbsent,
             ))),
         }
     }
     pub(in crate::advanced) fn attach(&mut self, candidate: ReadCandidate) -> Result<()> {
         if !self.need().is_some_and(|need| need.same(candidate.need())) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributePreparationChanged,
             )));
         }
         match self {
             Self::Planned(_) => {
                 let PreparedStorage::Frame(frame) = candidate.storage else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::AttributePreparationChanged,
                     )));
                 };
@@ -161,7 +161,7 @@ pub(super) fn prepare_frame<T>(
     let mut required = count
         .checked_mul(width)
         .and_then(|n| n.checked_add(fixed))
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::OwnedAttributeMetadata,
         )))?;
     loop {
@@ -178,7 +178,7 @@ pub(super) fn prepare_frame<T>(
         fn vector<T>(count: usize, total: &mut usize) -> Result<Vec<T>> {
             let mut v = Vec::new();
             v.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyAdmission(
+                Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::OwnedAttributeAllocation,
                 ))
             })?;
@@ -186,7 +186,7 @@ pub(super) fn prepare_frame<T>(
                 .capacity()
                 .checked_mul(std::mem::size_of::<T>())
                 .and_then(|n| n.checked_add(*total))
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                 )))?;
             Ok(v)
@@ -216,7 +216,7 @@ pub(super) fn prepare_frame<T>(
             .and_then(|n| {
                 n.checked_add(std::mem::size_of::<SizePlan>() + 2 * std::mem::size_of::<usize>())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::OwnedAttributeMetadata,
             )))?;
         let mut frame = ReadFrame {
@@ -281,7 +281,7 @@ fn plan_bytes(capacity: usize) -> Result<usize> {
         .and_then(|n| {
             n.checked_add(std::mem::size_of::<ReadPlan>() + 2 * std::mem::size_of::<usize>())
         })
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::OwnedAttributeMetadata,
         )))
 }
@@ -306,7 +306,7 @@ impl PlansStorage {
             }
             let mut kinds = Vec::new();
             kinds.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyAdmission(
+                Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::OwnedAttributeMetadataAllocation,
                 ))
             })?;
@@ -317,7 +317,7 @@ impl PlansStorage {
                     .enumerate()
                     .any(|(i, k)| kinds[..i].contains(k))
             {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::DuplicateAttribute,
                 )));
             }
@@ -339,7 +339,7 @@ impl PlansStorage {
             .try_fold(0usize, |total, plan| {
                 total
                     .checked_add(plan_bytes(plan.kinds.capacity())?)
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::OwnedAttributeMetadata,
                     )))
             })

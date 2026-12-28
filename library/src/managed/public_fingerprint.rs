@@ -88,7 +88,7 @@ impl PublicFingerprintOwner {
             }
             Phase::NeedHeader { .. } | Phase::Complete { .. } => return Ok(()),
             Phase::Stopped => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintStopped,
                 )))
             }
@@ -104,7 +104,7 @@ impl PublicFingerprintOwner {
                 report,
             },
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintCompletionPhase,
                 )))
             }
@@ -113,20 +113,20 @@ impl PublicFingerprintOwner {
     }
     fn attach(&mut self, need: Need, candidate: Candidate) -> Result<()> {
         if self.need()? != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::PublicFingerprintContinuationChanged,
             )));
         }
         match (need, candidate) {
             (Need::Search(_), Candidate::Search(candidate)) => match &mut self.phase {
                 Phase::Search(search) => search.attach(candidate),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintSearchPhase,
                 ))),
             },
             (Need::Fingerprint(need), Candidate::Fingerprint(candidate)) => match &mut self.phase {
                 Phase::Fingerprint { read, .. } => read.attach(need, candidate),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintContentPhase,
                 ))),
             },
@@ -162,7 +162,7 @@ impl PublicFingerprintOwner {
                 };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::PublicFingerprintCandidateKind,
             ))),
         }
@@ -179,7 +179,7 @@ impl PublicFingerprintOwner {
         access: &SessionAccess<'_>,
     ) -> Result<(SecretBytes, crate::ObjectSearchReport)> {
         let Phase::Complete { content, report } = self.phase else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::PublicFingerprintIncomplete,
             )));
         };
@@ -235,7 +235,7 @@ fn prepare(
             let fixed = std::mem::size_of::<fingerprint::FingerprintOwner>();
             let mut required = ReadStorage::requested(recipe(read))?
                 .checked_add(fixed)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintStorageSize,
                 )))?;
             loop {
@@ -257,7 +257,7 @@ fn prepare(
                     storage
                         .allocated_bytes()?
                         .checked_add(fixed)
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::PublicFingerprintStorageSize,
                         )))?;
                 if actual > required {
@@ -292,7 +292,7 @@ pub(super) fn observe(
         .checked_add(std::mem::size_of::<PublicFingerprintOwner>())
         .and_then(|n| n.checked_add(crate::error::PreparedCleanupDiagnostic::allocation_bytes()))
         .and_then(|bytes| bytes.checked_add(ObservationProtection::selection_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::PublicFingerprintStorageSize,
         )))?;
     let selection_bytes = ManagedSelectionStorage::requested_key_bytes(id)?;
@@ -300,7 +300,7 @@ pub(super) fn observe(
         SearchStorage::requested_bytes(template::<TemplateSize>(id).owned_bytes()?, search_plan)?
             .checked_add(fixed)
             .and_then(|bytes| bytes.checked_add(selection_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::PublicFingerprintStorageSize,
             )))?;
     let (mut search_cleanup, coordination, first_access) = loop {
@@ -316,7 +316,7 @@ pub(super) fn observe(
             .allocated_bytes()?
             .checked_add(fixed)
             .and_then(|bytes| bytes.checked_add(prepared_selection.allocated_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::PublicFingerprintStorageSize,
             )))?;
         if actual > required {
@@ -333,7 +333,7 @@ pub(super) fn observe(
         let prepared_selection = prepared_selection.bind(session, &mut credit)?;
         let access = match session.try_operation_access_progress(false, progress) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(search_cleanup);
                 drop(prepared_selection);
                 drop(storage);
@@ -380,7 +380,7 @@ pub(super) fn observe(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintPossessionAbsent,
                 )))?;
         let slot = session
@@ -391,7 +391,7 @@ pub(super) fn observe(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::PublicFingerprintOwnerAbsent,
             )))?
             .public_fingerprint_mut()?;
@@ -409,7 +409,7 @@ pub(super) fn observe(
         let need =
             owner
                 .need()?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintNeedAbsent,
                 )))?;
         drop(payload);
@@ -419,7 +419,7 @@ pub(super) fn observe(
             let candidate = prepare(need, read, &policy, &waiter)?;
             let resumed = match session.try_operation_access_progress(false, progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(progress)?);
                     continue;
@@ -435,7 +435,7 @@ pub(super) fn observe(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::PublicFingerprintOwnerAbsent,
                 )))?
                 .public_fingerprint_mut()?

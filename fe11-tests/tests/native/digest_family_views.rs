@@ -117,9 +117,12 @@ fn check<W: Write>(
     let assertion = (|| {
         match result {
             Err(
-                error @ Error::Rejected(RejectionReason::OperationOwnership(
-                    OperationOwnershipRejection::DigestTicketRequired,
-                )),
+                error @ Error::Rejected(
+                    RejectionReason::OperationOwnership(
+                        OperationOwnershipRejection::DigestTicketRequired,
+                    ),
+                    _,
+                ),
             ) => {
                 outcome::record(report, Phase::Body, &Failure::Product(error))
                     .map_err(|_| Failure::Input("report_write"))?;

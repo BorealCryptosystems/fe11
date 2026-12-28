@@ -20,7 +20,7 @@ pub(super) struct CloseGuards<'a> {
 }
 
 fn busy_token() -> Error {
-    Error::Busy(crate::BusyReason::ModuleLifecycle(
+    Error::busy(crate::BusyReason::ModuleLifecycle(
         crate::ModuleLifecycleBusy::TokenActivityDuringSessionClose,
     ))
 }
@@ -32,7 +32,7 @@ fn transition(entry: &SessionEntry) -> Result<ResourceGuard<'_>> {
         .transition
         .try_lock()
         .map_err(|error| match error {
-            TryLockError::WouldBlock => Error::Busy(crate::BusyReason::SessionLifecycle(
+            TryLockError::WouldBlock => Error::busy(crate::BusyReason::SessionLifecycle(
                 crate::SessionLifecycleBusy::SessionTransition,
             )),
             TryLockError::Poisoned(_) => Error::Poisoned,
@@ -77,7 +77,7 @@ impl<'a> CloseGuards<'a> {
         let session = match entry.operation.try_lock() {
             Ok(guard) => guard,
             Err(TryLockError::WouldBlock) => {
-                return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+                return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                     crate::ModuleLifecycleBusy::SessionActivity,
                 )))
             }

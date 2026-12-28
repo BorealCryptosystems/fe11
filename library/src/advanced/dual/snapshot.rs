@@ -41,14 +41,14 @@ impl DualOperation {
                 DualStep::AuthInit | DualStep::Done | DualStep::Failed
             )
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualNotCapturable,
             )));
         }
         self.check_keys(entry)?;
         self.layout
             .fragments(&self.inputs, MessageRoute::Multipart)?;
-        let output = self.output.as_ref().ok_or(Error::Rejected(
+        let output = self.output.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOutputAbsent,
             ),
@@ -68,14 +68,14 @@ impl DualOperation {
                 )
             })
             .and_then(|n| n.checked_add(native_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualMetadataOverflow,
             )))?;
         let lengths = self
             .inputs
             .len()
             .checked_add(self.layout.lengths().len())
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualSnapshotAccounting,
             )))?;
         let mut total = metadata
@@ -94,11 +94,11 @@ impl DualOperation {
                     .ok()
                     .and_then(|v| n.checked_add(v))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualSnapshotAccounting,
             )))?;
         for input in &self.inputs {
-            total = total.checked_add(input.capacity()).ok_or(Error::Rejected(
+            total = total.checked_add(input.capacity()).ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualSnapshotAccounting,
                 ),
@@ -108,7 +108,7 @@ impl DualOperation {
             .checked_add(crate::advanced::capture_parts::Storage::temporary_bytes(
                 self.inputs.len(),
             )?)
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualSnapshotAccounting,
             )))?;
         Ok(Shape {
@@ -134,7 +134,7 @@ impl DualOperation {
             &self.layout,
             self.output
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualOutputAbsent,
                 )))?
                 .capacity(),
@@ -164,7 +164,7 @@ impl Shape {
             input,
             auth_capacity: authentication.length(),
             metadata: storage.metadata,
-            total: storage.total.checked_add(temporary).ok_or(Error::Rejected(
+            total: storage.total.checked_add(temporary).ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualSnapshotAccounting,
                 ),
@@ -178,12 +178,12 @@ impl Shape {
         prepaid: &mut Credit,
     ) -> Result<Storage> {
         if parts.len() != self.fragments {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
             )));
         }
         let parameters = Parameters::for_dual(cipher, prepaid)?.allocate()?;
-        let output = self.input.checked_add(32).ok_or(Error::Rejected(
+        let output = self.input.checked_add(32).ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOutputOverflow,
             ),
@@ -218,7 +218,7 @@ impl Shape {
             1,
             self.parts
                 .checked_add(self.fragments)
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualSnapshotAccounting,
                 )))?,
         )
@@ -230,7 +230,7 @@ impl Shape {
             1,
             self.parts
                 .checked_add(self.fragments)
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualSnapshotAccounting,
                 )))?,
         )
@@ -242,7 +242,7 @@ impl Shape {
     ) -> Result<Storage> {
         let (sizes, fragments, output) = layout.row(0)?;
         if layout.len() != 1 || sizes.len() != self.parts || fragments.len() != self.fragments {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
             )));
         }
@@ -266,13 +266,13 @@ impl PreparedSnapshot {
         self.body.cipher.fill_dual_request(cipher)?;
         if !parts.is_empty() {
             if self.body.inputs.len() != parts.len() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
                 )));
             }
             for (target, source) in self.body.inputs.iter_mut().zip(parts) {
                 if target.as_slice().len() != source.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
                     )));
                 }
@@ -281,7 +281,7 @@ impl PreparedSnapshot {
         }
         if let Some(expected) = expected {
             if self.body.auth.as_slice().len() != expected.len() {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualFullMacLength,
                 )));
             }
@@ -296,7 +296,7 @@ impl PreparedSnapshot {
         entry: &SessionEntry,
     ) -> Result<DualOperation> {
         if self.shape != source.snapshot_shape(entry)? {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
             )));
         }
@@ -306,7 +306,7 @@ impl PreparedSnapshot {
         self.body.cipher.fill_snapshot(&source.cipher)?;
         continuation::copy(
             self.body.output.as_mut().expect("prepared output"),
-            source.output.as_ref().ok_or(Error::Rejected(
+            source.output.as_ref().ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualOutputAbsent,
                 ),
@@ -347,7 +347,7 @@ impl Storage {
             .shape
             .parts
             .checked_mul(size_of::<Buffer>())
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualSnapshotAccounting,
             )))?;
         let actual = self.parts.input_metadata_bytes()?;
@@ -355,7 +355,7 @@ impl Storage {
             .metadata
             .checked_sub(planned)
             .and_then(|n| n.checked_add(actual))
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualSnapshotAccounting,
             )))
     }
@@ -368,7 +368,7 @@ impl Storage {
         ]
         .into_iter()
         .try_fold(0usize, |n, v| n.checked_add(v))
-        .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+        .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
             crate::CombinedOperationsRejection::DualSnapshotAccounting,
         )))
     }
@@ -413,5 +413,3 @@ impl Storage {
         })
     }
 }
-
-

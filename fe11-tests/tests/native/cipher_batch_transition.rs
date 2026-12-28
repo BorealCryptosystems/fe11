@@ -219,9 +219,12 @@ impl Fixture {
             "start" => self.start(case, case.expected.len())?,
             "complete" | "poll_sufficient" => self.complete(case)?,
             "poll_consumed" => match self.poll() {
-                Err(Failure::Product(Error::Rejected(RejectionReason::Authentication(
-                    AuthenticationRejection::ForeignOrConsumedOperationTicket,
-                )))) => (),
+                Err(Failure::Product(Error::Rejected(
+                    RejectionReason::Authentication(
+                        AuthenticationRejection::ForeignOrConsumedOperationTicket,
+                    ),
+                    _,
+                ))) => (),
                 Err(error) => return Err(error),
                 Ok(_) => return Err(Failure::Oracle("consumed_cipher_ticket_accepted")),
             },
@@ -250,9 +253,12 @@ impl Fixture {
                 let result = self.subject()?.cancel(CancellationFlags::ENCRYPT);
                 if matches!(config.interface, InterfaceSelection::Legacy240) {
                     match result {
-                        Err(Error::Rejected(RejectionReason::Cancellation(
-                            CancellationRejection::CSessionCancelUnavailable,
-                        ))) => (),
+                        Err(Error::Rejected(
+                            RejectionReason::Cancellation(
+                                CancellationRejection::CSessionCancelUnavailable,
+                            ),
+                            _,
+                        )) => (),
                         Err(error) => return Err(error.into()),
                         Ok(_) => return Err(Failure::Oracle("unavailable_cancel_accepted")),
                     }

@@ -19,7 +19,7 @@ impl PqcPublicKey {
         let mut raw = Vec::new();
         raw.try_reserve_exact(algorithm.public_key_length())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcPublicAllocation,
                 ))
             })?;
@@ -29,7 +29,7 @@ impl PqcPublicKey {
 
     pub(super) fn observe_raw(&mut self, bytes: &[u8]) -> Result<()> {
         if bytes.len() != self.algorithm.public_key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicKeyLength,
             )));
         }
@@ -50,7 +50,7 @@ impl PqcPublicKey {
         }
         let mut fingerprint = Fingerprint(sha2::Sha256::new());
         self.spki()?.encode(&mut fingerprint).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicEncoding,
             ))
         })?;
@@ -85,19 +85,19 @@ impl PqcPublicKey {
         )?;
         parameters.validate_input(message.len())?;
         if signature.algorithm() != self.algorithm {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcSignatureAlgorithmMismatch,
             )));
         }
         let context = crate::crypto::public_verifier::Context::selected(Some(engine))
-            .map_err(Error::Rejected)?;
+            .map_err(Error::rejected)?;
         let key =
-            super::public_verifier::PublicKey::new(&context, self).map_err(Error::Rejected)?;
-        let operation = key.prepare(parameters).map_err(Error::Rejected)?;
+            super::public_verifier::PublicKey::new(&context, self).map_err(Error::rejected)?;
+        let operation = key.prepare(parameters).map_err(Error::rejected)?;
         Ok(
             if operation
                 .verify(message, signature.as_bytes())
-                .map_err(Error::Rejected)?
+                .map_err(Error::rejected)?
             {
                 crate::Verification::Valid
             } else {
@@ -109,7 +109,7 @@ impl PqcPublicKey {
     /// Accept exactly the raw public width for the explicitly named variant.
     pub fn from_raw(algorithm: PqcAlgorithm, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != algorithm.public_key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicKeyLength,
             )));
         }
@@ -119,7 +119,7 @@ impl PqcPublicKey {
     pub(super) fn copy_validated(algorithm: PqcAlgorithm, bytes: &[u8]) -> Result<Self> {
         let mut raw = Vec::new();
         raw.try_reserve_exact(bytes.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicAllocation,
             ))
         })?;
@@ -136,45 +136,45 @@ impl PqcPublicKey {
 
     pub(super) fn borrow_spki(bytes: &[u8]) -> Result<(PqcAlgorithm, &[u8])> {
         if bytes.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicSpkiBound,
             )));
         }
         let spki = SubjectPublicKeyInfoRef::from_der(bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicSpkiDer,
             ))
         })?;
         if spki.algorithm.parameters.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicParametersMustBeAbsent,
             )));
         }
         let algorithm = PqcAlgorithm::ALL
             .into_iter()
             .find(|algorithm| algorithm.oid() == spki.algorithm.oid)
-            .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicAlgorithm,
             )))?;
-        let raw = spki.subject_public_key.as_bytes().ok_or(Error::Rejected(
+        let raw = spki.subject_public_key.as_bytes().ok_or(Error::rejected(
             crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicUnusedBits,
             ),
         ))?;
         if raw.len() != algorithm.public_key_length() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicKeyLength,
             )));
         }
         // Preserve the canonical round-trip check. Its temporary public buffer
         // is released here; only borrowed input survives reference admission.
         if spki.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicEncoding,
             ))
         })? != bytes
         {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicNoncanonicalDer,
             )));
         }
@@ -194,7 +194,7 @@ impl PqcPublicKey {
     /// Canonical RFC9881/RFC9909 SubjectPublicKeyInfo, parameters absent.
     pub fn to_spki(&self) -> Result<Vec<u8>> {
         self.spki()?.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcPublicEncoding,
             ))
         })
@@ -207,7 +207,7 @@ impl PqcPublicKey {
                 parameters: None,
             },
             subject_public_key: BitStringRef::from_bytes(&self.raw).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcPublicBitString,
                 ))
             })?,
@@ -245,7 +245,7 @@ impl PqcSignature {
         bytes: crate::symmetric::memory::Buffer,
     ) -> Result<Self> {
         if bytes.as_slice().len() != algorithm.signature_length() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcSignatureLength,
             )));
         }
@@ -258,7 +258,7 @@ impl PqcSignature {
     /// Accept exactly the signature width for the declared parameter set.
     pub fn from_bytes(algorithm: PqcAlgorithm, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != algorithm.signature_length() {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcSignatureLength,
             )));
         }
@@ -278,6 +278,23 @@ impl PqcSignature {
         match &self.bytes {
             SignatureBytes::Supplied(bytes) => bytes,
             SignatureBytes::Native(bytes) => bytes.as_slice(),
+        }
+    }
+}
+
+impl crate::owners::Delivered for PqcSignature {
+    fn delivered(&mut self) {
+        if let SignatureBytes::Native(b) = &mut self.bytes {
+            b.delivered()
+        }
+    }
+}
+impl crate::owners::sealed::Sealed for PqcSignature {}
+impl crate::ResourceIdentity for PqcSignature {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        match &self.bytes {
+            SignatureBytes::Native(b) => b.resource_owner_id(),
+            SignatureBytes::Supplied(_) => None,
         }
     }
 }

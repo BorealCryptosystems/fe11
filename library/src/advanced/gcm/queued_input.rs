@@ -55,7 +55,7 @@ pub(super) struct Pool {
 fn metadata(count: usize) -> Result<usize> {
     count
         .checked_mul(size_of::<Option<Box<Node>>>())
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadRetirementMetadataOverflow,
         )))
 }
@@ -65,7 +65,7 @@ impl Storage {
         count
             .checked_mul(size_of::<Node>())
             .and_then(|bytes| bytes.checked_add(metadata(count).ok()?))
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadRetirementStorageOverflow,
             )))
     }
@@ -73,7 +73,7 @@ impl Storage {
     pub(super) fn allocate(count: usize) -> Result<Self> {
         let mut slots = Vec::new();
         slots.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AeadMessages(
+            Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadRetirementAllocation,
             ))
         })?;
@@ -89,7 +89,7 @@ impl Storage {
             .len()
             .checked_mul(size_of::<Node>())
             .and_then(|bytes| bytes.checked_add(metadata(self.slots.capacity()).ok()?))
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadRetirementStorageOverflow,
             )))
     }
@@ -119,7 +119,7 @@ impl Pool {
         if self.slots.get(index).is_some_and(Option::is_some) {
             Ok(())
         } else {
-            Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadRetirementSlotAbsent,
             )))
         }
@@ -162,7 +162,7 @@ impl AeadMessageOperation {
         let frame =
             self.frames
                 .get(index)
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadQueuedRowAbsent,
                 )))?;
         let consumed = consumed_parts(
@@ -178,7 +178,7 @@ impl AeadMessageOperation {
             return frame.layout.fragments(&frame.inputs, self.route);
         }
         if frame.inputs.len() != frame.layout.lengths().len() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadQueuedFragmentCount,
             )));
         }
@@ -187,7 +187,7 @@ impl AeadMessageOperation {
             if bytes.as_slice().len() != *expected
                 && !(part < consumed && bytes.as_slice().is_empty())
             {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadQueuedFragmentWidth,
                 )));
             }
@@ -207,10 +207,10 @@ impl AeadMessageOperation {
         let frame =
             self.frames
                 .get(index)
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadQueuedRowAbsent,
                 )))?;
-        let pool = frame.retirement.as_ref().ok_or(Error::Rejected(
+        let pool = frame.retirement.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadRetirementPoolAbsent,
             ),

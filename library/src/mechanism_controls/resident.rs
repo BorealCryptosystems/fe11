@@ -45,7 +45,7 @@ fn mechanism_recipe(selection: &MechanismObservationPlan) -> Option<Recipe<'stat
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::Mechanisms(
+        .ok_or(Error::rejected(crate::RejectionReason::Mechanisms(
             crate::MechanismsRejection::PolicyObservationStorageSize,
         )))
 }
@@ -171,7 +171,7 @@ impl PolicyOwner {
     ) -> Result<()> {
         match &mut self.phase {
             Phase::Properties(read) | Phase::Mechanisms { read, .. } => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+            _ => Err(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::PolicyObservationPhase,
             ))),
         }
@@ -179,7 +179,7 @@ impl PolicyOwner {
     fn mechanisms(&mut self, properties: ObjectObservationReport) -> Result<Phase> {
         match self.future.take() {
             Some(storage) => {
-                let recipe = mechanism_recipe(&self.mechanisms).ok_or(Error::Rejected(
+                let recipe = mechanism_recipe(&self.mechanisms).ok_or(Error::rejected(
                     crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::PolicyMechanismRecipeAbsent,
                     ),
@@ -208,7 +208,7 @@ impl PolicyOwner {
         handle: CK_OBJECT_HANDLE,
     ) -> Result<()> {
         if handle != self.handle {
-            return Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+            return Err(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::PolicyObservationSourceChanged,
             )));
         }
@@ -222,7 +222,7 @@ impl PolicyOwner {
                 }
                 Phase::Complete { .. } => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+                    return Err(Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::PolicyObservationStopped,
                     )))
                 }
@@ -240,7 +240,7 @@ impl PolicyOwner {
                         .record_owned(read.precise_result(session, access)?)?,
                 },
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+                    return Err(Error::rejected(crate::RejectionReason::Mechanisms(
                         crate::MechanismsRejection::PolicyObservationCompletionPhase,
                     )))
                 }
@@ -258,7 +258,7 @@ impl PolicyOwner {
             mechanisms,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::Mechanisms(
+            return Err(Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::PolicyObservationIncomplete,
             )));
         };

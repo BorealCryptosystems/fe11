@@ -32,7 +32,7 @@ must also cover three native `CK_ULONG` identity scalars, using the selected tar
 ABI width. Additional requested attributes need their own read capacity. Handle
 `CreatedObjects<KemKeyPair>` as described for [key creation](keys-and-signatures.md).
 
-The recipient retains `pair.private`. Publish `pair.public.public_key().to_spki()`
+The recipient retains `pair.private()`. Publish `pair.public().public_key().to_spki()`
 through an authenticated channel. The sender can import that public key through
 `Session::import_kem_public_key`, with its explicit identity, native
 attributes and observation choices. Authenticate the recipient key before use.
@@ -92,8 +92,8 @@ session closure; destroy persistent objects explicitly. Custom native destinatio
 templates are available through `encapsulate_native` and `decapsulate_native` with
 `NativeKemParameters::MlKem` and `GenerationTemplate`.
 
-Reference: [KemSharedKeySpec](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/enum.KemSharedKeySpec.html),
-[KemKeySpec](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.KemKeySpec.html),
-[NativeKemParameters](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/enum.NativeKemParameters.html).
+Reference: [KemSharedKeySpec](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/enum.KemSharedKeySpec.html),
+[KemKeySpec](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/struct.KemKeySpec.html),
+[NativeKemParameters](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/enum.NativeKemParameters.html).
 
 [All How To guides](index.md)

@@ -36,8 +36,9 @@ impl Drop for AdmissionChange<'_> {
 }
 
 impl SessionLedger {
-    pub fn new(module: SessionLimit) -> Self {
+    pub fn new(module: SessionLimit, index: Arc<crate::owners::Index>) -> Self {
         Self {
+            index,
             predecessor: Mutex::new(None),
             state: Mutex::new(LedgerState::default()),
             wake: Arc::new(Wake::default()),
@@ -54,41 +55,95 @@ impl SessionLedger {
     ) -> Result<SessionCredit> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if matches!(state.admission, ReservationAdmission::Sealed) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::ModuleSessionAdmissionClosed,
             )));
         }
-        let uid = state.next_uid.checked_add(1).ok_or(Error::Rejected(
+        let uid = state.next_uid.checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionGenerationExhausted,
             ),
         ))?;
-        let total = state.total.acquire(rw, self.module)?;
-        let token_total = state
-            .tokens
-            .get(token)
-            .copied()
-            .unwrap_or_default()
-            .acquire(rw, limit)?;
+        let sample =
+            crate::owners::scope::Sample::begin(&self.index, crate::OwnerCategory::Session);
+        let quota = |counts: Counts, limit: SessionLimit, token: bool, error: Error| {
+            use crate::OwnerScope::*;
+            let total = counts.total >= limit.total;
+            let scope = match (token, total) {
+                (false, true) => Module,
+                (false, false) => ReadWrite,
+                (true, true) => Token,
+                (true, false) => TokenReadWrite,
+            };
+            match error {
+                Error::Rejected(
+                    r @ crate::RejectionReason::SessionAccounting(
+                        crate::SessionAccountingRejection::SessionLimit,
+                    ),
+                    _,
+                ) => Error::Rejected(r, Some(sample.pressure(scope, counts.account))),
+                other => other,
+            }
+        };
+        let total = state
+            .total
+            .acquire(rw, self.module)
+            .map_err(|e| quota(state.total, self.module, false, e))?;
+        let existing = state.tokens.get(token).copied().unwrap_or_default();
+        let mut token_total = existing
+            .acquire(rw, limit)
+            .map_err(|e| quota(existing, limit, true, e))?;
         let (inherited, inherited_token) = self.inherited_counts(token)?;
         // Only the active ledger can add credits. Ancestors may return credits
         // after this conservative snapshot, but can never increase it.
-        total.combine(inherited)?.within(self.module)?;
-        token_total.combine(inherited_token)?.within(limit)?;
+        let combined = total.combine(inherited)?;
+        combined.within(self.module).map_err(|e| {
+            quota(
+                Counts {
+                    total: combined.total - 1,
+                    ..combined
+                },
+                self.module,
+                false,
+                e,
+            )
+        })?;
+        let selected = token_total.combine(inherited_token)?;
+        selected.within(limit).map_err(|e| {
+            quota(
+                Counts {
+                    total: selected.total - 1,
+                    ..selected
+                },
+                limit,
+                true,
+                e,
+            )
+        })?;
+        token_total.account = selected.account.or_else(crate::OwnerId::new);
         // No capacity allocation, native call, or callback after publishing counts.
         state.records.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SessionAccounting(
+            Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionRegistryAllocation,
             ))
         })?;
         if !state.tokens.contains_key(token) {
             state.tokens.try_reserve(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SessionAccounting(
+                Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionRegistryAllocation,
                 ))
             })?;
         }
+        let owner = crate::owners::scope::watch(
+            &self.index,
+            crate::OwnerCategory::Session,
+            crate::OwnerState::Reserved,
+            token_total.account,
+            rw,
+        );
         let proof = Arc::new(CreditProof {
+            deferred: crate::owners::Deferred::new(&self.index),
+            diagnostic: owner.as_ref().and_then(crate::owners::Lease::id),
             terminal: AtomicU8::new(QUOTA_UNSETTLED),
             ticket: AtomicU64::new(0),
             native_retired: std::sync::atomic::AtomicBool::new(false),
@@ -97,6 +152,7 @@ impl SessionLedger {
             uid,
             Record::Live {
                 identity: RecordIdentity {
+                    owner,
                     token: token.clone(),
                     generation,
                     read_write: rw,
@@ -136,7 +192,7 @@ impl SessionLedger {
             || limit.total == 0
             || (rw && (self.module.read_write == 0 || limit.read_write == 0))
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionLimit,
             )));
         }
@@ -148,11 +204,17 @@ impl SessionLedger {
             validate()?;
             match self.reserve(token, generation, rw, limit) {
                 Ok(credit) => Ok(Attempt::Acquired(credit)),
-                Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
-                    crate::SessionAccountingRejection::SessionLimit,
-                ))) => Ok(Attempt::Occupied(crate::BusyReason::SessionAccounting(
-                    crate::SessionAccountingBusy::SessionCapacity,
-                ))),
+                Err(Error::Rejected(
+                    crate::RejectionReason::SessionAccounting(
+                        crate::SessionAccountingRejection::SessionLimit,
+                    ),
+                    refusal,
+                )) => Ok(Attempt::Occupied(
+                    crate::BusyReason::SessionAccounting(
+                        crate::SessionAccountingBusy::SessionCapacity,
+                    ),
+                    refusal.unwrap_or_else(crate::ResourceRefusal::unavailable),
+                )),
                 Err(error) => Err(error),
             }
         })
@@ -161,7 +223,7 @@ impl SessionLedger {
     pub(super) fn publish(&self, uid: u64, entry: Arc<crate::module::SessionEntry>) -> Result<()> {
         {
             let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
-            let r = state.records.get(&uid).ok_or(Error::Rejected(
+            let r = state.records.get(&uid).ok_or(Error::rejected(
                 crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionReservationAbsent,
                 ),
@@ -170,7 +232,7 @@ impl SessionLedger {
                 || r.entry().is_some()
                 || !Arc::ptr_eq(&r.identity().proof, &entry.credit.proof)
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionPublicationState,
                 )));
             }
@@ -179,7 +241,7 @@ impl SessionLedger {
             });
             let old = owners.next().map(|(&id, _)| id);
             if owners.next().is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::AmbiguousSessionOwner,
                 )));
             }
@@ -189,7 +251,7 @@ impl SessionLedger {
                 // A numeric handle collision is not completion evidence for an
                 // async close or for the buffers it is supposed to release.
                 if owner.close_pending.load(Ordering::Acquire) {
-                    return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                    return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                         crate::SessionAccountingRejection::PendingCloseHandleCollision,
                     )));
                 }
@@ -223,7 +285,7 @@ impl SessionLedger {
                     && (!owner.close_attempted.load(Ordering::Acquire)
                         || !(owned || quiet.is_some()))
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                    return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                         crate::SessionAccountingRejection::LiveProviderSessionCollision,
                     )));
                 }
@@ -234,15 +296,13 @@ impl SessionLedger {
                 .get_mut(&uid)
                 .expect("checked publication reservation");
             let Record::Live {
-                phase,
-                entry: destination,
-                ..
+                entry: destination, ..
             } = r
             else {
                 unreachable!("checked publication owner")
             };
             *destination = Some(entry);
-            *phase = Phase::Open;
+            r.change_phase(Phase::Open);
         };
         self.wake.notify();
         Ok(())
@@ -251,11 +311,11 @@ impl SessionLedger {
     pub(super) fn dispatch_open(&self, uid: u64, proof: &Arc<CreditProof>) -> Result<()> {
         let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
         if matches!(state.admission, ReservationAdmission::Sealed) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::ModuleSessionAdmissionClosed,
             )));
         }
-        let record = state.records.get_mut(&uid).ok_or(Error::Rejected(
+        let record = state.records.get_mut(&uid).ok_or(Error::rejected(
             crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionReservationAbsent,
             ),
@@ -264,7 +324,7 @@ impl SessionLedger {
             || proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED
             || record.phase() != Some(Phase::Reserved)
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionDispatchReservation,
             )));
         }
@@ -296,13 +356,13 @@ impl SessionCredit {
             if self.proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED {
                 return Ok(());
             }
-            let record = state.records.get(&self.uid).ok_or(Error::Rejected(
+            let record = state.records.get(&self.uid).ok_or(Error::rejected(
                 crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionOwnerAbsent,
                 ),
             ))?;
             if !Arc::ptr_eq(&record.identity().proof, &self.proof) {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionLossOwnerMismatch,
                 )));
             }
@@ -323,6 +383,30 @@ impl SessionCredit {
         self
     }
 
+    /// No waiting and no callback-to-ledger lock edge. A missed update
+    /// is covered by a gap until the next ordinary authoritative visit.
+    pub(crate) fn note_deferred(&self) {
+        let Some(ledger) = self.ledger.upgrade() else {
+            return;
+        };
+        self.proof.deferred.announce();
+        if self.proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED {
+            self.proof.deferred.settle();
+            return;
+        }
+        if !crate::notify::in_callback() {
+            if let Ok(state) = ledger.state.try_lock() {
+                if let Some(record) = state.records.get(&self.uid) {
+                    record.identity();
+                } else {
+                    self.proof.deferred.settle();
+                }
+            }
+        }
+    }
+    pub(crate) fn owner_id(&self) -> Option<crate::OwnerId> {
+        self.proof.diagnostic
+    }
     pub(crate) fn client_id(&self) -> crate::module::ClientId {
         self.client
     }
@@ -344,7 +428,7 @@ impl SessionCredit {
     pub(super) fn owner(&self) -> Result<Arc<SessionLedger>> {
         self.ledger
             .upgrade()
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionOwnerReleased,
             )))
     }

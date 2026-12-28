@@ -43,12 +43,12 @@ pub(crate) fn observe(
         })?;
     let fixed = Prepared::allocation_bytes()
         .checked_add(crate::error::PreparedCleanupDiagnostic::allocation_bytes())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::ReferenceDiagnosticStorageSize,
         )))?;
     let mut required = preparation::Initial::requested(&selection, object)?
         .checked_add(fixed)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::ReferenceStorageSize,
         )))?;
     let mut content = Some(content);
@@ -63,7 +63,7 @@ pub(crate) fn observe(
                 context(session, authentication, epoch)?;
                 Ok(true)
             })?
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferencePreparationInvalidated,
             )))?;
         // Search buffers and bound metadata are one credited preparation.
@@ -72,7 +72,7 @@ pub(crate) fn observe(
         let actual = initial
             .allocated_bytes()?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceStorageSize,
             )))?;
         if actual > required {
@@ -101,7 +101,7 @@ pub(crate) fn observe(
         })();
         let access = match acquired {
             Ok(value) => value,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(search_cleanup);
                 drop(permit.take());
                 drop(initial);
@@ -150,7 +150,7 @@ pub(crate) fn observe(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferencePossessionAbsent,
                 )))?;
         let handle = session.managed_handle(&owned_access, object)?;
@@ -162,7 +162,7 @@ pub(crate) fn observe(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceOwnerAbsent,
             )))?
             .reference_mut()?;
@@ -184,7 +184,7 @@ pub(crate) fn observe(
         let need =
             owner
                 .need()?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceResourceNeedAbsent,
                 )))?;
         drop(payload);
@@ -210,7 +210,7 @@ pub(crate) fn observe(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::ReferenceOwnerAbsent,
                 )))?
                 .reference_mut()?

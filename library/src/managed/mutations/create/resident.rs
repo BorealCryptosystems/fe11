@@ -143,7 +143,7 @@ impl CreationOwner {
             handle,
             self.permit
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationPublicationQuotaAbsent,
                 )))?,
         )
@@ -188,14 +188,14 @@ impl CreationOwner {
         access.retain_observation_protection(ObservationProtection::mutation(&self.protection))?;
         let Phase::ReadyKem(destination) = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KemDispatchPhase,
             )));
         };
         let NativeCreation::PreparedKem { call, creation } =
             std::mem::replace(&mut self.native, NativeCreation::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KemCallAbsent,
             )));
         };
@@ -211,7 +211,7 @@ impl CreationOwner {
     ) -> Result<()> {
         let Phase::KemInFlight(destination) = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KemCompletionPhase,
             )));
         };
@@ -222,7 +222,7 @@ impl CreationOwner {
         self.publish_native_object(session, access)?;
         if let NativeCreation::CreatedKem(completed) = &self.native {
             if completed.length != completed.expected_length {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::MlKemNativeCiphertextLength,
                 )));
             }
@@ -235,14 +235,14 @@ impl CreationOwner {
         access.retain_observation_protection(ObservationProtection::mutation(&self.protection))?;
         let Phase::ReadyUnwrap(destination) = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::UnwrapDispatchPhase,
             )));
         };
         let NativeCreation::PreparedUnwrap { call, creation } =
             std::mem::replace(&mut self.native, NativeCreation::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::UnwrapCallAbsent,
             )));
         };
@@ -258,7 +258,7 @@ impl CreationOwner {
     ) -> Result<()> {
         let Phase::UnwrapInFlight(destination) = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::UnwrapCompletionPhase,
             )));
         };
@@ -273,7 +273,7 @@ impl CreationOwner {
         match &self.native {
             NativeCreation::Created(created) => Ok(created.handle),
             NativeCreation::CreatedKem(completed) => Ok(completed.created.handle),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreatedObjectAbsent,
             ))),
         }
@@ -286,13 +286,13 @@ impl CreationOwner {
         let initial =
             self.selected
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationAdmissionPreparationAbsent,
                 )))?;
         let permit =
             self.permit
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationPublicationQuotaTransferred,
                 )))?;
         let content = std::mem::replace(&mut self.content, crate::ContentObservation::NotRequested);
@@ -311,7 +311,7 @@ impl CreationOwner {
         let read = read.retain_native(
             self.publication
                 .identity()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationNativeLifetimeAbsent,
                 )))?
                 .clone(),
@@ -342,7 +342,7 @@ impl CreationOwner {
                 }
                 Phase::Class { read, .. } => {
                     let NativeCreation::Created(created) = &self.native else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::CreatedObjectAbsent,
                         )));
                     };
@@ -378,7 +378,7 @@ impl CreationOwner {
                 | Phase::ReadyKem(_)
                 | Phase::KemInFlight(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::ObjectCreationStopped,
                     )))
                 }
@@ -398,7 +398,7 @@ impl CreationOwner {
                     let NativeCreation::Prepared { call, mut creation } =
                         std::mem::replace(&mut self.native, NativeCreation::Stopped)
                     else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::ObjectAlreadyCreated,
                         )));
                     };
@@ -413,7 +413,7 @@ impl CreationOwner {
                         &mut creation,
                         diagnostic
                             .as_mut()
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::CreationDiagnosticAbsent,
                             )))?
                             .take()?,
@@ -465,7 +465,7 @@ impl CreationOwner {
                     },
                 )?,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreationCompletionPhase,
                     )))
                 }
@@ -479,7 +479,7 @@ impl CreationOwner {
                     let NativeCreation::CreatedKem(completed) =
                         std::mem::replace(&mut self.native, NativeCreation::Stopped)
                     else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::KemNativeOutcomeAbsent,
                         )));
                     };
@@ -492,7 +492,7 @@ impl CreationOwner {
                     let handle = created.handle;
                     self.native = NativeCreation::Created(created);
                     if length != expected_length {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::MlKemNativeCiphertextLength,
                         )));
                     }
@@ -593,7 +593,7 @@ impl CreationOwner {
             evidence,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreationIncomplete,
             )));
         };
@@ -633,7 +633,7 @@ impl Initial {
         .into_iter()
         .try_fold(0usize, |sum, bytes| {
             sum.checked_add(bytes)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationStorageSize,
                 )))
         })
@@ -648,19 +648,19 @@ impl Initial {
         let mut bytes = DestinationInitial::requested(plan, identity)?;
         bytes = bytes
             .checked_add(SelectedInitial::requested(class, admission)?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationStorageSize,
             )))?;
         if post_class {
             bytes = bytes
                 .checked_add(ReadStorage::requested(class_recipe(admission))?)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationStorageSize,
                 )))?;
         }
         bytes
             .checked_add(crate::error::CleanupStorage::requested(1)?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationCleanupSize,
             )))
     }
@@ -696,13 +696,13 @@ impl Initial {
                         .transpose()?
                         .unwrap_or(0),
                 )
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationStorageSize,
                 )))?,
             PostCreation::Private { read, public, .. } => read
                 .allocated_bytes()?
                 .checked_add(public.allocated_bytes())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationStorageSize,
                 )))?,
         };
@@ -710,14 +710,14 @@ impl Initial {
             .selected
             .allocated_bytes()?
             .checked_add(self.cleanup.allocated_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationCleanupSize,
             )))?;
         self.destination
             .allocated_bytes()?
             .checked_add(class)
             .and_then(|bytes| bytes.checked_add(selected))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationStorageSize,
             )))
     }

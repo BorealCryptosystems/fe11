@@ -211,7 +211,7 @@ impl Flow {
                     Phase::Done => InspectionPhase::Done,
                     Phase::Failed => InspectionPhase::Failed,
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateIoNotActive,
                         )))
                     }
@@ -224,7 +224,7 @@ impl Flow {
                     Phase::Done => RestorePhase::Done,
                     Phase::Failed => RestorePhase::Failed,
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateIoNotActive,
                         )))
                     }
@@ -239,17 +239,17 @@ impl Flow {
                 );
                 match next {
                     Phase::Bytes | Phase::Done if !owns_buffer => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateOutputAbsent,
                         )))
                     }
                     Phase::Info | Phase::Size | Phase::Sized { .. } if owns_buffer => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateIoNotActive,
                         )))
                     }
                     Phase::Restore => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateIoNotActive,
                         )))
                     }
@@ -374,7 +374,7 @@ impl StateIo {
                 },
             },
             (Direction::Inspect, Some(_)) => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                return Err(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateIoNotActive,
                 )))
             }
@@ -399,7 +399,7 @@ impl StateIo {
 
     pub(super) fn inspected_state(&self) -> Result<CK_STATE> {
         if !self.complete() || !matches!(self.flow.direction(), Direction::Inspect) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::SessionInspectionIncomplete,
             )));
         }
@@ -408,7 +408,7 @@ impl StateIo {
 
     pub(super) fn validate_capture_maximum(maximum: usize) -> Result<()> {
         if maximum == 0 || maximum > isize::MAX as usize {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::OperationStateCeiling,
             )));
         }
@@ -428,7 +428,7 @@ impl StateIo {
         expected: CK_STATE,
     ) -> Result<Self> {
         if !session_state(expected) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::OperationStateSession,
             )));
         }
@@ -458,7 +458,7 @@ impl StateIo {
             ..
         } = &mut self.flow
         else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateIoNotActive,
             )));
         };
@@ -480,20 +480,20 @@ impl StateIo {
         if !matches!(self.flow.direction(), Direction::Restore { .. })
             || !matches!(self.flow.phase(), Phase::Info | Phase::Restore)
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationTransferPhase,
             )));
         }
         // This length is passed by value, never as a native output pointer.
         usize::try_from(*self.length).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationState(
+            Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationInputLength,
             ))
         })
     }
     pub(super) fn restore_input(&self) -> Result<&[u8]> {
         if self.pending {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationInputStillNativeOwned,
             )));
         }
@@ -501,12 +501,12 @@ impl StateIo {
         let bytes = self
             .flow
             .bytes()
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationState(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationInputAbsent,
             )))?
             .as_slice();
         if bytes.len() != length {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationInputLength,
             )));
         }
@@ -526,7 +526,7 @@ impl StateIo {
             "C_GetSessionInfo" => Phase::Info,
             "C_SetOperationState" => Phase::Restore,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                return Err(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::RestorationTransferFunction,
                 )))
             }
@@ -545,13 +545,13 @@ impl StateIo {
             || self.complete()
             || !matches!(self.flow.direction(), Direction::Restore { .. })
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationStateNotRecoverable,
             )));
         }
         self.flow
             .take_bytes()
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationState(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::RestorationStateAbsent,
             )))
     }
@@ -564,7 +564,7 @@ impl StateIo {
                 Phase::Info | Phase::Size | Phase::Sized { .. }
             )
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::PreparatoryStateCaptureDetachmentDeferred,
             )));
         }
@@ -575,14 +575,14 @@ impl StateIo {
             || self.flow.phase() != Phase::Bytes
             || self.captured()
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::FinalStateCaptureRequired,
             )));
         }
         // info was completed before the size query; length/output may currently
         // belong to the native call. Read allocation capacity only, never them.
         if !session_state(self.info.state) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::CaptureSessionState,
             )));
         }
@@ -590,7 +590,7 @@ impl StateIo {
             self.info.state,
             self.flow
                 .bytes()
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationState(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateOutputAbsent,
                 )))?
                 .capacity(),
@@ -603,7 +603,7 @@ impl StateIo {
         bytes: Buffer,
     ) -> Result<Self> {
         if !session_state(state) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::CaptureSessionState,
             )));
         }
@@ -637,12 +637,12 @@ impl StateIo {
     }
     pub(super) fn attach_capture_buffer(&mut self, bytes: Buffer) -> Result<()> {
         let Some(length) = self.buffer_needed() else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateCapturePreparationChanged,
             )));
         };
         if self.pending || bytes.capacity() != length || self.flow.bytes().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateCapturePreparationChanged,
             )));
         }
@@ -664,13 +664,13 @@ impl StateIo {
     }
     pub(super) fn take_capture(&mut self) -> Result<(CK_STATE, Buffer)> {
         if !self.complete() || !matches!(self.flow.direction(), Direction::Capture { .. }) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateCaptureIncomplete,
             )));
         }
         Ok((
             self.info.state,
-            self.flow.take_bytes().ok_or(Error::Rejected(
+            self.flow.take_bytes().ok_or(Error::rejected(
                 crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateAlreadyConsumed,
                 ),
@@ -682,14 +682,14 @@ impl StateIo {
             Phase::Info => Ok("C_GetSessionInfo"),
             Phase::Size | Phase::Bytes => Ok("C_GetOperationState"),
             Phase::Restore => Ok("C_SetOperationState"),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationState(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateIoNotActive,
             ))),
         }
     }
     pub(super) fn joined_capacity(&self) -> Result<Option<usize>> {
         if !self.pending {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::StateControlNotPending,
                 ),
@@ -701,13 +701,13 @@ impl StateIo {
             Phase::Bytes => Some(
                 self.flow
                     .bytes()
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationState(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationState(
                         crate::OperationStateRejection::StateOutputAbsent,
                     )))?
                     .capacity(),
             ),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                return Err(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateIoNotActive,
                 )))
             }
@@ -753,7 +753,7 @@ impl StateIo {
                 }
                 Phase::Size => {
                     let Direction::Capture { maximum } = self.flow.direction() else {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        return Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateSizeDirection,
                         )));
                     };
@@ -764,7 +764,7 @@ impl StateIo {
                     rv
                 }
                 Phase::Bytes => {
-                    let output = self.flow.bytes_mut().ok_or(Error::Rejected(
+                    let output = self.flow.bytes_mut().ok_or(Error::rejected(
                         crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::StateOutputAbsent,
                         ),
@@ -777,7 +777,7 @@ impl StateIo {
                 }
                 Phase::Restore => result.project(name, None)?.0,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                    return Err(Error::rejected(crate::RejectionReason::OperationState(
                         crate::OperationStateRejection::StateIoNotActive,
                     )))
                 }
@@ -801,7 +801,7 @@ fn validate_info(info: &CK_SESSION_INFO, slot: CK_SLOT_ID, read_write: bool) -> 
         || !session_state(info.state)
         || (info.flags & CKF_RW_SESSION != 0) != read_write
     {
-        return Err(Error::Rejected(crate::RejectionReason::OperationState(
+        return Err(Error::rejected(crate::RejectionReason::OperationState(
             crate::OperationStateRejection::OperationStateSessionIdentity,
         )));
     }

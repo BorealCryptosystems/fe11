@@ -19,7 +19,7 @@ impl Descriptor {
             HmacSha384 { .. } => profile::HMAC_SHA384,
             HmacSha512 { .. } => profile::HMAC_SHA512,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::CheckpointSymmetricProfile,
                 )))
             }
@@ -30,12 +30,12 @@ impl Descriptor {
         if self.digest_bits.is_some()
             && (self.family != Family::Digest || self.cipher_options.is_some())
         {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::DigestParametersOnAnotherRecordFamily,
             )));
         }
         if !self.family.is_cipher() && self.cipher_options.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::CipherOptionsOnAnotherRecordFamily,
             )));
         }
@@ -47,7 +47,7 @@ impl Descriptor {
         w.u64(self.active_flags)?;
         w.u8(u8::from(self.validation_requested))?;
         w.u32(u32::try_from(self.carried_messages).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordCarriedPrefixWidth,
             ))
         })?)?;
@@ -91,7 +91,7 @@ impl Descriptor {
         let phase = Function::read_phase(r)?;
         let mechanism = r.u64()?;
         let size = usize::try_from(r.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::RecordSignatureCapacity,
             ))
         })?;
@@ -132,12 +132,12 @@ impl Descriptor {
             }),
         };
         if digest_bits.is_some() && family != Family::Digest {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::DigestParametersOnAnotherRecordFamily,
             )));
         }
         if !family.is_cipher() && cipher_options.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::CipherOptionsOnAnotherRecordFamily,
             )));
         }

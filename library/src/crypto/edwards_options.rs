@@ -34,7 +34,7 @@ impl EdwardsParameterEncoding {
                 return Ok(encoding);
             }
         }
-        Err(Error::Rejected(
+        Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::VerificationSelectorPublicIdentity,
             ),

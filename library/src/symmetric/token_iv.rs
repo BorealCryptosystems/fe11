@@ -68,7 +68,7 @@ impl TokenIv {
     pub(crate) fn validate_direction(self, decrypt: bool) -> Result<()> {
         match (self, decrypt) {
             (Self::Generate, false) | (Self::Provided(_), true) => Ok(()),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::TokenIvDirectionDiffersFromCipherOperation,
                 ),
@@ -148,7 +148,7 @@ impl TokenIvCipher {
         // do not infer a different data contract from the feedback-bit name.
         let unit = self.input_unit();
         if input % unit != 0 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::TokenIvCipherInputAlignment,
                 ),

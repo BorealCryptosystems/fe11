@@ -26,7 +26,7 @@ pub(crate) trait TemplateSink: Sized {
             field,
             crate::IdentityAttribute::Class | crate::IdentityAttribute::KeyType
         ) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::ReferenceTemplateIntegerWidth,
                 ),
@@ -41,7 +41,7 @@ pub(crate) trait TemplateSink: Sized {
                 self.integer(
                     field.attribute().raw(),
                     CK_ULONG::from_ne_bytes(value.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::AttributePreparation(
+                        Error::rejected(crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::ReferenceTemplateIntegerWidth,
                         ))
                     })?),
@@ -55,23 +55,23 @@ pub(crate) trait TemplateSink: Sized {
 impl TemplateSink for Template {
     fn mechanism_numbers(&mut self, kind: CK_ATTRIBUTE_TYPE, values: &[u64]) -> Result<()> {
         if let Some(cause) = self.1 {
-            return Err(Error::Rejected(cause));
+            return Err(Error::rejected(cause));
         }
         let mut native = Vec::new();
         native.try_reserve_exact(values.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::Mechanisms(
+            Error::rejected(crate::RejectionReason::Mechanisms(
                 crate::MechanismsRejection::MechanismRequestAllocation,
             ))
         })?;
         for value in values {
             native.push(CK_MECHANISM_TYPE::try_from(*value).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::Mechanisms(
+                Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::MechanismRequestWidth,
                 ))
             })?);
         }
         self.0.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributePreparation(
+            Error::rejected(crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::TemplateDescriptorAllocation,
             ))
         })?;
@@ -162,7 +162,7 @@ impl TemplateSize {
     }
     pub(crate) fn owned_bytes(&self) -> Result<usize> {
         if let Some(error) = self.error {
-            return Err(Error::Rejected(error));
+            return Err(Error::rejected(error));
         }
         bounds::ck_length(self.fields)?;
         self.fields
@@ -171,7 +171,7 @@ impl TemplateSize {
             )
             .and_then(|n| self.payload.checked_mul(2).and_then(|p| n.checked_add(p)))
             .and_then(|n| n.checked_add(size_of::<OwnedTemplate>()))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -181,12 +181,12 @@ impl TemplateSize {
 impl TemplateSink for TemplateSize {
     fn mechanism_numbers(&mut self, _kind: CK_ATTRIBUTE_TYPE, values: &[u64]) -> Result<()> {
         if let Some(error) = self.error {
-            return Err(Error::Rejected(error));
+            return Err(Error::rejected(error));
         }
         let bytes = values
             .len()
             .checked_mul(size_of::<CK_MECHANISM_TYPE>())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -194,14 +194,14 @@ impl TemplateSink for TemplateSize {
         bounds::ck_length(bytes)?;
         for value in values {
             CK_MECHANISM_TYPE::try_from(*value).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::Mechanisms(
+                Error::rejected(crate::RejectionReason::Mechanisms(
                     crate::MechanismsRejection::MechanismRequestWidth,
                 ))
             })?;
         }
         self.add(bytes);
         match self.error {
-            Some(error) => Err(Error::Rejected(error)),
+            Some(error) => Err(Error::rejected(error)),
             None => Ok(()),
         }
     }
@@ -241,12 +241,12 @@ impl TemplateSink for TemplateSize {
     }
     fn mechanisms(&mut self, _kind: CK_ATTRIBUTE_TYPE, value: &[CK_MECHANISM_TYPE]) -> Result<()> {
         if let Some(error) = self.error {
-            return Err(Error::Rejected(error));
+            return Err(Error::rejected(error));
         }
         let bytes = value
             .len()
             .checked_mul(size_of::<CK_MECHANISM_TYPE>())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -254,7 +254,7 @@ impl TemplateSink for TemplateSize {
         bounds::ck_length(bytes)?;
         self.add(bytes);
         if let Some(error) = self.error {
-            return Err(Error::Rejected(error));
+            return Err(Error::rejected(error));
         }
         Ok(())
     }
@@ -287,7 +287,7 @@ impl OwnedTemplateStorage {
             .template
             .retained_bytes()?
             .checked_add(self.witness.retained_bytes()?)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),
@@ -297,7 +297,7 @@ impl OwnedTemplateStorage {
             .checked_mul(size_of::<CK_ATTRIBUTE>())
             .and_then(|n| n.checked_add(templates))
             .and_then(|n| n.checked_add(size_of::<OwnedTemplate>() - 2 * size_of::<Template>()))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::TemplateAllocationSize,
                 ),

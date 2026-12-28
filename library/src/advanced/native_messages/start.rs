@@ -18,7 +18,7 @@ pub(super) struct PreparedStart<'s> {
 }
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageStartAccounting,
     ))
 }
@@ -39,7 +39,7 @@ pub(super) fn prepare<'s, 'a>(
     facade: bool,
 ) -> Result<PreparedStart<'s>> {
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+        return Err(Error::rejected(crate::RejectionReason::NativeMessages(
             crate::NativeMessagesRejection::MessageAsynchronousModeUnavailable,
         )));
     }

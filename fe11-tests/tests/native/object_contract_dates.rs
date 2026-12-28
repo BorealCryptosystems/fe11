@@ -85,9 +85,12 @@ pub(super) fn check(
     };
     let before = module.call_counts()?;
     match set(&[attr(start, AttributeInputValue::Bytes(b"20261117"))]) {
-        Err(Error::Rejected(RejectionReason::AttributeValues(
-            AttributeValuesRejection::AttributeInputRepresentation,
-        ))) => (),
+        Err(Error::Rejected(
+            RejectionReason::AttributeValues(
+                AttributeValuesRejection::AttributeInputRepresentation,
+            ),
+            _,
+        )) => (),
         Err(error) => return Err(error.into()),
         Ok(()) => return Err(Failure::Oracle("untyped_nonempty_date_accepted")),
     }

@@ -153,14 +153,14 @@ impl SymmetricAlgorithm {
                     Self::HmacSha384 { .. } => CKK_SHA384_HMAC,
                     _ => CKK_SHA512_HMAC,
                 }),
-                None => Err(Error::Rejected(
+                None => Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::HmacKeyTypeRequired,
                     ),
                 )),
             }
         } else if kind.is_some() {
-            Err(Error::Rejected(
+            Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::HmacKeyTypeOnAead,
                 ),
@@ -360,7 +360,7 @@ impl AeadNonce {
             Self::BackendRandom => Ok(CKG_GENERATE_RANDOM),
             Self::Gcm { generator, .. } => {
                 CK_GENERATOR_FUNCTION::try_from(*generator).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::GcmGeneratorAbiWidth,
                     ))
                 })
@@ -389,7 +389,7 @@ impl AeadNonce {
     }
     pub(crate) fn tag_bytes(&self) -> Result<usize> {
         if self.tag_bits() > 128 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmTagBitLength,
                 ),
@@ -407,7 +407,7 @@ impl AeadNonce {
             self.tag_bits(),
         )?;
         if self.fixed_bits() > self.iv().len() as u64 * 8 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmNormativeParameterBounds,
                 ),
@@ -418,7 +418,7 @@ impl AeadNonce {
     pub(crate) fn validate_gcm_message_encrypt(&self, aad_len: usize) -> Result<()> {
         self.validate_gcm_message_decrypt(aad_len)?;
         if self.fixed_bits() > self.iv().len() as u64 * 8 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmNormativeParameterBounds,
                 ),
@@ -449,7 +449,7 @@ impl AeadNonce {
         tag_bits: u64,
     ) -> Result<()> {
         let len = u64::try_from(iv_len).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::GcmIvLength,
             ))
         })?;
@@ -457,7 +457,7 @@ impl AeadNonce {
             || len > u32::MAX as u64
             || layout == AeadParameterLayout::Classic && aad_len as u128 > u32::MAX as u128
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmNormativeParameterBounds,
                 ),
@@ -466,17 +466,17 @@ impl AeadNonce {
         bounds::ck_length(iv_len)?;
         bounds::ck_length(aad_len)?;
         CK_ULONG::try_from(fixed_bits).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::GcmFixedBitsAbiWidth,
             ))
         })?;
         CK_GENERATOR_FUNCTION::try_from(generator).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::GcmGeneratorAbiWidth,
             ))
         })?;
         if tag_bits > 128 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::GcmTagBitLength,
                 ),
@@ -652,7 +652,7 @@ impl AeadPlaintext {
         }
     }
     pub(crate) fn into_classic_parts(self) -> Result<(Buffer, Buffer, memory::Credit)> {
-        let retained = self.classic.ok_or(Error::Rejected(
+        let retained = self.classic.ok_or(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::ClassicAeadResultRequired,
             ),
@@ -710,7 +710,7 @@ pub(crate) fn input_size_lengths(
 ) -> Result<usize> {
     limits.validate(module, &[])?;
     if count > limits.maximum_parts {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::SymmetricFragmentCeiling,
             ),
@@ -723,7 +723,7 @@ pub(crate) fn input_size_lengths(
     for length in lengths {
         let length = length?;
         if observed == count {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::SymmetricFragmentCountChanged,
                 ),
@@ -731,14 +731,14 @@ pub(crate) fn input_size_lengths(
         }
         observed += 1;
         bounds::ck_length(length)?;
-        n = n.checked_add(length).ok_or(Error::Rejected(
+        n = n.checked_add(length).ok_or(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::SymmetricInputOverflow,
             ),
         ))?;
     }
     if observed != count {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::SymmetricFragmentCountChanged,
             ),
@@ -750,7 +750,7 @@ pub(crate) fn input_size_lengths(
         .filter(|n| *n <= limits.maximum_total_bytes)
         .is_none()
     {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::SymmetricTotalInputCeiling,
             ),
@@ -759,3 +759,37 @@ pub(crate) fn input_size_lengths(
     bounds::ck_length(n)?;
     Ok(n)
 }
+
+impl crate::owners::sealed::Sealed for AeadCiphertext {}
+impl crate::ResourceIdentity for AeadCiphertext {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.bytes)
+    }
+}
+
+impl crate::owners::sealed::Sealed for AeadPlaintext {}
+impl crate::ResourceIdentity for AeadPlaintext {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.bytes)
+    }
+}
+
+impl crate::owners::sealed::Sealed for MessageAuthenticationCode {}
+impl crate::ResourceIdentity for MessageAuthenticationCode {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.bytes)
+    }
+}
+
+impl crate::owners::sealed::Sealed for SymmetricKey {}
+impl crate::ResourceIdentity for SymmetricKey {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.managed)
+    }
+}
+
+crate::owners::delivers!(AeadCiphertext, bytes, nonce, _parameters);
+
+crate::owners::delivers!(AeadPlaintext, bytes);
+
+crate::owners::delivers!(MessageAuthenticationCode, bytes);

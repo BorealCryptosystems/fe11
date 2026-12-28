@@ -164,3 +164,7 @@ impl NativeTlsKeyMaterial {
         }
     }
 }
+
+crate::owners::identify_by!(NativeTlsKeyMaterial, _credit);
+
+crate::owners::delivers!(NativeTlsKeyMaterial, _credit);

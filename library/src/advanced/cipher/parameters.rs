@@ -132,7 +132,7 @@ impl<'a> Selection<'a> {
                 .checked_mul(2)
                 .and_then(|n| n.checked_add(retained))
                 .and_then(|n| n.checked_add(if padded_ietf(p) { 84 } else { 0 }))
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::AeadParameterAccountingOverflow,
                 ))),
         }
@@ -143,12 +143,12 @@ impl<'a> Selection<'a> {
         }
         let nonce = p
             .nonce
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherRecordIvAbsent,
             )))?;
         if !is_aead(d.mechanism) {
             if p.aad.is_some() || p.tag_bits != 0 {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::NonAeadRecordAuthenticationFields,
                 )));
             }
@@ -161,13 +161,13 @@ impl<'a> Selection<'a> {
             .map(Self::Plain);
         }
         if p.counter_bits.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::AeadRecordCounterField,
             )));
         }
         let aad = p
             .aad
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::AeadRecordAadAbsent,
             )))?;
         let value = match (d.mechanism, d.cipher_options) {
@@ -197,7 +197,7 @@ impl<'a> Selection<'a> {
             {
                 Aead::ChaCha20IetfBytes {
                     nonce: nonce.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::CipherContinuation(
+                        Error::rejected(crate::RejectionReason::CipherContinuation(
                             crate::CipherContinuationRejection::LegacyAeadNonceWidth,
                         ))
                     })?,
@@ -213,7 +213,7 @@ impl<'a> Selection<'a> {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::AeadRecordParameterCombination,
                 )))
             }
@@ -360,12 +360,12 @@ impl Frame {
     pub(super) fn restore_generated_iv(&mut self, bytes: &[u8]) -> Result<()> {
         match self {
             Self::Extension(_) if bytes.is_empty() => Ok(()),
-            Self::Extension(_) => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            Self::Extension(_) => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ExtensionGraphHasNoSeparateNonceField,
             ))),
             Self::Plain(p) => p.restore_generated_iv(bytes),
             Self::Aead(p) if bytes == p.expected_iv.as_slice() => Ok(()),
-            Self::Aead(_) => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            Self::Aead(_) => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::AeadRestoredNonceMismatch,
             ))),
         }
@@ -395,7 +395,7 @@ impl Frame {
                     },
                     Native::Stream(_) if p.bytes_encoding => Aead::ChaCha20IetfBytes {
                         nonce: nonce.try_into().map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::CipherContinuation(
+                            Error::rejected(crate::RejectionReason::CipherContinuation(
                                 crate::CipherContinuationRejection::AeadRetainedNonceWidth,
                             ))
                         })?,
@@ -519,7 +519,7 @@ impl AeadFrame {
             || self.iv.as_slice()[nonce.len()..].iter().any(|b| *b != 0)
             || self.aad.as_slice() != self.expected_aad.as_slice()
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ClassicAeadParameterMutation,
             )));
         }

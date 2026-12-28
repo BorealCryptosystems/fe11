@@ -9,7 +9,11 @@ pub fn check_coefficients(parameter_set: MlKemParameterSet, width: usize) {
                 for rho in [0_u8, 255] {
                     let mut input = vec![0; width];
                     input[width - 32..].fill(rho);
-                    let (a, b) = if half == 0 { (coefficient, 0) } else { (0, coefficient) };
+                    let (a, b) = if half == 0 {
+                        (coefficient, 0)
+                    } else {
+                        (0, coefficient)
+                    };
                     // Pack two independent 12-bit values, retaining the other at zero.
                     input[position * 3] = (a & 255) as u8;
                     input[position * 3 + 1] = ((a >> 8) | ((b & 15) << 4)) as u8;
@@ -20,11 +24,15 @@ pub fn check_coefficients(parameter_set: MlKemParameterSet, width: usize) {
                         assert_eq!(actual.parameter_set(), parameter_set);
                         assert_eq!(actual.as_raw(), input);
                     } else {
-                        assert!(matches!(actual, Err(Error::Rejected(
-                            RejectionReason::KeyEncapsulation(
-                                KeyEncapsulationRejection::MlKemPublicCoefficientEncoding
-                            )
-                        ))));
+                        assert!(matches!(
+                            actual,
+                            Err(Error::Rejected(
+                                RejectionReason::KeyEncapsulation(
+                                    KeyEncapsulationRejection::MlKemPublicCoefficientEncoding
+                                ),
+                                _
+                            ))
+                        ));
                     }
                 }
             }

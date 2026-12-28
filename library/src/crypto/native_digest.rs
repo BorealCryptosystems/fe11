@@ -9,7 +9,7 @@ use fe11_sys::{CK_MECHANISM, CK_MECHANISM_TYPE};
 use std::mem::size_of;
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+    Error::rejected(crate::RejectionReason::ClassicalSignatures(
         crate::ClassicalSignaturesRejection::NativeDigestStorageAccounting,
     ))
 }
@@ -37,7 +37,7 @@ pub(super) struct Prepared {
 impl Plan {
     pub(super) fn new(algorithm: &NativeHash, parts: &[&[u8]], multipart: bool) -> Result<Self> {
         if !multipart && parts.len() != 1 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::SinglePartDigestRequiresOneInput,
                 ),

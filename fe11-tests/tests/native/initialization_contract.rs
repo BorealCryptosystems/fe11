@@ -88,9 +88,12 @@ pub fn execute<W: Write>(
                         required_flags: 0,
                     })
                     .open(),
-                Error::Rejected(RejectionReason::NativeInterfaces(
-                    NativeInterfacesRejection::UnsupportedInterfaceSelection,
-                )),
+                Error::Rejected(
+                    RejectionReason::NativeInterfaces(
+                        NativeInterfacesRejection::UnsupportedInterfaceSelection,
+                    ),
+                    None,
+                ),
                 &mut cleanup,
                 &mut report,
             )?;

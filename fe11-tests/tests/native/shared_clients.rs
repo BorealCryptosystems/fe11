@@ -39,9 +39,12 @@ pub(super) fn execute<W: Write>(config: &Configuration, report: Report<W>) -> io
         let before = runtime.module().call_counts()?;
         for client in &clients {
             match client.close() {
-                Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-                    ModuleLifecycleRejection::RuntimeOwnerRequired,
-                ))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::ModuleLifecycle(
+                        ModuleLifecycleRejection::RuntimeOwnerRequired,
+                    ),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(()) => return Err(Failure::Oracle("ordinary_client_finalized")),
             }

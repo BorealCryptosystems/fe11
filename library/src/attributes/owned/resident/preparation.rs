@@ -45,7 +45,7 @@ fn size(counts: [usize; 8]) -> Result<usize> {
             count
                 .checked_mul(width)
                 .and_then(|bytes| sum.checked_add(bytes))
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::AttributeObservationStorageSize,
                     ),
@@ -70,7 +70,7 @@ impl Storage {
             count
                 .checked_mul(width)
                 .and_then(|bytes| sum.checked_add(bytes))
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::AttributeResidentStorageSize,
                     ),
@@ -96,7 +96,7 @@ impl Storage {
             retained,
         ])?
         .checked_add(AttributeSnapshot::requested(recipe.export_len())?)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
         )))
     }
@@ -153,7 +153,7 @@ impl Storage {
             self.retained.capacity(),
         ])?
         .checked_add(self.export.allocated_bytes()?)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
         )))
     }
@@ -272,7 +272,7 @@ pub(crate) fn prepare_value(
     let mut required = length
         .checked_add(width - 1)
         .map(|bytes| bytes / width * width)
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::AttributeAlignmentSize,
             ),

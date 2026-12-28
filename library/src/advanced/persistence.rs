@@ -45,7 +45,7 @@ pub(super) fn detached_context(bytes: &[u8], limits: record::Limits) -> Result<r
             // state does not publish retained plaintext as authenticated output.
             Ok(record.context)
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::Persistence(
+        _ => Err(Error::rejected(crate::RejectionReason::Persistence(
             crate::PersistenceRejection::DetachedRecordKind,
         ))),
     }
@@ -80,7 +80,7 @@ pub(super) fn validate_import_with<'a>(
         // The recovery record's internal section is not an authenticated standalone manifest,
         // and cannot be imported as one. No fallback from an opaque record occurs.
         record::Kind::GcmRecovery => {
-            return Err(Error::Rejected(crate::RejectionReason::Persistence(
+            return Err(Error::rejected(crate::RejectionReason::Persistence(
                 crate::PersistenceRejection::UnsupportedAuthenticatedRecordKind,
             )))
         }
@@ -101,7 +101,7 @@ impl SavedOperationState {
         resources: Option<&crate::ResourceOverrides>,
     ) -> std::result::Result<NativeStateRecord, StateExportFailure> {
         let result = (|| -> Result<NativeStateRecord> {
-            let owner = self.owner.upgrade().ok_or(Error::Rejected(
+            let owner = self.owner.upgrade().ok_or(Error::rejected(
                 crate::RejectionReason::Persistence(
                     crate::PersistenceRejection::CapturedModuleNoLongerOwned,
                 ),
@@ -113,7 +113,7 @@ impl SavedOperationState {
             let native =
                 self.bytes
                     .as_ref()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Persistence(
+                    .ok_or(Error::rejected(crate::RejectionReason::Persistence(
                         crate::PersistenceRejection::CapturedNativeStateAbsent,
                     )))?;
             let write = |writer: &mut record::Writer<'_>| {
@@ -175,11 +175,12 @@ impl AdvancedSession {
         record: CallerAssertedAuthenticatedRecord,
         keys: StateRestoreKeys<'_>,
     ) -> Result<SavedOperationState> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.session.inner.module_binding.persistent_digest()?;
         let r = record::SavedRecord::read(record.bytes.as_slice(), record.limits)?;
         let progress = crate::session::AdmissionProgress::default()
             .retaining(record.retained_bytes(&self.session.inner.symmetric_budget)?)?;
-        self.import_member(r, record.limits, keys, &progress)
+        (self.import_member(r, record.limits, keys, &progress)).map(crate::owners::deliver)
     }
 
     /// Import every local continuation of a caller-authenticated session image.
@@ -190,12 +191,13 @@ impl AdvancedSession {
         record: CallerAssertedAuthenticatedRecord,
         bindings: &'a [(super::ClassicOperation, StateRestoreKeys<'a>)],
     ) -> Result<SavedOperationState> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.session.inner.module_binding.persistent_digest()?;
         let group = record::SavedRecord::read_group(record.bytes.as_slice(), record.limits, None)?;
         let group_count = group.iter().flatten().count();
         let mut members = group.into_iter().flatten();
         let invalid = || {
-            Error::Rejected(crate::RejectionReason::Restoration(
+            Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SavedStateContextMismatch,
             ))
         };
@@ -234,7 +236,7 @@ impl AdvancedSession {
                 credit: peer._credit,
             });
         }
-        Ok(state)
+        (Ok(state)).map(crate::owners::deliver)
     }
 
     fn import_member(
@@ -276,7 +278,7 @@ impl AdvancedSession {
                         ..
                     }) = keys.authentication
                     else {
-                        return Err(Error::Rejected(crate::RejectionReason::Persistence(
+                        return Err(Error::rejected(crate::RejectionReason::Persistence(
                             crate::PersistenceRejection::NativeMessageDestinationRequired,
                         )));
                     };
@@ -313,7 +315,7 @@ impl AdvancedSession {
                 )?;
                 let prepared = resources.continuation;
                 let credit = resources.metadata;
-                let mut bytes = resources.native.ok_or(Error::Rejected(
+                let mut bytes = resources.native.ok_or(Error::rejected(
                     crate::RejectionReason::Persistence(
                         crate::PersistenceRejection::ImportNativeStorageAbsent,
                     ),
@@ -365,3 +367,7 @@ impl OperationTicket {
         self.state_provenance
     }
 }
+
+crate::owners::identify_by!(NativeStateRecord, bytes);
+
+crate::owners::delivers!(NativeStateRecord, bytes, _credit);

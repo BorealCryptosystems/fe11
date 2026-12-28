@@ -44,7 +44,7 @@ impl SessionLedger {
                         QUOTA_UNSETTLED
                     }
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionLedgerIdentityInvariant,
                 )));
             }
@@ -54,13 +54,13 @@ impl SessionLedger {
                     || entry.snapshot.generation != identity.generation
                     || entry.snapshot.capabilities.identity != identity.token
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                    return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                         crate::SessionAccountingRejection::SessionLedgerEntryInvariant,
                     )));
                 }
             }
             if !reused {
-                total.total = total.total.checked_add(1).ok_or(Error::Rejected(
+                total.total = total.total.checked_add(1).ok_or(Error::rejected(
                     crate::RejectionReason::SessionAccounting(
                         crate::SessionAccountingRejection::SessionCountInvariant,
                     ),
@@ -68,18 +68,18 @@ impl SessionLedger {
                 total.read_write = total
                     .read_write
                     .checked_add(usize::from(identity.read_write))
-                    .ok_or(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                    .ok_or(Error::rejected(crate::RejectionReason::SessionAccounting(
                         crate::SessionAccountingRejection::SessionCountInvariant,
                     )))?;
                 if !state.tokens.contains_key(&identity.token) {
-                    return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                    return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                         crate::SessionAccountingRejection::SessionTokenCountInvariant,
                     )));
                 }
             }
         }
         if total.total != state.total.total || total.read_write != state.total.read_write {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionCountInvariant,
             )));
         }
@@ -95,7 +95,7 @@ impl SessionLedger {
                 || actual.read_write != count.read_write
                 || count.total == 0
             {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionTokenCountInvariant,
                 )));
             }
@@ -112,7 +112,7 @@ impl SessionLedger {
         uid: u64,
         cause: HandleLoss,
     ) -> Result<()> {
-        let record = state.records.get(&uid).ok_or(Error::Rejected(
+        let record = state.records.get(&uid).ok_or(Error::rejected(
             crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionReservationAbsent,
             ),
@@ -122,11 +122,19 @@ impl SessionLedger {
             Record::Live { entry: Some(_), .. } | Record::RetainedReturned { .. }
         ) || record.identity().proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::SessionOwnerMismatch,
             )));
         }
         Self::settle_quota(state, uid)?;
+        // Only loss without proof retains a non-quota holder.
+        if let Some(owner) = state
+            .records
+            .get_mut(&uid)
+            .and_then(|r| r.identity_mut().owner.as_mut())
+        {
+            owner.set(crate::OwnerState::TerminationUnproven, false);
+        }
         // Removing and reinserting the same key cannot grow the table. No owner
         // destructor or callback runs during this allocation-free conversion.
         let (identity, entry, recovery) =
@@ -155,12 +163,15 @@ impl SessionLedger {
             .proof
             .terminal
             .store(QUOTA_SETTLED_RETAINED, Ordering::Release);
-        let retained = Record::RetainedWithoutHandle {
+        let mut retained = Record::RetainedWithoutHandle {
             _cause: cause,
             identity,
             entry,
             recovery,
         };
+        if let Some(o) = &mut retained.identity_mut().owner {
+            o.set(crate::OwnerState::TerminationUnproven, false);
+        }
         Self::retire_binding(&retained);
         state.records.insert(uid, retained);
         Ok(())
@@ -170,7 +181,7 @@ impl SessionLedger {
         let removed = {
             let mut state = self.state.lock().map_err(|_| Error::Poisoned)?;
             if proof.terminal.load(Ordering::Acquire) != QUOTA_UNSETTLED {
-                return Err(Error::Rejected(crate::RejectionReason::SessionAccounting(
+                return Err(Error::rejected(crate::RejectionReason::SessionAccounting(
                     crate::SessionAccountingRejection::SessionReservationAlreadyReleased,
                 )));
             }
@@ -206,7 +217,7 @@ impl SessionLedger {
                     && !e.close_attempted.load(Ordering::Acquire)
             })
             .cloned()
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionAccounting(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionAccounting(
                 crate::SessionAccountingRejection::AuthenticationRequiresSession,
             )))
     }

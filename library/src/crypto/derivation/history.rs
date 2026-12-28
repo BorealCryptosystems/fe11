@@ -41,7 +41,7 @@ impl HistoryObservationPlan {
         fields
             .try_reserve_exact(self.field_iter().count())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyDerivation(
+                Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::HistoryObservationDescriptorAllocation,
                 ))
             })?;

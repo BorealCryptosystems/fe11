@@ -120,9 +120,10 @@ pub fn execute<W: Write>(
         if action == "string33" {
             let before = module.call_counts()?;
             match module.initialize_token(blank[0], SecretPin::new(pins.officer.to_vec()), &text) {
-                Err(Error::Rejected(RejectionReason::TokenAdministration(
-                    TokenAdministrationRejection::TokenLabel,
-                ))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::TokenAdministration(TokenAdministrationRejection::TokenLabel),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(()) => return Err(Failure::Oracle("oversized_label_accepted")),
             }
@@ -157,9 +158,12 @@ pub fn execute<W: Write>(
             require(
                 matches!(
                     result,
-                    Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-                        ModuleLifecycleRejection::TokenContextStale
-                    )))
+                    Err(Error::Rejected(
+                        RejectionReason::ModuleLifecycle(
+                            ModuleLifecycleRejection::TokenContextStale
+                        ),
+                        _
+                    ))
                 ) && module.call_counts()? == before,
                 "blank_target_retired_after_initialization",
             )?;

@@ -117,9 +117,10 @@ impl Fixture {
 }
 fn closed<T>(result: std::result::Result<T, Failure>) -> std::result::Result<(), Failure> {
     match result {
-        Err(Failure::Product(Error::Rejected(RejectionReason::SessionLifecycle(
-            SessionLifecycleRejection::SessionClosed,
-        )))) => Ok(()),
+        Err(Failure::Product(Error::Rejected(
+            RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed),
+            _,
+        ))) => Ok(()),
         Err(error) => Err(error),
         Ok(_) => Err(Failure::Oracle("closed_generation_session_accepted")),
     }
@@ -160,9 +161,12 @@ fn action(
                 // Authentication selects this exact session under token possession.
                 // A closed session is absent from the eligible native entries.
                 match result {
-                    Err(Failure::Product(Error::Rejected(RejectionReason::Authentication(
-                        AuthenticationRejection::LogoutRequiresLiveSession,
-                    )))) => (),
+                    Err(Failure::Product(Error::Rejected(
+                        RejectionReason::Authentication(
+                            AuthenticationRejection::LogoutRequiresLiveSession,
+                        ),
+                        _,
+                    ))) => (),
                     Err(error) => return Err(error),
                     Ok(_) => return Err(Failure::Oracle("closed_logout_accepted")),
                 }

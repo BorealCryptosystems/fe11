@@ -77,27 +77,42 @@ fn check(
     let participant = unsafe { owner.register_foreign(image.clone()) }?;
     if action == "declarations" {
         for (value, layout, operation) in [
-            (0, AttributeLayout::Unsigned, ExtensionOperation::GenerateKeyPair),
+            (
+                0,
+                AttributeLayout::Unsigned,
+                ExtensionOperation::GenerateKeyPair,
+            ),
             (1, AttributeLayout::Boolean, ExtensionOperation::Encrypt),
         ] {
             // SAFETY: standard identifiers 0 and 1 are CKA_CLASS (CK_ULONG)
             // and CKA_TOKEN (CK_BBOOL). No object or value pointer is passed.
             let field = unsafe { client.declare_attribute_extension(value, layout) };
             match field {
-                Err(Error::Rejected(RejectionReason::AttributeValues(
-                    AttributeValuesRejection::StandardAttributeLayoutCannotBeOverridden))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::AttributeValues(
+                        AttributeValuesRejection::StandardAttributeLayoutCannotBeOverridden,
+                    ),
+                    _,
+                )) => (),
                 Err(e) => return Err(e.into()),
                 Ok(_) => return Err(Failure::Oracle("unexpected_standard_attribute_override")),
             }
             // SAFETY: CKM_RSA_PKCS_KEY_PAIR_GEN and CKM_RSA_PKCS encryption
             // take no mechanism parameter. Their PKCS#11 edition and operation
             // are explicit. No operation is dispatched through this declaration.
-            let mechanism = unsafe { client.declare_mechanism_extension(value, (2, 40), operation, false) }?;
-            require(mechanism.mechanism_number() == value, "declared_rsa_identifier_width")?;
+            let mechanism =
+                unsafe { client.declare_mechanism_extension(value, (2, 40), operation, false) }?;
+            require(
+                mechanism.mechanism_number() == value,
+                "declared_rsa_identifier_width",
+            )?;
         }
         drop(participant);
         owner.collect_foreign()?;
-        return require(before == client.call_counts()?, "scalar_declarations_dispatched");
+        return require(
+            before == client.call_counts()?,
+            "scalar_declarations_dispatched",
+        );
     }
     if action == "prepare-widths" {
         for slot in [0, 1, u32::MAX as u64, u32::MAX as u64 + 1, u64::MAX] {
@@ -105,9 +120,12 @@ fn check(
             // SAFETY: the storage is stable and owned by this preparation.
             // Dropping the unused permit precedes any invocation or callback.
             let prepared = unsafe { participant.prepare_session_open(slot, graph) }?;
-            require(prepared.scope() == ForeignScope::Slot(slot)
-                && prepared.last_native_step()?.is_none()
-                && prepared.last_native_return()?.is_none(), "prepared_slot_width")?;
+            require(
+                prepared.scope() == ForeignScope::Slot(slot)
+                    && prepared.last_native_step()?.is_none()
+                    && prepared.last_native_return()?.is_none(),
+                "prepared_slot_width",
+            )?;
             drop(prepared);
         }
         drop(participant);
@@ -223,9 +241,12 @@ fn check(
             let context_a = owner.module().select(&identity_a)?;
             let drain_a = context_a.begin_drain()?;
             match drain_a.begin_foreign(&mut operation, ForeignStep::Start) {
-                Err(Error::Rejected(RejectionReason::ExternalExecution(
-                    ExternalExecutionRejection::ForeignDrainingSlot,
-                ))) => (),
+                Err(Error::Rejected(
+                    RejectionReason::ExternalExecution(
+                        ExternalExecutionRejection::ForeignDrainingSlot,
+                    ),
+                    _,
+                )) => (),
                 Err(error) => return Err(error.into()),
                 Ok(_) => return Err(Failure::Oracle("foreign_slot_drain_accepted")),
             }

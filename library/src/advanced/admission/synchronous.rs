@@ -18,7 +18,7 @@ pub(crate) fn generate_kem_synchronous(
         )?,
         |result| match result {
             OperationProgress::KemKeyPair(pair) => Ok(pair),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::MlKemCreationResultOwnerMismatch,
             ))),
         },
@@ -37,7 +37,7 @@ pub(crate) fn find_kem_synchronous(
         diagnostics,
     )? {
         OperationProgress::KemKeyPair(pair) => Ok(pair),
-        _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::MlKemSelectionResultOwnerMismatch,
         ))),
     }
@@ -58,7 +58,7 @@ pub(crate) fn pqc_pair_synchronous(
         )?,
         |result| match result {
             OperationProgress::PqcKeyPair(pair) => Ok(pair),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::PqcAdmissionResultOwnerMismatch,
             ))),
         },
@@ -70,7 +70,7 @@ pub(crate) fn classical_pair_synchronous(
     prepared: crate::crypto::ClassicalPairPlan<'_>,
     generate: bool,
     diagnostics: &mut crate::advanced::PollDiagnostics,
-) -> Result<crate::CreatedObjects<crate::ClassicalKeyPair>> {
+) -> Result<crate::CreatedObjects<crate::DescribedClassicalKeyPair>> {
     project(
         run_synchronous(
             session,
@@ -79,8 +79,8 @@ pub(crate) fn classical_pair_synchronous(
             diagnostics,
         )?,
         |result| match result {
-            OperationProgress::ClassicalKeyPair(pair) => Ok(pair),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            OperationProgress::DescribedClassicalKeyPair(pair) => Ok(pair),
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::ClassicalAdmissionResultOwnerMismatch,
             ))),
         },
@@ -101,7 +101,7 @@ pub(crate) fn rsa_transport_synchronous(
         )?,
         |result| match result {
             OperationProgress::RsaKeyEncryptionPair(pair) => Ok(pair),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::RsaTransportResultOwnerMismatch,
             ))),
         },
@@ -122,7 +122,7 @@ pub(crate) fn transport_signing_synchronous(
         )?,
         |result| match result {
             OperationProgress::TransportSigningKeyPair(pair) => Ok(pair),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::TransportSigningResultOwnerMismatch,
             ))),
         },
@@ -145,7 +145,7 @@ pub(crate) fn symmetric_synchronous(
         )?,
         |result| match result {
             OperationProgress::SymmetricKey(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::SymmetricAdmissionResultOwnerMismatch,
             ))),
         },
@@ -167,7 +167,7 @@ pub(crate) fn aes_kek_synchronous(
         )?,
         |result| match result {
             OperationProgress::AesKeyEncryptionKey(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AesKekAdmissionResultOwnerMismatch,
             ))),
         },
@@ -189,7 +189,7 @@ pub(crate) fn introduced_symmetric_synchronous(
         )?,
         |result| match result {
             OperationProgress::IntroducedSymmetricKey(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::IntroducedSymmetricResultOwnerMismatch,
             ))),
         },
@@ -204,7 +204,7 @@ pub(crate) fn verification_synchronous(
     let policy = input::Input::Verification(Some(prepared));
     match run_synchronous(session, policy, false, diagnostics)? {
         OperationProgress::VerificationKey(key) => Ok(key),
-        _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::VerificationSelectionResultOwnerMismatch,
         ))),
     }
@@ -232,7 +232,7 @@ pub(crate) fn agreement_pair_synchronous(
             OperationProgress::TransportAgreementKeyPair(pair) => Ok(
                 crate::crypto::derivation::AgreementPairResult::Transport(pair),
             ),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AgreementPairResultOwnerMismatch,
             ))),
         },
@@ -265,7 +265,7 @@ pub(crate) fn derivation_base_synchronous(
             OperationProgress::IntroducedAgreementKey(key) => {
                 Ok(crate::crypto::derivation::DerivationBaseResult::IntroducedAgreement(key))
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DerivationBaseResultOwnerMismatch,
             ))),
         },
@@ -279,7 +279,7 @@ fn run_synchronous(
     diagnostics: &mut crate::advanced::PollDiagnostics,
 ) -> Result<OperationProgress> {
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SynchronousAdmissionRequiresASynchronousSession,
         )));
     }
@@ -321,7 +321,7 @@ fn synchronous_pending(
     generate: bool,
     diagnostics: &mut crate::advanced::PollDiagnostics,
 ) -> Error {
-    let cause = Error::Rejected(crate::RejectionReason::KeyAdmission(
+    let cause = Error::rejected(crate::RejectionReason::KeyAdmission(
         crate::KeyAdmissionRejection::SynchronousAdmissionPendingExplicitCloseRequired,
     ));
     if generate {

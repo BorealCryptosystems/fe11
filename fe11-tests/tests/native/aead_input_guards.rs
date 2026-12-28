@@ -242,7 +242,7 @@ pub fn execute<W: Write>(
                 }
             };
         match result {
-            Err(Error::Rejected(actual)) if actual == expected => (),
+            Err(Error::Rejected(actual, _)) if actual == expected => (),
             Err(error) => return Err(error.into()),
             Ok(()) => return Err(Failure::Oracle("aead_guard_accepted")),
         }

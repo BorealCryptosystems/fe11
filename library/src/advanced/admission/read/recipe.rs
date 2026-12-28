@@ -72,11 +72,11 @@ impl<'a> Recipe<'a> {
         }
         let mut count = Some(0usize);
         self.visit(|_| count = count.and_then(|n| n.checked_add(1)));
-        let count = count.ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        let count = count.ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::OwnedAttributeMetadata,
         )))?;
         if count == 0 && matches!(self.kind, Kind::Required) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::OwnedAttributeRequest,
             )));
         }

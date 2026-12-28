@@ -83,7 +83,7 @@ impl EcdhKdf {
     }
     fn raw(self) -> Result<CK_EC_KDF_TYPE> {
         CK_EC_KDF_TYPE::try_from(self.identifier()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::EcdhKdfIdentifierWidth,
             ))
         })
@@ -105,7 +105,7 @@ impl AgreementPeer {
                     point: p.to_vec(),
                 })
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPeerDomain,
             ))),
         }
@@ -236,13 +236,13 @@ impl DerivationPath {
             Self::HkdfExtractWithHash(hash) => (hash, CK_TRUE, CK_FALSE),
             Self::HkdfExpandWithHash(hash) => (hash, CK_FALSE, CK_TRUE),
             Self::Ecdh(_) => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::HkdfDerivationPathRequired,
                 )))
             }
         };
         let hash = CK_MECHANISM_TYPE::try_from(hash).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyDerivation(
+            Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::HkdfHashIdentifierWidth,
             ))
         })?;
@@ -281,6 +281,7 @@ impl DerivationProvenance {
 }
 /// Opaque derive-only private key; protection is observed, not unconditional.
 pub struct AgreementKey {
+    evidence: crate::KeyEvidence,
     managed: ManagedObjectRef,
     spec: AgreementKeySpec,
     protection: BaseProtection,
@@ -288,6 +289,10 @@ pub struct AgreementKey {
     mechanism_report: crate::MechanismObservationReport,
 }
 impl AgreementKey {
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Admission-time mechanism observation and explicitly selected evaluation.
     pub fn mechanism_report(&self) -> &crate::MechanismObservationReport {
         &self.mechanism_report
@@ -305,11 +310,33 @@ impl AgreementKey {
 /// Native generation result; public point came from the same GenerateKeyPair call.
 pub struct AgreementKeyPair {
     /// Opaque derive-only private key.
-    pub private: AgreementKey,
+    pub(crate) private: AgreementKey,
     /// Administrative public reference.
-    pub public: ManagedObjectRef,
+    pub(crate) public: ManagedObjectRef,
     /// Canonical public SPKI; no additional signature is required.
-    pub public_der: Vec<u8>,
+    pub(crate) public_der: Vec<u8>,
+}
+impl AgreementKeyPair {
+    /// Borrow the private object.
+    pub fn private(&self) -> &AgreementKey {
+        &self.private
+    }
+    /// Borrow the public object.
+    pub fn public(&self) -> &ManagedObjectRef {
+        &self.public
+    }
+    /// Canonical SPKI. Check its provenance with evidence().
+    pub fn public_der(&self) -> &[u8] {
+        &self.public_der
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().generated_pair()
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (AgreementKey, ManagedObjectRef, Vec<u8>) {
+        (self.private, self.public, self.public_der)
+    }
 }
 /// Native HKDF base representation; there is no type fallback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -426,3 +453,7 @@ impl DerivedHkdfKey {
 fn identity(id: &[u8], label: &str) -> crate::Result<()> {
     crate::bounds::metadata_lengths(id, label.as_bytes())
 }
+
+crate::owners::identify_by!(AgreementKey, managed);
+
+crate::owners::identify_by!(HkdfKey, managed);

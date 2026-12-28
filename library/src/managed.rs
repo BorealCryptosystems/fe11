@@ -132,6 +132,9 @@ pub enum ManagedSelector {
 /// the token's current contents. Other participants can change native state.
 /// Re-observation is explicit; Fe11 never replaces an object by label or ID.
 pub struct ManagedObjectRef {
+    // A managed admission is narrower than the shared native quota owner.
+    // Re-admission can create a new view of the same revocable object.
+    pub(crate) admission_birth: Option<crate::OwnerId>,
     pub(crate) native: NativeObjectRef,
     pub(crate) inner: Arc<Inner>,
     pub(crate) handle: CK_OBJECT_HANDLE,
@@ -352,6 +355,7 @@ impl Session {
         plan: crate::AttributeReadPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Vec<ObjectMetadata>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let search_plan =
             crate::ResourceOverrides::search(resources, self.resource_defaults().search);
         inventory::observe(self, plan, search_plan)
@@ -370,6 +374,7 @@ impl Session {
         selection: crate::ObjectSearchSelection,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<(SecretBytes, crate::ObjectSearchReport)> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let search_plan =
             crate::ResourceOverrides::search(resources, self.resource_defaults().search);
         public_fingerprint::observe(self, id, search_plan, read, selection)
@@ -403,7 +408,7 @@ impl Session {
             Some(native) => {
                 self.native_identity_handle(s, native)?;
                 if native.handle != o {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::ObservationNativeHandleChanged,
                     )));
                 }
@@ -500,7 +505,7 @@ impl Session {
         object: &NativeObjectRef,
     ) -> Result<CK_OBJECT_HANDLE> {
         if !Arc::ptr_eq(&self.inner, &object.inner) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ForeignNativeObject,
             )));
         }
@@ -519,7 +524,7 @@ impl Session {
             || self.snapshot.generation != identity.generation
             || identity.revoked.load(Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ForeignOrStaleNativeObject,
             )));
         }
@@ -545,7 +550,7 @@ impl Session {
             || self.snapshot.generation != identity.generation
             || identity.revoked.load(Ordering::Acquire)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ForeignOrStaleManagedObject,
             )));
         }
@@ -636,7 +641,7 @@ impl Session {
     ) -> Result<ManagedObjectRef> {
         let entry = self.entry_common(s)?;
         if handle == CK_INVALID_HANDLE {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::InvalidAdmittedHandle,
             )));
         }
@@ -646,7 +651,7 @@ impl Session {
         let persistence = properties.observation(crate::ObjectBooleanAttribute::Token);
         let key_type =
             CK_ULONG::from_ne_bytes(values.bytes(CKA_KEY_TYPE)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectReferences(
+                Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyTypeWidth,
                 ))
             })?);
@@ -699,6 +704,7 @@ impl Session {
                 });
         }
         Ok(ManagedObjectRef {
+            admission_birth: crate::OwnerId::new(),
             native: NativeObjectRef {
                 inner: self.inner.clone(),
                 identity: identity.native.clone(),
@@ -723,6 +729,7 @@ impl Session {
         fields: &[Attribute],
         plan: crate::AttributeReadPlan,
     ) -> Result<Vec<AttributeValue>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         attributes::owned::resident::observe(
             self,
             attributes::owned::resident::Source::Managed(o),
@@ -741,7 +748,8 @@ impl Session {
         plan: crate::ObjectReferencePlan,
         content: crate::ContentObservation,
     ) -> Result<crate::ObjectReferenceReport> {
-        crate::reference_controls::resident::observe(self, object, plan, content)
+        (crate::reference_controls::resident::observe(self, object, plan, content))
+            .map(crate::owners::deliver)
     }
     /// Observe/evaluate the selected public boolean properties of this reference.
     /// Reads and reactions are independent; unrequested values remain unknown.
@@ -764,6 +772,7 @@ impl Session {
         o: &ManagedObjectRef,
         plan: crate::ContentReadPlan,
     ) -> Result<crate::ProtectedContent> {
+        let _origin = crate::owners::enter(self.owner_origin());
         match plan {
             crate::ContentReadPlan::Value { maximum_bytes } => {
                 crate::content_controls::owned::resident::value(self, o, maximum_bytes)
@@ -781,7 +790,8 @@ impl Session {
         o: &ManagedObjectRef,
         plan: crate::ContentReadPlan,
     ) -> Result<SecretBytes> {
-        self.observe_managed_content(o, plan)?.into_bytes()
+        let _origin = crate::owners::enter(self.owner_origin());
+        (self.observe_managed_content(o, plan)?.into_bytes()).map(crate::owners::deliver)
     }
     /// Observe the requested content; no expected value or comparison is retained.
     pub fn check_managed_content(
@@ -789,6 +799,7 @@ impl Session {
         o: &ManagedObjectRef,
         check: crate::ContentObservation,
     ) -> Result<crate::ContentReport> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let read = match &check {
             crate::ContentObservation::Observe(read) => Some(*read),
             crate::ContentObservation::NotRequested => None,
@@ -871,3 +882,15 @@ impl crate::AdvancedSession {
 pub(crate) use mutations::restoration;
 
 pub(crate) use mutations::kem_creation;
+
+impl crate::owners::sealed::Sealed for ManagedObjectRef {}
+impl crate::ResourceIdentity for ManagedObjectRef {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        self.identity
+            .native
+            ._reference_lifetime
+            .diagnostic
+            .get()?
+            .id()
+    }
+}

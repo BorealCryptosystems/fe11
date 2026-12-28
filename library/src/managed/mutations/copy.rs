@@ -38,7 +38,7 @@ impl PreparedCopyDiagnostics {
         Ok(Self {
             storage: Some(CopyDiagnostics {
                 completion: crate::error::CompletionStorage::allocate()?.bind("C_CopyObject"),
-                invalid_identity: crate::allocation::boxed(Error::Rejected(
+                invalid_identity: crate::allocation::boxed(Error::rejected(
                     crate::RejectionReason::ObjectCopy(
                         crate::ObjectCopyRejection::CopyReturnedInvalidIdentity,
                     ),
@@ -51,7 +51,7 @@ impl PreparedCopyDiagnostics {
     pub(super) fn take(&mut self) -> Result<CopyDiagnostics> {
         self.storage
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyDiagnosticsAlreadyConsumed,
             )))
     }
@@ -153,7 +153,7 @@ fn dispatch_owned(
     begin: impl FnOnce() -> Result<crate::managed::CreationTicket>,
 ) -> Result<CompletedCopy> {
     let handle = session.native_object_handle(state, source)?;
-    let call = state.native.table.C_CopyObject.ok_or(Error::Rejected(
+    let call = state.native.table.C_CopyObject.ok_or(Error::rejected(
         crate::RejectionReason::ObjectCopy(crate::ObjectCopyRejection::CCopyObjectUnavailable),
     ))?;
     prepared.template.check_extensions(&session.inner)?;
@@ -211,7 +211,7 @@ fn dispatch_owned(
     if !unchanged {
         *invalid_identity = diagnostic.boundary_failure(
             code,
-            Error::Rejected(crate::RejectionReason::ObjectCopy(
+            Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyInputChanged,
             )),
         );
@@ -283,6 +283,7 @@ impl Session {
         content: ContentMutationPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;
@@ -314,6 +315,7 @@ impl crate::AdvancedSession {
         content: ContentMutationPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let mut diagnostics = None;

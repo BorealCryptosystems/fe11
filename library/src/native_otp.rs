@@ -133,7 +133,7 @@ impl NativeOtpResult {
     }
 }
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeOtp(
+    Error::rejected(crate::RejectionReason::NativeOtp(
         crate::NativeOtpRejection::OtpOutputIsNotABoundedContiguousNativeGraph,
     ))
 }
@@ -212,7 +212,7 @@ fn validate(bytes: &[u8], origin: usize) -> Result<(usize, usize)> {
 }
 fn write(raw: &mut [u8], offset: usize, value: u64) -> Result<()> {
     let value = CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeOtp(
+        Error::rejected(crate::RejectionReason::NativeOtp(
             crate::NativeOtpRejection::OtpScalarAbiWidth,
         ))
     })?;
@@ -260,7 +260,7 @@ fn with_parameters<T>(
     consume: impl FnOnce(crate::mechanism_extension::graph::recipe::Request<'_>) -> Result<T>,
 ) -> Result<T> {
     if parameters.len() > parameter_limits.maximum_parameters {
-        return Err(Error::Rejected(crate::RejectionReason::NativeOtp(
+        return Err(Error::rejected(crate::RejectionReason::NativeOtp(
             crate::NativeOtpRejection::CallerOtpParameterCountBound,
         )));
     }
@@ -268,7 +268,7 @@ fn with_parameters<T>(
         let (_, bytes, value) = p.parts();
         if let Some(value) = value {
             CK_ULONG::try_from(value).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeOtp(
+                Error::rejected(crate::RejectionReason::NativeOtp(
                     crate::NativeOtpRejection::OtpScalarAbiWidth,
                 ))
             })?;
@@ -276,12 +276,12 @@ fn with_parameters<T>(
         let length = bytes.map_or(size_of::<CK_ULONG>(), |b| b.len());
         bounds::ck_length(length)?;
         sum.checked_add(length)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeOtp(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeOtp(
                 crate::NativeOtpRejection::OtpValueAccounting,
             )))
     })?;
     if values > parameter_limits.maximum_value_bytes {
-        return Err(Error::Rejected(crate::RejectionReason::NativeOtp(
+        return Err(Error::rejected(crate::RejectionReason::NativeOtp(
             crate::NativeOtpRejection::CallerOtpValueByteBound,
         )));
     }
@@ -315,6 +315,7 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeOtpResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let parameter_limits =
             crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
@@ -405,6 +406,7 @@ impl Session {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let parameter_limits =
             crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
@@ -485,6 +487,7 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeOtpResult> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let parameter_limits =
             crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
@@ -516,6 +519,7 @@ impl crate::AdvancedSession {
         authentication: Option<crate::ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let parameter_limits =
             crate::ResourceOverrides::otp(resources, self.resource_defaults().otp);
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());

@@ -52,7 +52,7 @@ impl CreationDestinations {
                 }
                 Slot::Prepared { .. } => {}
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::DestinationTransition,
                     )))
                 }
@@ -81,17 +81,17 @@ impl CreationDestinations {
 
     pub(super) fn finish(&mut self, count: usize) -> Result<()> {
         let count = u64::try_from(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectDestination(
+            Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationCardinalityWidth,
             ))
         })?;
-        let slot = self.slots.get_mut(self.current).ok_or(Error::Rejected(
+        let slot = self.slots.get_mut(self.current).ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DestinationOwnerAbsent,
             ),
         ))?;
         let Slot::Searching(evaluation) = std::mem::replace(slot, Slot::Transferred) else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DestinationTransition,
             )));
         };
@@ -101,13 +101,13 @@ impl CreationDestinations {
     }
 
     pub(super) fn take(&mut self, index: usize) -> Result<crate::DestinationReport> {
-        let slot = self.slots.get_mut(index).ok_or(Error::Rejected(
+        let slot = self.slots.get_mut(index).ok_or(Error::rejected(
             crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DestinationReportAbsent,
             ),
         ))?;
         let Slot::Observed(report) = slot else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DestinationReportIncomplete,
             )));
         };
@@ -116,7 +116,7 @@ impl CreationDestinations {
             .split(report_storage(report.selection().retained_bytes()?)?)?;
         match std::mem::replace(slot, Slot::Transferred) {
             Slot::Observed(report) => Ok(report.with_prepaid(credit)),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::DestinationReportIncomplete,
             ))),
         }
@@ -127,7 +127,7 @@ fn report_storage(retained: usize) -> Result<usize> {
     retained
         .checked_sub(std::mem::size_of::<crate::DestinationPlan>())
         .and_then(|n| n.checked_add(std::mem::size_of::<crate::DestinationReport>()))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DestinationSelectionSize,
             ),

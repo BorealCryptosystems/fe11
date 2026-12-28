@@ -120,7 +120,7 @@ impl Operation {
                 OperationBody::NativeMessages(owner) => owner.retain_credits(retained)?,
                 OperationBody::Recover(owner) => owner.retain_credits(retained)?,
                 OperationBody::Control | OperationBody::Admission(_) => {
-                    return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                    return Err(Error::rejected(crate::RejectionReason::Authentication(
                         crate::AuthenticationRejection::ContextAuthenticationRequiresInitializedOperation,
                     )));
                 }
@@ -166,7 +166,7 @@ impl Operation {
             || self.continuation_status.is_frozen()
             || self.cancel.is_submitted()
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::JoinedCryptographicOwnerUnavailable,
             )));
         }
@@ -182,7 +182,7 @@ impl Operation {
             OperationBody::AeadMessages(body) => body.joined_capacity(),
             OperationBody::Dual(body) => body.joined_capacity(),
             OperationBody::Admission(body) => body.joined_capacity(),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::JoinedResultRequiresItsSpecificOwner,
             ))),
         }
@@ -212,7 +212,7 @@ impl Operation {
             OperationBody::Dual(body) => body.accept_joined(s, entry, result)?,
             OperationBody::Admission(body) => body.accept_joined(s, entry, result)?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::JoinedResultRequiresItsSpecificOwner,
                 )))
             }
@@ -237,12 +237,12 @@ impl Operation {
         call: asynchronous::JoinedCall,
     ) -> Result<()> {
         if self.joined.is_some() {
-            return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+            return Err(Error::busy(crate::BusyReason::OperationOwnership(
                 crate::OperationOwnershipBusy::AsynchronousJoinControl,
             )));
         }
         if entry.mode != AdvancedSessionMode::Asynchronous {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::AsynchronousJoinSessionMode,
             )));
         }
@@ -493,32 +493,32 @@ pub(super) fn drive(
     remaining: &mut usize,
 ) -> Result<()> {
     if op.rejoin().is_some() {
-        return Err(Error::Busy(crate::BusyReason::Cancellation(
+        return Err(Error::busy(crate::BusyReason::Cancellation(
             crate::CancellationBusy::OperationRejoinControl,
         )));
     }
     if op.detachment().is_some() {
-        return Err(Error::Busy(crate::BusyReason::Cancellation(
+        return Err(Error::busy(crate::BusyReason::Cancellation(
             crate::CancellationBusy::OperationDetachmentControl,
         )));
     }
     if op.state_io().is_some() {
-        return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+        return Err(Error::busy(crate::BusyReason::OperationOwnership(
             crate::OperationOwnershipBusy::OperationStateControl,
         )));
     }
     if op.continuation_status.is_frozen() {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::OperationContinuationTransferred,
         )));
     }
     if op.cancel.is_submitted() {
-        return Err(Error::Busy(crate::BusyReason::Cancellation(
+        return Err(Error::busy(crate::BusyReason::Cancellation(
             crate::CancellationBusy::CancellationPending,
         )));
     }
     if op.cancellation.is_withdrawn() {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::CancelledOperationCannotContinue,
         )));
     }
@@ -584,7 +584,7 @@ pub(super) fn drive_body(
     remaining: &mut usize,
 ) -> Result<()> {
     match body {
-        OperationBody::Control => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        OperationBody::Control => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ControlHasNoCryptographicResult,
         ))),
         OperationBody::Admission(body) => body.drive(s, entry, observe, remaining),

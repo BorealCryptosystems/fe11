@@ -59,12 +59,20 @@ fn read(path: &Path) -> std::result::Result<Case, Failure> {
         )
         || !matches!(
             f[2],
-            "init" | "identity" | "public-import" | "take" | "logout" | "close" | "read_after_close"
+            "init"
+                | "identity"
+                | "public-import"
+                | "take"
+                | "logout"
+                | "close"
+                | "read_after_close"
         )
     {
         return Err(Failure::Input("kem_fixture_fields"));
     }
-    if matches!(f[2], "public-import" | "identity") && (f.len() != 4 || f[..2] != ["encapsulate", "IDLE"]) {
+    if matches!(f[2], "public-import" | "identity")
+        && (f.len() != 4 || f[..2] != ["encapsulate", "IDLE"])
+    {
         return Err(Failure::Input("kem_identity_case"));
     }
     Ok(Case {
@@ -72,7 +80,9 @@ fn read(path: &Path) -> std::result::Result<Case, Failure> {
         state: f[1].into(),
         action: f[2].into(),
         parameter_set: if f.len() == 4 {
-            if f[..2] != ["encapsulate", "IDLE"] || !matches!(f[2], "init" | "identity" | "public-import") {
+            if f[..2] != ["encapsulate", "IDLE"]
+                || !matches!(f[2], "init" | "identity" | "public-import")
+            {
                 return Err(Failure::Input("kem_parameter_case"));
             }
             Some(match f[3] {
@@ -125,7 +135,7 @@ fn retired<T>(
         RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed)
     };
     match result {
-        Err(Failure::Product(Error::Rejected(actual))) if actual == expected => Ok(()),
+        Err(Failure::Product(Error::Rejected(actual, _))) if actual == expected => Ok(()),
         Err(error) => Err(error),
         Ok(_) => Err(Failure::Oracle("kem_retired_session_accepted")),
     }
@@ -221,7 +231,9 @@ pub fn execute<W: Write>(
         let calls = module.call_counts()?;
         match case.action.as_str() {
             "public-import" => {
-                let set = case.parameter_set.ok_or(Failure::Input("kem_import_parameter_set"))?;
+                let set = case
+                    .parameter_set
+                    .ok_or(Failure::Input("kem_import_parameter_set"))?;
                 let width = match set {
                     n if n == fe11_sys::CKP_ML_KEM_512 as u64 => 800,
                     n if n == fe11_sys::CKP_ML_KEM_768 as u64 => 1184,

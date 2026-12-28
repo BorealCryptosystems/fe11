@@ -151,6 +151,7 @@ impl AdvancedSession {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
@@ -173,6 +174,7 @@ impl AdvancedSession {
         init: MessageInitLayout,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         self.start_aead_messages(
             MessageKey::Aes(key),
@@ -198,7 +200,7 @@ impl Session {
     ) -> Result<(Buffer, Buffer, Credit)> {
         let metadata = std::mem::size_of::<crate::CcmNonce>()
             .checked_add(parameters.nonce.bytes.len())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::CcmRetainedSelectionAccounting,
             )))?;
         complete_single_message(
@@ -223,3 +225,9 @@ impl Session {
         )
     }
 }
+
+crate::owners::delivers!(CcmCiphertexts, 0);
+crate::owners::identify_by!(CcmCiphertexts, 0);
+
+crate::owners::delivers!(CcmPlaintexts, 0);
+crate::owners::identify_by!(CcmPlaintexts, 0);

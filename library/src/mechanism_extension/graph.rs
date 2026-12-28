@@ -22,7 +22,7 @@ impl AlignedStorage {
     fn layout(length: usize, alignment: usize) -> Result<Layout> {
         bounds::ck_length(length)?;
         if !alignment.is_power_of_two() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ExtensionBlockAlignment,
                 ),
@@ -33,7 +33,7 @@ impl AlignedStorage {
             .max(align_of::<CK_VOID_PTR>());
         // A present empty block still has a real aligned non-NULL address.
         Layout::from_size_align(length.max(1), alignment).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MechanismExtensions(
+            Error::rejected(crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::ExtensionAllocationLayout,
             ))
         })
@@ -41,7 +41,7 @@ impl AlignedStorage {
     fn allocate(block: recipe::BlockLayout) -> Result<Self> {
         let layout = Self::layout(block.length, block.alignment)?;
         // SAFETY: validated nonzero layout; null allocation is handled locally.
-        let pointer = NonNull::new(unsafe { alloc_zeroed(layout) }).ok_or(Error::Rejected(
+        let pointer = NonNull::new(unsafe { alloc_zeroed(layout) }).ok_or(Error::rejected(
             crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::ExtensionAlignedAllocation,
             ),
@@ -118,7 +118,7 @@ pub(crate) struct OwnedGraph {
     _credit: Credit,
 }
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::MechanismExtensions(
+    Error::rejected(crate::RejectionReason::MechanismExtensions(
         crate::MechanismExtensionsRejection::ExtensionGraphRangeOrOverlap,
     ))
 }
@@ -166,7 +166,7 @@ impl OwnedGraph {
         if input.root().is_none()
             && (input.block_count() != 0 || input.pointer_count() != 0 || input.output_count() != 0)
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::NullExtensionParameterCannotOwnUnreachableBlocks),
             ));
         }
@@ -207,7 +207,7 @@ impl OwnedGraph {
             let mut placeholder = [0; size_of::<CK_VOID_PTR>()];
             input.copy(pointer.block, pointer.offset, &mut placeholder)?;
             if placeholder.iter().any(|byte| *byte != 0) {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::MechanismExtensions(
                         crate::MechanismExtensionsRejection::ExtensionPointerPlaceholderMustBeZero,
                     ),
@@ -420,7 +420,7 @@ impl OwnedGraph {
             }
         };
         if length > region.capacity {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ExtensionOutputExceedsCapacity,
                 ),

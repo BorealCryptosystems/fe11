@@ -8,7 +8,7 @@ use crate::{bounds, Error, MechanismExtension, MechanismLayoutProvenance, Messag
 mod validation;
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::MessageRecord(
+    Error::rejected(crate::RejectionReason::MessageRecord(
         crate::MessageRecordRejection::GenericMessageArchiveRepresentation,
     ))
 }
@@ -56,12 +56,12 @@ impl Declaration {
     ) -> Result<MechanismExtension> {
         let contract = if callable || self.caller_asserted {
             let supplied =
-                supplied.ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+                supplied.ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::ImportRequiresADestinationAbiDeclaration,
                 )))?;
             if callable && supplied.provenance() != MechanismLayoutProvenance::CallerAssertedLayout
             {
-                return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+                return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                     crate::MessageRecordRejection::ImportedCallableGraphRequiresAnAssertedAbi,
                 )));
             }
@@ -81,7 +81,7 @@ impl Declaration {
             || contract.constants_edition() != self.edition
             || contract.mutates_key() != self.mutates_key
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::GenericMessageImportDeclarationMismatch,
             )));
         }

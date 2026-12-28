@@ -13,7 +13,7 @@ use preparation::TransportStorage;
 
 fn wrap_output_capacity(required: CK_ULONG, capacity: usize) -> Result<CK_ULONG> {
     usize::try_from(required).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyTransport(
+        Error::rejected(crate::RejectionReason::KeyTransport(
             crate::KeyTransportRejection::WrappingSizeRepresentation,
         ))
     })?;
@@ -184,7 +184,7 @@ pub(super) fn bound(
     // admission observations do not create implicit transport controls.
     // Recheck local ownership/lifetime even when this binding is called alone.
     if session.managed_handle(s, key)? != h {
-        return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+        return Err(Error::rejected(crate::RejectionReason::KeyTransport(
             crate::KeyTransportRejection::TransportHandleBinding,
         )));
     }
@@ -224,12 +224,12 @@ impl TransportInputs {
             UnwrapParameters::RsaOaep { label, hash, mgf } => {
                 crate::bounds::ck_length(label.len())?;
                 CK_MECHANISM_TYPE::try_from(*hash).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyTransport(
+                    Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::OaepHashIdentifierWidth,
                     ))
                 })?;
                 CK_RSA_PKCS_MGF_TYPE::try_from(*mgf).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyTransport(
+                    Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::OaepMgfIdentifierWidth,
                     ))
                 })?;
@@ -237,7 +237,7 @@ impl TransportInputs {
             UnwrapParameters::AuthenticatedGcm { nonce, tag, aad } => {
                 nonce.validate_gcm_message_encrypt(aad.len())?;
                 if tag.len() != nonce.tag_bytes()? || nonce.generated() {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                    return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::AuthenticatedUnwrapParameters,
                     )));
                 }
@@ -417,12 +417,12 @@ impl Destination<'_> {
                 Ok(DestinationKey::Symmetric(secret_keys::finish(
                     reference,
                     &spec,
-                    evidence.introduction.ok_or(Error::Rejected(
+                    evidence.introduction.ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::RestoredHistoryReportAbsent,
                         ),
                     ))?,
-                    evidence.mechanisms.ok_or(Error::Rejected(
+                    evidence.mechanisms.ok_or(Error::rejected(
                         crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::SymmetricMechanismReportAbsent,
                         ),
@@ -433,19 +433,19 @@ impl Destination<'_> {
                 Ok(DestinationKey::AesKek(AesKeyEncryptionKey::from_parts(
                     reference,
                     spec.usage,
-                    evidence.introduction.ok_or(Error::Rejected(
+                    evidence.introduction.ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::RestoredHistoryReportAbsent,
                         ),
                     ))?,
-                    evidence.mechanisms.ok_or(Error::Rejected(
+                    evidence.mechanisms.ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::AesKekMechanismReportAbsent,
                         ),
                     ))?,
                 )))
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::RestorationEvidenceFamilyMismatch,
             ))),
         }
@@ -551,3 +551,7 @@ enum DestinationKey {
 
 mod unwrap;
 mod wrap;
+
+crate::owners::identify_by!(WrappedKey, bytes);
+
+crate::owners::delivers!(WrappedKey, bytes, _metadata);

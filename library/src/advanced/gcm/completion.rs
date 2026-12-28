@@ -17,14 +17,14 @@ pub(super) fn observe_generated_nonce(observed: &mut GeneratedNonce, nonce: &[u8
     match observed {
         GeneratedNonce::Observed(prior) => {
             if prior.as_slice() != nonce {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageGeneratedNonceChanged,
                 )));
             }
         }
         GeneratedNonce::Awaiting(storage) => {
             if storage.capacity() != nonce.len() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadMessageGeneratedNonceLength,
                 )));
             }
@@ -37,7 +37,7 @@ pub(super) fn observe_generated_nonce(observed: &mut GeneratedNonce, nonce: &[u8
             *observed = GeneratedNonce::Observed(storage);
         }
         GeneratedNonce::NotGenerated => {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageUnexpectedGeneratedNonce,
             )));
         }
@@ -60,7 +60,7 @@ pub(super) fn complete_single_message(
     message_diagnostics: &mut Option<crate::advanced::AeadMessageDiagnostics>,
 ) -> Result<(Buffer, Buffer, Credit)> {
     if session.entry.mode != AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::SynchronousMessageFacadeRequiresSynchronousSession,
         )));
     }
@@ -71,7 +71,7 @@ pub(super) fn complete_single_message(
         } else {
             request.nonce.tag_bytes()?
         })
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadCompatibilityOutputLength,
         )))?;
     let requests = [request];
@@ -136,7 +136,7 @@ pub(super) fn complete_single_message(
                 return Err(Error::CipherBufferRequired(request));
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::SynchronousMessageSequenceDidNotComplete,
                 )))
             }
@@ -145,7 +145,7 @@ pub(super) fn complete_single_message(
         // process Final. Preserve that effect if local publication fails.
         let publication = (|| {
             if outputs.entries.len() != 1 {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::SingleMessageResultCount,
                 )));
             }
@@ -156,13 +156,13 @@ pub(super) fn complete_single_message(
             } else {
                 output.tag.as_slice()
             };
-            let length = data.len().checked_add(tag.len()).ok_or(Error::Rejected(
+            let length = data.len().checked_add(tag.len()).ok_or(Error::rejected(
                 crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::MessageResultLengthOverflow,
                 ),
             ))?;
             if length > bytes.capacity() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::MessageResultExceedsAdmittedCapacity,
                 )));
             }
@@ -342,7 +342,7 @@ impl AeadMessageOperation {
                     function: name,
                     code: rv as u64,
                     required: usize::try_from(*frame.length).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::AeadMessages(
+                        Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadNativeLengthWidth,
                         ))
                     })?,
@@ -354,7 +354,7 @@ impl AeadMessageOperation {
                         .bytes
                         .capacity()
                         .checked_sub(frame.used)
-                        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadRetainedOutputRange,
                         )))?,
                 };
@@ -399,7 +399,7 @@ impl AeadMessageOperation {
                         | AeadStep::StreamUpdate(index)
                         | AeadStep::StreamLast(index) => index,
                         _ => {
-                            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                                 crate::AeadMessagesRejection::AeadStreamRefusalPhase,
                             )))
                         }
@@ -459,7 +459,7 @@ impl AeadMessageOperation {
                         || expected_tag
                             .is_some_and(|expected| tag.as_slice() != expected.as_slice())
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadMessageInitInputBytesMutation,
                         )));
                     }
@@ -498,7 +498,7 @@ impl AeadMessageOperation {
                 if accepted.is_some_and(|bytes| bytes != frame.used as u128)
                     || self.kind == CipherKind::Ccm && frame.used != frame.expected
                 {
-                    Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherResultLengthOutsideMechanismContract,
                     )))
                 } else { Ok(()) }

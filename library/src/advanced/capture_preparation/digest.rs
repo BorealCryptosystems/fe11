@@ -60,13 +60,13 @@ pub(super) fn prepare<'a>(
         let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
         operation.check_authentication(&session.entry)?;
         if operation.capture_owner().is_some() {
-            return Err(Error::Busy(crate::BusyReason::CheckpointCapture(
+            return Err(Error::busy(crate::BusyReason::CheckpointCapture(
                 crate::CheckpointCaptureBusy::StateCaptureActive,
             )));
         }
@@ -81,7 +81,7 @@ pub(super) fn prepare<'a>(
             source.step,
             Step::Single | Step::Update(_) | Step::Final | Step::OutputRequired { .. }
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::DigestNotCapturable,
             )));
         }
@@ -106,7 +106,7 @@ pub(super) fn prepare<'a>(
                 io,
             }) => {
                 if frame.parts.len() != source.frame.parts.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestSnapshotShapeChanged,
                     )));
                 }
@@ -117,7 +117,7 @@ pub(super) fn prepare<'a>(
                     (Some(target), Some(original)) => target.fill_before_dispatch(original)?,
                     (None, None) => {}
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::DigestSnapshotOidShapeChanged,
                         )))
                     }
@@ -128,7 +128,7 @@ pub(super) fn prepare<'a>(
                     (Some(target), Some(original)) => target.copy_snapshot_from(original)?,
                     (None, None) => {}
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                             crate::OperationOwnershipRejection::ValidationSnapshotShapeChanged,
                         )))
                     }
@@ -164,7 +164,7 @@ pub(super) fn prepare<'a>(
                 shape_credit,
             }) => {
                 if shape.count != source.frame.parts.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestSnapshotShapeChanged,
                     )));
                 }
@@ -201,7 +201,7 @@ pub(super) fn prepare<'a>(
                                 .checked_mul(std::mem::size_of::<usize>())
                                 .and_then(|size| n.checked_add(size))
                         })
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                         )))?;
                     if actual > shape.required {
@@ -246,7 +246,7 @@ pub(super) fn prepare<'a>(
                 let shape_bytes =
                     count
                         .checked_mul(std::mem::size_of::<usize>())
-                        .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                        .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                             crate::CheckpointCaptureRejection::SnapshotShapeAccounting,
                         )))?;
                 let validation_maximum = operation
@@ -269,7 +269,7 @@ pub(super) fn prepare<'a>(
                     .try_fold(fixed, |total, part| {
                         total
                             .checked_add(part.as_slice().len())
-                            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                             )))
                     })?
@@ -285,7 +285,7 @@ pub(super) fn prepare<'a>(
                     .and_then(|total| total.checked_add(StateIo::allocation_bytes()))
                     .and_then(|total| total.checked_add(shape_bytes))
                     .and_then(|total| total.checked_add(temporary_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                     )))?;
                 let shape = Shape {
@@ -327,21 +327,21 @@ pub(super) fn prepare<'a>(
                         };
                         let mut lengths = Vec::new();
                         lengths.try_reserve_exact(shape.count).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                            Error::rejected(crate::RejectionReason::CheckpointCapture(
                                 crate::CheckpointCaptureRejection::SnapshotShapeAllocation,
                             ))
                         })?;
                         let actual_shape = lengths
                             .capacity()
                             .checked_mul(std::mem::size_of::<usize>())
-                            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                                 crate::CheckpointCaptureRejection::SnapshotShapeAccounting,
                             )))?;
                         let actual = shape
                             .required
                             .checked_sub(shape_bytes)
                             .and_then(|base| base.checked_add(actual_shape))
-                            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                                 crate::CheckpointCaptureRejection::SnapshotStorageAccounting,
                             )))?;
                         if actual > required {

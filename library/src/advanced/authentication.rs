@@ -17,11 +17,12 @@ impl AdvancedSession {
     /// This snapshot does not reserve the phase after return or
     /// assert that the active key requires or accepts contextual authentication.
     pub fn next_native_function(&self, ticket: &OperationTicket) -> Result<Option<&'static str>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         if !Arc::ptr_eq(&ticket.owner, &self.session.inner)
             || ticket.uid != self.session.uid
             || ticket.id == 0
         {
-            return Err(Error::Rejected(crate::RejectionReason::Authentication(
+            return Err(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
             )));
         }
@@ -29,7 +30,7 @@ impl AdvancedSession {
         let operation = access.operations.get_ticket(self.session.uid, ticket.id)?;
         let operation = operation.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
@@ -85,6 +86,7 @@ impl AdvancedSession {
         pin: impl Into<crate::PinRequest>,
         user_name: Vec<u8>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.authenticate_context(
             ticket,
             crate::ContextAuthentication::login_user(pin, user_name),
@@ -133,6 +135,7 @@ impl Session {
         &self,
         authentication: crate::ContextAuthentication,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.check_synchronous_dispatch()?;
         let mut request = Some(authentication);
         let progress = crate::session::AdmissionProgress::default();
@@ -156,7 +159,7 @@ impl Session {
             &mut request,
             &mut storage,
         )?
-        .ok_or(Error::Rejected(crate::RejectionReason::Authentication(
+        .ok_or(Error::rejected(crate::RejectionReason::Authentication(
             crate::AuthenticationRejection::MissingContextualAuthentication,
         )))?;
         call.perform(self)
@@ -169,6 +172,7 @@ impl Session {
         ticket: &OperationTicket,
         authentication: crate::ContextAuthentication,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let completed = self.authenticate_context_with_budget(
             ticket,
             authentication,
@@ -189,7 +193,7 @@ impl Session {
         let prepared_authentication;
         let mut authentication = Some(authentication);
         if !Arc::ptr_eq(&ticket.owner, &self.inner) || ticket.uid != self.uid || ticket.id == 0 {
-            return Err(Error::Rejected(crate::RejectionReason::Authentication(
+            return Err(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
             )));
         }
@@ -206,7 +210,7 @@ impl Session {
                     .check_context_siblings(&self.entry, ticket.id)?;
                 let operation = cell.lock().map_err(|_| Error::Poisoned)?;
                 if operation.id != ticket.id {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     )));
                 }
@@ -221,7 +225,7 @@ impl Session {
             },
             |stamp| {
                 if !self.entry.advanced_progress.contains(ticket.id) {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     )));
                 }
@@ -236,7 +240,7 @@ impl Session {
             &mut authentication,
             &mut storage,
         )?;
-        let mut prepared_authentication = prepared_authentication.ok_or(Error::Rejected(
+        let mut prepared_authentication = prepared_authentication.ok_or(Error::rejected(
             crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::MissingContextualAuthentication,
             ),
@@ -271,7 +275,7 @@ impl Operation {
             || self.continuation_status.is_frozen()
             || self.cancellation.is_withdrawn()
         {
-            return Err(Error::Busy(crate::BusyReason::Authentication(
+            return Err(Error::busy(crate::BusyReason::Authentication(
                 crate::AuthenticationBusy::OperationControlInProgress,
             )));
         }
@@ -285,12 +289,12 @@ impl Operation {
         if matches!(&self.body, OperationBody::Digest(_))
             || matches!(&self.body, OperationBody::Cipher(body) if !body.has_context_key())
         {
-            return Err(Error::Rejected(crate::RejectionReason::Authentication(
+            return Err(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::AmbiguousContextKey,
             )));
         }
         if self.active_categories() == 0 || self.body.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::Authentication(
+            return Err(Error::rejected(crate::RejectionReason::Authentication(
                 crate::AuthenticationRejection::ContextAuthenticationRequiresInitializedOperation,
             )));
         }

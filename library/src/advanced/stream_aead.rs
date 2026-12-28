@@ -143,11 +143,12 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let first =
             messages
                 .first()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::EmptyStreamAeadSequence,
                 )))?;
         let kind = CipherKind::from_stream(first.nonce.algorithm());
@@ -171,11 +172,12 @@ impl AdvancedSession {
         route: MessageRoute,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let first =
             messages
                 .first()
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::EmptyStreamAeadSequence,
                 )))?;
         let kind = CipherKind::from_stream(first.nonce.algorithm());
@@ -188,3 +190,9 @@ impl AdvancedSession {
         )
     }
 }
+
+crate::owners::delivers!(StreamAeadCiphertexts, 0);
+crate::owners::identify_by!(StreamAeadCiphertexts, 0);
+
+crate::owners::delivers!(StreamAeadPlaintexts, 0);
+crate::owners::identify_by!(StreamAeadPlaintexts, 0);

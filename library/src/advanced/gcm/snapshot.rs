@@ -61,7 +61,7 @@ impl AeadMessageOperation {
                 AeadStep::Init | AeadStep::Done | AeadStep::Failed
             )
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageNotCapturable,
             )));
         }
@@ -69,12 +69,12 @@ impl AeadMessageOperation {
         let outputs = &self
             .outputs
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
             )))?
             .entries;
         if self.frames.is_empty() || self.frames.len() != outputs.len() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )));
         }
@@ -88,7 +88,7 @@ impl AeadMessageOperation {
         let results = outputs
             .len()
             .checked_mul(size_of::<Output>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadResultMetadataOverflow,
             )))?;
         let mut lengths = 0usize;
@@ -108,20 +108,20 @@ impl AeadMessageOperation {
                     .inputs
                     .len()
                     .checked_mul(size_of::<Buffer>())
-                    .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadInputMetadataOverflow,
                     )))?,
                 frame.origin.retained_bytes(),
             ])?;
             parts = parts
                 .checked_add(frame.inputs.len())
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSnapshotAccounting,
                 )))?;
             lengths = lengths
                 .checked_add(frame.inputs.len())
                 .and_then(|n| n.checked_add(frame.layout.lengths().len()))
-                .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSnapshotAccounting,
                 )))?;
             buffers = storage_sum(&[
@@ -153,12 +153,12 @@ impl AeadMessageOperation {
                 ..
             } => {
                 let InitReference::Message(index) = prepared_message else {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadStreamInitCapturePending,
                     )));
                 };
                 if *index >= self.frames.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadSnapshotInitIndex,
                     )));
                 }
@@ -175,7 +175,7 @@ impl AeadMessageOperation {
             .frames
             .len()
             .checked_mul(size_of::<Description>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotAccounting,
             )))?;
         let total = storage_sum(&[
@@ -203,7 +203,7 @@ impl AeadMessageOperation {
         let outputs = &self
             .outputs
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
             )))?
             .entries;
@@ -211,7 +211,7 @@ impl AeadMessageOperation {
             || !metadata.descriptions.is_empty()
             || metadata.descriptions.capacity() < self.frames.len()
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )));
         }
@@ -296,7 +296,7 @@ impl Shape {
             || requests.kind() != self.kind
             || requests.decrypt() != self.decrypt
         {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )));
         }
@@ -342,7 +342,7 @@ impl Shape {
 impl PreparedSnapshot {
     pub(super) fn fill_request(mut self, requests: &Requests<'_>) -> Result<PreparedAead> {
         if requests.len() != self.shape.rows {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )));
         }
@@ -350,7 +350,7 @@ impl PreparedSnapshot {
             .body
             .outputs
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
             )))?
             .entries;
@@ -361,7 +361,7 @@ impl PreparedSnapshot {
             if let Some(tag) = request.tag {
                 copy_request(&mut output.tag, tag)?;
                 copy_request(
-                    frame.expected_tag.as_mut().ok_or(Error::Rejected(
+                    frame.expected_tag.as_mut().ok_or(Error::rejected(
                         crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                         ),
@@ -372,7 +372,7 @@ impl PreparedSnapshot {
             if self.shape.route == MessageRoute::Single {
                 let mut offset = 0usize;
                 for part in request.parts {
-                    let end = offset.checked_add(part.len()).ok_or(Error::Rejected(
+                    let end = offset.checked_add(part.len()).ok_or(Error::rejected(
                         crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadStorageOverflow,
                         ),
@@ -380,20 +380,20 @@ impl PreparedSnapshot {
                     frame.inputs[0]
                         .as_mut()
                         .get_mut(offset..end)
-                        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                         )))?
                         .copy_from_slice(part);
                     offset = end;
                 }
                 if offset != frame.inputs[0].as_slice().len() {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                     )));
                 }
             } else if !request.parts.is_empty() {
                 if frame.inputs.len() != request.parts.len() {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                     )));
                 }
@@ -417,7 +417,7 @@ impl PreparedSnapshot {
         entry: &SessionEntry,
     ) -> Result<AeadMessageOperation> {
         if self.shape != source.snapshot_shape(entry)? {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )));
         }
@@ -430,7 +430,7 @@ impl PreparedSnapshot {
         let originals = &source
             .outputs
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
             )))?
             .entries;
@@ -442,7 +442,7 @@ impl PreparedSnapshot {
         }
         for (target, original) in self.body.frames.iter_mut().zip(&source.frames) {
             if target.inputs.len() != original.inputs.len() {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                 )));
             }
@@ -454,7 +454,7 @@ impl PreparedSnapshot {
                 (Some(to), Some(from)) => continuation::copy(to, from)?,
                 (None, None) => {}
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadSnapshotTagShapeChanged,
                     )))
                 }
@@ -482,11 +482,11 @@ impl PreparedSnapshot {
         ) = (&source.init, &mut self.body.init)
         {
             let InitReference::Message(index) = prior_index else {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadStreamInitCapturePending,
                 )));
             };
-            let frame = self.body.frames.get(*index).ok_or(Error::Rejected(
+            let frame = self.body.frames.get(*index).ok_or(Error::rejected(
                 crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadSnapshotInitIndex,
                 ),
@@ -506,7 +506,7 @@ impl PreparedSnapshot {
 fn reserve<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AeadMessages(
+        Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadSnapshotAllocation,
         ))
     })?;
@@ -514,7 +514,7 @@ fn reserve<T>(count: usize) -> Result<Vec<T>> {
 }
 fn copy_request(destination: &mut Buffer, source: &[u8]) -> Result<()> {
     if destination.as_slice().len() != source.len() {
-        return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+        return Err(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
         )));
     }
@@ -524,7 +524,7 @@ fn copy_request(destination: &mut Buffer, source: &[u8]) -> Result<()> {
 fn bytes<T>(count: usize) -> Result<usize> {
     count
         .checked_mul(size_of::<T>())
-        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
             crate::AeadMessagesRejection::AeadSnapshotAccounting,
         )))
 }
@@ -559,7 +559,7 @@ impl Shape {
     pub(in crate::advanced) fn allocate(self, metadata: Metadata) -> Result<Storage> {
         metadata.layout.complete()?;
         if metadata.descriptions.len() != self.rows || metadata.layout.len() != self.rows {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
             )));
         }
@@ -669,7 +669,7 @@ impl StorageMetadata {
         match &mut self.retention {
             Retention::Captured { owner, .. } => {
                 owner.merge(prepaid.split(actual.checked_sub(base).ok_or(
-                    Error::Rejected(crate::RejectionReason::AeadMessages(
+                    Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadSnapshotAccounting,
                     )),
                 )?)?)?
@@ -682,7 +682,7 @@ impl StorageMetadata {
                 };
             }
             Retention::Admitted { .. } => {
-                return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                     crate::AeadMessagesRejection::AeadStorageAlreadyBound,
                 )))
             }
@@ -699,7 +699,7 @@ impl StorageMetadata {
         drop(descriptions);
         match retention {
             Retention::Captured { owner, .. } | Retention::Admitted { owner, .. } => Ok(owner),
-            Retention::Record => Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            Retention::Record => Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadStorageNotBound,
             ))),
         }
@@ -727,7 +727,7 @@ impl Storage {
             .owner
             .checked_sub(bytes::<Frame>(self.shape.rows)?)
             .and_then(|n| n.checked_sub(self.shape.parts.checked_mul(size_of::<Buffer>())?))
-            .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadSnapshotAccounting,
             )))?;
         total = storage_sum(&[total, bytes::<Frame>(self.frames.capacity())?])?;
@@ -830,7 +830,7 @@ impl Storage {
                 let first =
                     frames
                         .first()
-                        .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                        .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                             crate::AeadMessagesRejection::AeadSnapshotShapeChanged,
                         )))?;
                 let params = Box::new(NativeParameters::new(

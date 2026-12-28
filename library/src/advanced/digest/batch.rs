@@ -21,13 +21,13 @@ pub(crate) fn execute<'a>(
 ) -> Result<ExtensionResult> {
     let request = request.into();
     if session.entry.mode != crate::AdvancedSessionMode::Synchronous {
-        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::ExtensionDigestAsynchronousModeUnavailable,
         )));
     }
     // Digest has no authentication key role. Do not silently ignore an operand.
     if authentication.is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::DigestHasNoContextAuthenticationRole,
         )));
     }
@@ -45,7 +45,7 @@ pub(crate) fn execute<'a>(
             output_capacity,
         } => (parts, crate::MessageRoute::Multipart, output_capacity),
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::ExtensionDigestFacadeRoute,
             )))
         }
@@ -77,7 +77,7 @@ pub(crate) fn execute<'a>(
         &mut root.polling,
     ) {
         Ok(OperationProgress::ExtensionDigest(result)) => Ok(result),
-        Ok(_) => Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        Ok(_) => Err(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::ExtensionDigestFacadeIncomplete,
         ))),
         Err(error) => Err(error),
@@ -138,17 +138,17 @@ fn retain_on_error<T>(
         let parked = (|| -> Result<()> {
             let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != ticket.id {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::StaleDigestFacadeTicket,
                 )));
             }
             let OperationBody::Digest(body) = &mut operation.body else {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestFacadeOwnerChanged,
                 )));
             };
             if body.observer != super::Observer::Ticket {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestFacadeObserverChanged,
                 )));
             }

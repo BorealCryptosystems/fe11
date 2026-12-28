@@ -12,10 +12,10 @@ fn variants_preserve_category_and_payload() {
     for value in cases {
         let category: BusyReason = value.into();
         assert!(matches!(category, BusyReason::SignatureContinuation(actual) if actual == value));
-        let error = Error::Busy(category);
+        let error = Error::Busy(category, fe11::ResourceRefusal::unavailable());
         assert_eq!(error.clone(), error);
         assert!(
-            matches!(&error, Error::Busy(BusyReason::SignatureContinuation(actual)) if *actual == value)
+            matches!(&error, Error::Busy(BusyReason::SignatureContinuation(actual), _) if *actual == value)
         );
         assert!(!value.to_string().is_empty());
         assert!(!category.to_string().is_empty());

@@ -42,17 +42,17 @@ pub(super) fn list<T: Copy + Default>(
         frame.retain_if_pending(rv, native);
         check_discovery(native, rv, name)?;
         if frame.count == CK_UNAVAILABLE_INFORMATION {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::UnavailableDiscoveryCount,
             )));
         }
         let n = usize::try_from(frame.count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::DiscoveryLengthConversion,
             ))
         })?;
         if n > limit {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::DiscoveryItemBudgetAfterSizing,
             )));
         }
@@ -64,11 +64,11 @@ pub(super) fn list<T: Copy + Default>(
         }
         n.checked_mul(std::mem::size_of::<T>())
             .filter(|bytes| *bytes <= isize::MAX as usize)
-            .ok_or(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::DiscoveryAllocationRepresentation,
             )))?;
         frame.values.try_reserve_exact(n).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::DiscoveryAllocation,
             ))
         })?;
@@ -88,7 +88,7 @@ pub(super) fn list<T: Copy + Default>(
         frame.values.truncate(final_n);
         return Ok(std::mem::take(&mut frame.values));
     }
-    Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+    Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
         crate::ModuleLifecycleRejection::DiscoveryAttemptBudgetExhausted,
     )))
 }
@@ -103,19 +103,19 @@ pub(crate) fn discover_selected(
         DiscoverySelection::Deferred => Vec::new(),
         DiscoverySelection::Slots(selected) => {
             if selected.len() > limits.slots {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::SelectedSlotBudget,
                 )));
             }
             let mut slots = Vec::new();
             slots.try_reserve_exact(selected.len()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::SelectedSlotAllocation,
                 ))
             })?;
             for selected in selected {
                 slots.push(CK_SLOT_ID::try_from(*selected).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::SlotIdentifierConversion,
                     ))
                 })?);
@@ -139,20 +139,20 @@ pub(crate) fn discover_selected(
     };
     for (index, slot) in slots.iter().enumerate() {
         if slots[..index].contains(slot) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::DuplicateSlot,
             )));
         }
     }
     let mut out = Vec::new();
     out.try_reserve_exact(slots.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+        Error::rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::DiscoverySnapshotAllocation,
         ))
     })?;
     let mut failures = Vec::new();
     failures.try_reserve_exact(slots.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+        Error::rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::DiscoveryFailureAllocation,
         ))
     })?;

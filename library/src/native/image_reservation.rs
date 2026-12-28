@@ -78,17 +78,17 @@ impl<'a> Reservation<'a> {
             return Ok(());
         }
         self.owned.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ImageReservationAllocation,
             ))
         })?;
         self.borrowed.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ImageReservationAllocation,
             ))
         })?;
         self.dispatch.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ImageDispatchAllocation,
             ))
         })?;
@@ -111,17 +111,17 @@ impl<'a> Reservation<'a> {
                     });
                     return Ok(());
                 }
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::SuccessorImageReservationMismatch,
                 )));
             }
             if image.finalizing {
-                return Err(Error::Busy(crate::BusyReason::NativeLoading(
+                return Err(Error::busy(crate::BusyReason::NativeLoading(
                     crate::NativeLoadingBusy::NativeImageFinalizing,
                 )));
             }
             if image.attempts != 0 {
-                return Err(Error::Busy(crate::BusyReason::NativeLoading(
+                return Err(Error::busy(crate::BusyReason::NativeLoading(
                     crate::NativeLoadingBusy::NativeImageInitializationAttemptActive,
                 )));
             }
@@ -130,22 +130,22 @@ impl<'a> Reservation<'a> {
                 uncertainty,
             } = &image.phase
             else {
-                return Err(Error::Busy(crate::BusyReason::NativeLoading(
+                return Err(Error::busy(crate::BusyReason::NativeLoading(
                     crate::NativeLoadingBusy::NativeImageInitializing,
                 )));
             };
-            let uncertainty = uncertainty.upgrade().ok_or(Error::Rejected(
+            let uncertainty = uncertainty.upgrade().ok_or(Error::rejected(
                 crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::NativeImageOwnerWithdrawn,
                 ),
             ))?;
             if uncertainty.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
             let dispatch = dispatch.clone();
-            image.attempts = image.attempts.checked_add(1).ok_or(Error::Rejected(
+            image.attempts = image.attempts.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::InitializationAttemptCountExhausted,
                 ),
@@ -162,7 +162,7 @@ impl<'a> Reservation<'a> {
                     &crate::admission_wait::current(),
                     &|| {
                         if uncertainty.is_uncertain() {
-                            Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                            Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                                 crate::ModuleLifecycleRejection::NativeStateUncertain,
                             )))
                         } else {
@@ -172,23 +172,23 @@ impl<'a> Reservation<'a> {
                 )?);
             }
             if uncertainty.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
         } else {
             if self.successor.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::SuccessorSelectsADifferentNativeImage,
                 )));
             }
-            let generation = images.next.checked_add(1).ok_or(Error::Rejected(
+            let generation = images.next.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ImageGenerationExhausted,
                 ),
             ))?;
             images.entries.try_reserve(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ImageReservationAllocation,
                 ))
             })?;
@@ -226,21 +226,21 @@ impl<'a> Reservation<'a> {
                 .entries
                 .get(&lease.address)
                 .filter(|image| image.generation == lease.generation)
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeLoading(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ImageInitializationGenerationChanged,
                 )))?;
             let Phase::Active { uncertainty, .. } = &image.phase else {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::NativeImageNotInitialized,
                 )));
             };
-            let uncertainty = uncertainty.upgrade().ok_or(Error::Rejected(
+            let uncertainty = uncertainty.upgrade().ok_or(Error::rejected(
                 crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::NativeImageOwnerWithdrawn,
                 ),
             ))?;
             if uncertainty.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
@@ -255,7 +255,7 @@ impl<'a> Reservation<'a> {
     ) -> Result<Vec<Lease>> {
         if self.borrowed_owner() {
             self.uncertain.set(true);
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::CompetingInitializerCannotOwnFinalize,
             )));
         }
@@ -269,7 +269,7 @@ impl<'a> Reservation<'a> {
             })
         }) {
             self.uncertain.set(true);
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ImageInitializationGenerationChanged,
             )));
         }
@@ -317,11 +317,11 @@ pub(super) fn reserve_finalize(leases: &[Lease]) -> Result<()> {
             .entries
             .get(&lease.address)
             .filter(|image| image.generation == lease.generation)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleIdentityReservationAbsent,
             )))?;
         if image.attempts != 0 {
-            return Err(Error::Busy(crate::BusyReason::NativeLoading(
+            return Err(Error::busy(crate::BusyReason::NativeLoading(
                 crate::NativeLoadingBusy::NativeInitializationAttemptActive,
             )));
         }
@@ -352,7 +352,7 @@ pub(super) fn finalization_refused(leases: &[Lease]) -> Result<()> {
             .get(&lease.address)
             .is_some_and(|image| image.generation == lease.generation)
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::ModuleIdentityReservationAbsent,
             )));
         }
@@ -474,13 +474,13 @@ pub(crate) struct Successor {
 
 pub(super) fn reserve_successor(previous: &[Lease]) -> Result<Successor> {
     if previous.is_empty() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::SuccessorImageIdentityAbsent,
         )));
     }
     let mut leases = Vec::new();
     leases.try_reserve_exact(previous.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::SuccessorReservationAllocation,
         ))
     })?;
@@ -491,19 +491,19 @@ pub(super) fn reserve_successor(previous: &[Lease]) -> Result<Successor> {
     for lease in previous {
         if let Some(image) = images.entries.get(&lease.address) {
             if image.generation != lease.generation || image.attempts != 0 {
-                return Err(Error::Busy(crate::BusyReason::NativeLoading(
+                return Err(Error::busy(crate::BusyReason::NativeLoading(
                     crate::NativeLoadingBusy::DifferentNativeGenerationOrInitializerActive,
                 )));
             }
         }
     }
-    let generation = images.next.checked_add(1).ok_or(Error::Rejected(
+    let generation = images.next.checked_add(1).ok_or(Error::rejected(
         crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ImageGenerationExhausted,
         ),
     ))?;
     images.entries.try_reserve(previous.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::SuccessorRegistryAllocation,
         ))
     })?;

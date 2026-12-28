@@ -2,7 +2,8 @@
 
 The suite exercises Fe11 through its public Rust API. Local contracts run without
 a PKCS#11 module; native cases use real SoftHSM modules and disposable tokens.
-Rust 1.81 is the minimum compiler and Rust 1.100 is the second validation target.
+Builds cover Rust 1.87 (minimum), 1.100 and 1.101 on Linux GNU and Windows MSVC
+x86_64. The Linux SoftHSM matrix uses 1.87 and 1.100.
 
 Native cases run in separate processes, one parameter tuple per process. Token
 provisioning completes in a separate process before a case starts. The runner
@@ -142,3 +143,26 @@ CI, whether an individual invocation succeeds or fails. Raw results are retained
 This classification applies to the recorded recipe and domains; it does not
 establish ECDH conformance. The [validation policy](https://github.com/BorealCryptosystems/fe11/blob/v0.1.1/VALIDATION.md)
 documents the domain calculation and the evidence needed to qualify them again.
+
+## Explicit token contracts
+
+The Linux 1.101 job uses the packaged `local` harness with `--ignored --exact`
+and a fresh file-backed SoftHSM token for each named test. It checks nine
+owner scenarios, classical binding and context-specific login. A successful
+process with zero matching tests fails the job. The report lists the selected
+names, outcomes, checkout, binary and package hashes and cleanup results.
+
+- `FE11_OWNER_MODULE` and `FE11_OWNER_MODULE_SHA256` select the module path
+  and its expected hexadecimal SHA-256. `FE11_OWNER_LABEL` selects one token.
+- `FE11_BINDING_ENGINE` and `FE11_BINDING_ENGINE_SHA256` select the verifier
+  and its expected hexadecimal SHA-256. Supply `FE11_BINDING_USER_PIN` only
+  in the isolated child environment. Use a temporary credential and suppress
+  process dumps, tracing and environment logging.
+- `FE11_DISPOSABLE_TOKEN=yes` authorizes the contextual test to use one
+  intentionally incorrect PIN. Set it only on a new disposable test token
+  provisioned with a hexadecimal USER PIN. Avoid unfiltered ignored-test runs.
+
+Run `key_binding::pqc::signature_profiles` separately on a compatible isolated
+token with ML-DSA-44, SLH-DSA-SHA2-128f, SHA-256 prehash and combined
+mechanisms. It creates session keys and checks empty and nonempty contexts.
+The SoftHSM matrix provides no result for this independent profile.

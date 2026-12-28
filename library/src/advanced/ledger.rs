@@ -147,19 +147,23 @@ impl Ledger {
         for owner in owners.iter() {
             let operation = owner.operation.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != owner.operation.ticket() || !owner.identity.matches(entry) {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
             if operation.execution_incomplete() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::NativeOperationCallPending,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::NativeOperationCallPending,
+                    )));
             }
             if publishes_handles && !operation.permits_search_between_calls() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::AdvancedOperation,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::AdvancedOperation,
+                    )));
             }
         }
         Ok(())
@@ -180,18 +184,22 @@ impl Ledger {
         for owner in owners.iter() {
             let operation = owner.operation.lock().map_err(|_| Error::Poisoned)?;
             if operation.execution_incomplete() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::NativeOperationCallPending,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::NativeOperationCallPending,
+                    )));
             }
             if operation.classic_category() == Some(category)
                 || operation.active_categories() & category != 0
             {
                 matching = Some(owner.operation.clone());
             } else if !operation.permits_search_between_calls() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::AdvancedOperation,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::AdvancedOperation,
+                    )));
             }
         }
         Ok(matching)
@@ -205,7 +213,7 @@ impl Ledger {
             .lock()
             .map_err(|_| Error::Poisoned)?
             .get(&entry.credit.uid())
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationAbsent,
             )))?
             .snapshot()
@@ -292,7 +300,7 @@ impl Ledger {
             Err(_) => return Err(Error::Poisoned),
         };
         if operation.id != ticket {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
@@ -339,7 +347,7 @@ impl Ledger {
                 .filter(|r| r.identity.stranded_in(domain))
                 .count();
             owners.try_reserve_exact(count).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::RecoverySnapshotAllocation,
                 ))
             })?;
@@ -349,7 +357,7 @@ impl Ledger {
             {
                 if owner.identity.stranded_in(domain) {
                     if owner.identity.uid() != uid {
-                        return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                        return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                             crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                         )));
                     }
@@ -423,7 +431,7 @@ impl Ledger {
     ) -> Result<(u64, Arc<OperationCell>)> {
         // This route never falls back to allocating under possession.
         if prepared.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::PreparedOperationStorageAbsent,
             )));
         }
@@ -440,7 +448,7 @@ impl Ledger {
         prepared: &mut Option<PreparedOperation>,
         commit: impl FnOnce(&mut Operation),
     ) -> Result<(u64, Arc<OperationCell>)> {
-        let candidate = operation.as_ref().ok_or(Error::Rejected(
+        let candidate = operation.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationCandidateAbsent,
             ),
@@ -450,14 +458,14 @@ impl Ledger {
         }
         let uid = entry.credit.uid();
         if !candidate._token.identity().matches(entry) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOperationLeaseIdentity,
             )));
         }
         let identity = candidate._token.identity().clone();
         let occupied = entry.advanced_operation.load(Ordering::Acquire) != 0;
         if occupied {
-            let category = candidate.classic_category().ok_or(Error::Busy(
+            let category = candidate.classic_category().ok_or(Error::busy(
                 crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 ),
@@ -466,7 +474,7 @@ impl Ledger {
                 self.check_key_dispatch(entry, None)?;
             }
             if self.init_target(entry, category)?.is_some() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 )));
             }
@@ -474,14 +482,14 @@ impl Ledger {
         let mut slots = self.slots.lock().map_err(|_| Error::Poisoned)?;
         if let Some(group) = slots.get_mut(&uid) {
             if !occupied {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::FinalizationOperationPopulation,
                 )));
             }
             group.reserve_member()?;
         } else {
             slots.try_reserve(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationOwnership(
+                Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::OperationRegistryAllocation,
                 ))
             })?;
@@ -491,7 +499,7 @@ impl Ledger {
             .next
             .load(Ordering::Acquire)
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationTicketExhausted,
             )))?;
         self.next.store(id, Ordering::Release);
@@ -507,7 +515,7 @@ impl Ledger {
         commit(&mut operation);
         let operation = match prepared.take() {
             Some(prepared) => prepared.finish(operation),
-            None => OperationCell::ready(operation),
+            None => OperationCell::ready(operation, &self.budget.index),
         };
         let registered = RegisteredOperation {
             identity,
@@ -534,7 +542,7 @@ impl Ledger {
             .next
             .load(Ordering::Acquire)
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationTicketExhausted,
             )))?;
         self.next.store(id, Ordering::Release);
@@ -548,7 +556,7 @@ impl Ledger {
             .and_then(SessionOwners::only)
             .filter(|registered| registered.identity.uid() == uid)
             .map(|registered| registered.operation.clone())
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationAbsent,
             )))
     }
@@ -578,14 +586,14 @@ impl Ledger {
         let group =
             slots
                 .get(&uid)
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::OperationAbsent,
                 )))?;
         let selected = group
             .iter()
             .find(|owner| owner.identity.uid() == uid && owner.operation.ticket() == ticket)
             .map(|owner| owner.operation.clone());
-        selected.ok_or(Error::Rejected(stale))
+        selected.ok_or(Error::rejected(stale))
     }
 
     /// Called under the token writer, which excludes native dispatch and owner
@@ -599,19 +607,19 @@ impl Ledger {
         for owner in owners.iter() {
             let operation = owner.operation.try_lock().map_err(|error| match error {
                 std::sync::TryLockError::WouldBlock => {
-                    Error::Busy(crate::BusyReason::OperationOwnership(
+                    Error::busy(crate::BusyReason::OperationOwnership(
                         crate::OperationOwnershipBusy::OperationObservationInProgress,
                     ))
                 }
                 std::sync::TryLockError::Poisoned(_) => Error::Poisoned,
             })?;
             if operation.id != owner.operation.ticket() || !owner.identity.matches(entry) {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
             if operation.execution_incomplete() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::NativeOperationCallPending,
                 )));
             }
@@ -695,7 +703,7 @@ impl Ledger {
                     .enumerate()
                     .find(|(_, owner)| Arc::ptr_eq(identity, &owner.identity))
                     .map(|(index, owner)| (index, owner.operation.ticket()))
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     )))?;
                 entry
@@ -755,7 +763,7 @@ impl Ledger {
             for entry in entries {
                 let occupied = entry.advanced_operation.load(Ordering::Acquire) != 0;
                 if occupied != slots.contains_key(&entry.credit.uid()) {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FinalizationOperationPopulation,
                     )));
                 }
@@ -764,7 +772,7 @@ impl Ledger {
             owners
                 .try_reserve_exact(slots.values().flat_map(SessionOwners::retained).count())
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FinalizationOperationSnapshot,
                     ))
                 })?;
@@ -777,7 +785,7 @@ impl Ledger {
                         .iter()
                         .any(|e| e.credit.uid() == uid && owner.identity.matches(e))
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FinalizationOperationIdentity,
                     )));
                 }
@@ -789,21 +797,25 @@ impl Ledger {
         for owner in &owners {
             let operation = owner.operation.try_lock().map_err(|error| match error {
                 std::sync::TryLockError::WouldBlock => {
-                    Error::Busy(crate::BusyReason::OperationOwnership(
-                        crate::OperationOwnershipBusy::AdvancedFinalizationActivity,
-                    ))
+                    owner
+                        .operation
+                        .conflict(crate::BusyReason::OperationOwnership(
+                            crate::OperationOwnershipBusy::AdvancedFinalizationActivity,
+                        ))
                 }
                 std::sync::TryLockError::Poisoned(_) => Error::Poisoned,
             })?;
             if operation.id == 0 || operation.id != owner.operation.ticket() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::FinalizationOperationTicket,
                 )));
             }
             if operation.execution_incomplete() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::AdvancedNativeCompletionUnproven,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::AdvancedNativeCompletionUnproven,
+                    )));
             }
         }
         Ok(())
@@ -819,7 +831,7 @@ impl Ledger {
             owners
                 .try_reserve_exact(slots.values().flat_map(SessionOwners::retained).count())
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::RetirementOwnerSnapshot,
                     ))
                 })?;
@@ -833,21 +845,27 @@ impl Ledger {
         for owner in &owners {
             let operation = owner.operation.try_lock().map_err(|error| match error {
                 std::sync::TryLockError::WouldBlock => {
-                    Error::Busy(crate::BusyReason::OperationOwnership(
-                        crate::OperationOwnershipBusy::AdvancedRetirementActivity,
-                    ))
+                    owner
+                        .operation
+                        .conflict(crate::BusyReason::OperationOwnership(
+                            crate::OperationOwnershipBusy::AdvancedRetirementActivity,
+                        ))
                 }
                 std::sync::TryLockError::Poisoned(_) => Error::Poisoned,
             })?;
             if !owner.identity.retired_binding() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::LiveAdvancedTokenBinding,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::LiveAdvancedTokenBinding,
+                    )));
             }
             if operation.execution_incomplete() {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::AdvancedNativeCompletionUnproven,
-                )));
+                return Err(owner
+                    .operation
+                    .conflict(crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::AdvancedNativeCompletionUnproven,
+                    )));
             }
             operation._token.retire_admission()?;
         }
@@ -873,7 +891,7 @@ impl Ledger {
                         .iter()
                         .any(|e| e.credit.uid() == uid && owner.identity.matches(e))
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FinalizationOperationIdentity,
                     )));
                 }

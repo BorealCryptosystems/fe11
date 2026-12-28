@@ -72,7 +72,7 @@ impl<'a> SavedRecord<'a> {
     ) -> Result<Self> {
         let (kind, mut r) = super::decode_with(bytes, limits, observer)?;
         if kind != Kind::Saved {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::SavedRecordKind,
             )));
         }
@@ -107,7 +107,7 @@ impl<'a> SavedRecord<'a> {
         observer: super::GraphObserver<'a>,
     ) -> Result<[Option<Self>; 5]> {
         let invalid = || {
-            Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::SavedRecordKind,
             ))
         };

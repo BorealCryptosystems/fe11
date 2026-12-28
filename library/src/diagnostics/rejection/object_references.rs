@@ -166,6 +166,10 @@ pub enum ObjectReferencesRejection {
     ReferencePreparationAlreadyBound,
     /// Reference preparation already consumed. [Detection, owner and recovery](#cause-ReferencePreparationAlreadyConsumed).
     ReferencePreparationAlreadyConsumed,
+    /// This view cannot sign a binding challenge. [Detection, owner and recovery](#cause-BindingRouteInapplicable).
+    BindingRouteInapplicable,
+    /// A receipt identity is unavailable. [Detection, owner and recovery](#cause-BindingIdentityUnavailable).
+    BindingIdentityUnavailable,
     /// Reference preparation invalidated. [Detection, owner and recovery](#cause-ReferencePreparationInvalidated).
     ReferencePreparationInvalidated,
     /// Reference resource need absent. [Detection, owner and recovery](#cause-ReferenceResourceNeedAbsent).
@@ -210,15 +214,11 @@ pub enum ObjectReferencesRejection {
     SigningReferenceQuotaTransferred,
     /// Unselected reference content. [Detection, owner and recovery](#cause-UnselectedReferenceContent).
     UnselectedReferenceContent,
-
-
 }
 
 impl std::fmt::Display for ObjectReferencesRejection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-
-
             Self::CGetObjectSizeUnavailable => f.write_str("C_GetObjectSize unavailable"),
             Self::RsaObservedPublicationAbsent => f.write_str("RSA observed publication absent"),
             Self::RsaPrivateEvidenceAbsent => f.write_str("RSA private evidence absent"),
@@ -341,6 +341,8 @@ impl std::fmt::Display for ObjectReferencesRejection {
             Self::ReferencePreparationAlreadyConsumed => {
                 f.write_str("reference preparation already consumed")
             }
+            Self::BindingRouteInapplicable => f.write_str("key binding requires a signing view"),
+            Self::BindingIdentityUnavailable => f.write_str("key binding identity unavailable"),
             Self::ReferencePreparationInvalidated => {
                 f.write_str("reference preparation invalidated")
             }

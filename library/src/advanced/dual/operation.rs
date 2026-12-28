@@ -89,7 +89,7 @@ impl DualOperation {
         authentication: &[u8],
     ) -> Result<()> {
         if authentication.len() != self.authentication.selection().length() {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::TerminalDualAuthenticationWidth,
             )));
         }
@@ -110,7 +110,7 @@ impl DualOperation {
     ) -> Result<()> {
         use super::super::record::{Message, MessageState, Messages, NonceOrigin, Parameters};
         if self.pending || !self.valid && !terminal || self.step == DualStep::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualCheckpointUnavailable,
             )));
         }
@@ -124,7 +124,7 @@ impl DualOperation {
             DualStep::Done => (MessageState::Finished, parts.len()),
             _ => (MessageState::Engaged, parts.len()),
         };
-        let output = self.output.as_ref().ok_or(Error::Rejected(
+        let output = self.output.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOutputAbsent,
             ),
@@ -132,7 +132,7 @@ impl DualOperation {
         let result = if terminal && !self.valid {
             &[]
         } else {
-            output.as_slice().get(..self.used).ok_or(Error::Rejected(
+            output.as_slice().get(..self.used).ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualCheckpointOutputRange,
                 ),
@@ -205,7 +205,7 @@ impl DualOperation {
     ) -> Result<()> {
         let key =
             keys.encryption
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::RestorationEncryptionKeyRequired,
                 )))?;
         let lease = self.cipher_key.rebind_retained(
@@ -237,7 +237,7 @@ impl DualOperation {
             }
             (None, None) => {}
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::RestorationDualKeyRoles,
                 )))
             }
@@ -270,14 +270,14 @@ impl DualOperation {
         // Completed owned output remains evidence of that call, even if
         // the key or context was withdrawn before local publication.
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualNotComplete,
             )));
         }
         if !self.valid {
             return Ok(OperationProgress::Dual(DualResult::Invalid));
         }
-        let bytes = self.output.take().ok_or(Error::Rejected(
+        let bytes = self.output.take().ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualAlreadyPublished,
             ),
@@ -318,7 +318,7 @@ impl DualOperation {
             }
             (mode, Authentication::LegacyDigestSha256 | Authentication::LegacyHmacSha256) => {
                 let authentication = self.auth.as_slice().try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::LegacyDualAuthenticationWidth,
                     ))
                 })?;
@@ -339,7 +339,7 @@ impl DualOperation {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualAuthenticationResultRole,
                 )))
             }
@@ -390,7 +390,7 @@ impl DualOperation {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualNotActive,
                 )))
             }
@@ -436,7 +436,7 @@ impl DualOperation {
                 || !self.auth_mechanism.pParameter.is_null()
                 || self.auth_mechanism.ulParameterLen != 0
             {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualAuthenticationParameterIdentity,
                 )));
             }
@@ -554,7 +554,7 @@ impl DualOperation {
                 .take()
                 .expect("one terminal dual completion failure")
                 .bind(name)
-                .finish(Err(Error::Rejected(reason)));
+                .finish(Err(Error::rejected(reason)));
         }
         self.step = match self.step {
             DualStep::AuthInit => DualStep::CipherInit,
@@ -576,7 +576,7 @@ impl DualOperation {
             DualStep::Residual => DualStep::AuthFinal,
             DualStep::AuthFinal => DualStep::Done,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DuplicateDualCompletion,
                 )))
             }
@@ -626,7 +626,7 @@ impl DualOperation {
 
     pub(in crate::advanced) fn joined_capacity(&self) -> Result<Option<usize>> {
         if !self.pending {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOperationNotJoinable,
             )));
         }
@@ -635,12 +635,12 @@ impl DualOperation {
             Ok(Some(
                 self.output
                     .as_ref()
-                    .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::DualOutputAbsent,
                     )))?
                     .capacity()
                     .checked_sub(self.used)
-                    .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::DualOutputProgression,
                     )))?,
             ))
@@ -733,7 +733,7 @@ impl DualOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.step == DualStep::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualFailedExplicitCleanupRequired,
             )));
         }
@@ -749,7 +749,7 @@ impl DualOperation {
                 .native
                 .asynchronous
                 .and_then(|f| f.complete)
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                 )))?;
             self.name.fill(0);
@@ -787,7 +787,7 @@ impl DualOperation {
                             || self.completion.pValue != pointer
                             || rv == CKR_OK && self.completion.ulValue as u128 > capacity as u128
                         {
-                            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                             crate::CombinedOperationsRejection::DualAsynchronousOutputIdentity,
                         )));
                         }
@@ -829,7 +829,7 @@ impl DualOperation {
                 {
                     s.native.mark_uncertain();
                     self.step = DualStep::Failed;
-                    return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                    return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                         crate::CombinedOperationsRejection::DualAsynchronousOutputIdentity,
                     )));
                 }
@@ -852,7 +852,7 @@ impl DualOperation {
             }
             self.check_keys(entry)?;
             if s.native.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }

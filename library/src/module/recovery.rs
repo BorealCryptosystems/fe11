@@ -43,7 +43,7 @@ impl SlotClose {
             .closing_active
             .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::SlotCloseCount,
                 ))
             })?;

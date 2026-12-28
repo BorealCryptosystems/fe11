@@ -53,12 +53,12 @@ pub(super) fn start<'session, 'input>(
     let fixed = Prepared::allocation_bytes()
         .checked_add(std::mem::size_of::<NativeSearchStreamOwner>())
         .and_then(|bytes| bytes.checked_add(StreamDiagnostics::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::SearchStreamStorageAccounting,
         )))?;
     let mut required = NativeStorage::requested(template.prepared_allocation_bytes()?, plan)?
         .checked_add(fixed)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::SearchStreamStorageAccounting,
         )))?;
     let (diagnostics, coordination) = loop {
@@ -72,7 +72,7 @@ pub(super) fn start<'session, 'input>(
                 Ok(true)
             },
         )?
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::SearchPreparationUnexpectedlyInvalidated,
         )))?;
         let input = template.allocate()?;
@@ -81,7 +81,7 @@ pub(super) fn start<'session, 'input>(
             .allocated_bytes()?
             .checked_add(storage.allocated_bytes()?)
             .and_then(|bytes| bytes.checked_add(fixed))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchStreamStorageAccounting,
             )))?;
         if actual > required {
@@ -105,7 +105,7 @@ pub(super) fn start<'session, 'input>(
         let mut prepared = Some(registry.bind_native_search_stream(owner));
         let access = match session.try_advanced_access_progress(reference.progress()) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop((prepared, diagnostics, credit));
                 drop(search_access(session, reference.progress())?);
                 continue;
@@ -149,7 +149,7 @@ pub(super) fn start<'session, 'input>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStreamOwnerAbsent,
             )))?
             .native_search_stream_mut()?;

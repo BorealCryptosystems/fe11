@@ -71,7 +71,7 @@ impl Case {
 }
 fn refused(result: Result<()>, reason: RejectionReason) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(actual)) if actual == reason => Ok(()),
+        Err(Error::Rejected(actual, _)) if actual == reason => Ok(()),
         Err(error) => Err(error.into()),
         Ok(()) => Err(Failure::Oracle("public_guard_expected_refusal")),
     }

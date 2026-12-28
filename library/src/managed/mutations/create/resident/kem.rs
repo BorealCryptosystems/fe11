@@ -18,7 +18,7 @@ impl InitialKem {
         let identity = DestinationIdentity::KeyOrCertificate { class, id, label };
         Initial::requested(class, admission, &admission.destination, &identity, false)?
             .checked_add(output_observation::Initial::requested(evidence)?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::KemObservationStorageSize,
             )))
     }
@@ -124,14 +124,14 @@ impl<'a> KemContinuation<'a> {
             cleanup,
             false,
             |_, _, _, _| {
-                Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::UnexpectedKemUnwrap,
                 )))
             },
             native,
             |access, reference, evidence, auxiliary| {
                 let Evidence::Derived { key } = evidence else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::KemOutputEvidenceAbsent,
                     )));
                 };

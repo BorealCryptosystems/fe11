@@ -69,7 +69,7 @@ pub(crate) struct PendingSlots {
 }
 impl PendingSlots {
     fn limit(&mut self, count: usize) -> Result<()> {
-        let returned = self.remaining.checked_sub(count).ok_or(Error::Rejected(
+        let returned = self.remaining.checked_sub(count).ok_or(Error::rejected(
             crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAllocation,
             ),
@@ -80,7 +80,7 @@ impl PendingSlots {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerUnavailable,
                 )))?;
         let mut catalog = inner.reservations.lock().map_err(|_| Error::Poisoned)?;
@@ -91,7 +91,7 @@ impl PendingSlots {
             catalog
                 .pending_reserved
                 .checked_sub(returned)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::ObjectCreatorAllocation,
                 )))?;
         self.remaining = count;
@@ -106,14 +106,14 @@ impl PendingSlots {
         let reserved = catalog
             .pending_reserved
             .checked_add(count)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAllocation,
             )))?;
         catalog
             .pending_creations
             .try_reserve(reserved)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectCreation(
+                Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::ObjectCreatorAllocation,
                 ))
             })?;
@@ -154,7 +154,7 @@ impl PreparedCreation {
             ..
         } = self
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAlreadyRecorded,
             )));
         };
@@ -165,7 +165,7 @@ impl PreparedCreation {
         creator
             .snapshot
             .check_authentication_unchanged(ticket.authentication)?;
-        let inner = ticket.inner.upgrade().ok_or(Error::Rejected(
+        let inner = ticket.inner.upgrade().ok_or(Error::rejected(
             crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationOwnerUnavailable,
             ),
@@ -177,9 +177,9 @@ impl PreparedCreation {
         if ticket
             .keys
             .iter()
-            .any(|key| !catalog.occupied.contains(key))
+            .any(|key| !catalog.occupied.contains_key(key))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAlreadyRecorded,
             )));
         }
@@ -191,7 +191,7 @@ impl PreparedCreation {
                 .saturating_sub(catalog.pending_creations.len())
                 < slots.remaining
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAllocation,
             )));
         }
@@ -201,7 +201,7 @@ impl PreparedCreation {
         let attempt = catalog
             .last_creation_attempt
             .checked_add(1)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAllocation,
             )))?;
         catalog.last_creation_attempt = attempt;
@@ -275,7 +275,7 @@ impl PreparedRename {
         let inner =
             inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::RenameModuleReleased,
                 )))?;
         let mut catalog = inner.reservations.lock().map_err(|_| Error::Poisoned)?;
@@ -285,11 +285,11 @@ impl PreparedRename {
         let origin = catalog
             .origins
             .get_mut(&resource.native())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::RenameCreatorUnavailable,
             )))?;
         if !std::sync::Weak::ptr_eq(&Arc::downgrade(&origin.creator), &creator) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::RenameCreatorChanged,
             )));
         }
@@ -335,7 +335,7 @@ impl PreparedAttributeMutation {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::AttributeMutationModuleReleased,
                 )))?;
         let mut guard = inner.reservations.lock().map_err(|_| Error::Poisoned)?;
@@ -348,11 +348,11 @@ impl PreparedAttributeMutation {
             .resource_activities
             .get(&native)
             .and_then(|entry| entry.activity.upgrade())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::AttributeMutationActivityUnavailableAfterReturn,
             )))?;
         if !Arc::ptr_eq(&activity, &self.activity) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::AttributeMutationActivityChangedAfterReturn,
             )));
         }
@@ -366,17 +366,17 @@ impl PreparedAttributeMutation {
         } = &self.rename
         {
             if !std::sync::Weak::ptr_eq(inner, &self.inner) || *resource != self.resource {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::AttributeMutationPreparedOriginOwner,
                 )));
             }
-            let origin = catalog.origins.get(&native).ok_or(Error::Rejected(
+            let origin = catalog.origins.get(&native).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::AttributeMutationCreatorLostAfterReturn,
                 ),
             ))?;
             if !std::sync::Weak::ptr_eq(&Arc::downgrade(&origin.creator), creator) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::AttributeMutationCreatorChangedAfterReturn,
                 )));
             }
@@ -419,7 +419,7 @@ fn creation_metadata_bytes() -> Result<usize> {
         .and_then(|n| n.checked_add(std::mem::size_of::<(u64, Destination)>()))
         .and_then(|n| n.checked_add(std::mem::size_of::<NativeObjectIdentity>()))
         .and_then(|n| n.checked_add(std::mem::size_of::<ResourceActivity>()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::CreationMetadataStorageAccounting,
         )))?;
     Ok(metadata)
@@ -435,7 +435,7 @@ impl DurableReservation {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::MutationModuleReleased,
                 )))?;
         forget_object_in(&inner, session, resource, activity)
@@ -452,7 +452,7 @@ fn forget_object_in(
         || resource.slot != session.entry.slot
         || resource.generation != session.snapshot.generation
     {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::ForeignForgottenResource,
         )));
     }
@@ -492,7 +492,7 @@ impl DurableReservation {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::MutationModuleReleased,
                 )))?;
         prepare_attribute_mutation_in(
@@ -521,7 +521,7 @@ fn prepare_attribute_mutation_in(
         || resource.slot != session.entry.slot
         || resource.generation != session.snapshot.generation
     {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::AttributeMutationMetadataOwner,
         )));
     }
@@ -533,11 +533,11 @@ fn prepare_attribute_mutation_in(
         .resource_activities
         .get(&resource.native())
         .and_then(|entry| entry.activity.upgrade())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::AttributeMutationActivityUnavailable,
         )))?;
     if !Arc::ptr_eq(&tracked, identity.activity()?) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::AttributeMutationActivityChanged,
         )));
     }
@@ -546,18 +546,18 @@ fn prepare_attribute_mutation_in(
             let origin = catalog
                 .origins
                 .get(&resource.native())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::AttributeMutationCreatorUnavailable,
                 )))?;
             if !std::sync::Weak::ptr_eq(&Arc::downgrade(&origin.creator), creator) {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::AttributeMutationCreatorChanged,
                 )));
             }
             let position =
                 keys.iter()
                     .position(|key| key == destination)
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::AttributeMutationDestinationReservation,
                     )))?;
             // Compare neither requested values nor an omitted observation to
@@ -592,7 +592,7 @@ impl DurableReservation {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::MutationModuleReleased,
                 )))?;
         prepare_rename_in(
@@ -631,17 +631,17 @@ fn prepare_rename_in(
     let position = keys
         .iter()
         .position(|key| key == destination)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::RenameDestinationReservation,
         )))?;
     let origin = catalog
         .origins
         .get(&id.resource().native())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::RenameCreatorUnavailable,
         )))?;
     if !std::sync::Weak::ptr_eq(&Arc::downgrade(&origin.creator), creator) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::RenameCreatorChanged,
         )));
     }

@@ -36,7 +36,7 @@ impl Plan {
             .unwrap_or(0)
             .checked_add(transfer_bytes(self.transfers)?)
             .and_then(|bytes| bytes.checked_add(permission_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::NativeDestinationStorageAccounting,
             )))
     }
@@ -65,7 +65,7 @@ impl Storage {
             .unwrap_or(0)
             .checked_add(transfer_bytes(self.transfers)?)
             .and_then(|bytes| bytes.checked_add(permission_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::NativeDestinationStorageAccounting,
             )))
     }
@@ -96,7 +96,7 @@ fn transfer_bytes(transfers: [bool; 5]) -> Result<usize> {
         .filter(|requested| *requested)
         .count()
         .checked_mul(PreparedTransfer::allocation_bytes())
-        .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+        .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
             crate::OperationKeysRejection::NativeTransferStorageAccounting,
         )))
 }

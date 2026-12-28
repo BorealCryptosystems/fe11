@@ -51,7 +51,7 @@ fn iv_bytes(request: &TlsKeyMaterialRequest<'_>) -> Result<usize> {
     }
     let n = request.iv_bits / 8 + u64::from(request.iv_bits % 8 != 0);
     let n = usize::try_from(n).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeDerivation(
+        Error::rejected(crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::KeyMaterialIvWidth,
         ))
     })?;
@@ -98,7 +98,7 @@ impl KeyMaterialStorage {
             .checked_add(self.first_iv.allocated())
             .and_then(|n| n.checked_add(self.second_iv.allocated()))
             .and_then(|n| n.checked_add(KeyMaterial::frame_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeyMaterialStorage,
             )))
     }
@@ -127,7 +127,7 @@ impl KeyMaterial {
 
     pub(crate) fn check_output_presence(&self) -> Result<()> {
         if self.missing_required {
-            Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::MissingKeyMaterialOutput,
             )))
         } else {
@@ -164,18 +164,18 @@ impl KeyMaterial {
             bytes = len
                 .checked_mul(2)
                 .and_then(|n| bytes.checked_add(n))
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::KeyMaterialRandomStorage,
                 )))?;
         }
         let ivs = iv_bytes(request)?
             .checked_mul(if request.mechanism.count() == 4 { 2 } else { 1 })
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeyMaterialIvStorage,
             )))?;
         bytes
             .checked_add(ivs)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::KeyMaterialStorage,
             )))
     }
@@ -512,7 +512,7 @@ impl KeyMaterial {
         cleanup: &mut crate::error::CleanupStorage,
     ) -> Result<Completed> {
         let call = MutationCall::Derive;
-        let native = access.native.table.C_DeriveKey.ok_or(Error::Rejected(
+        let native = access.native.table.C_DeriveKey.ok_or(Error::rejected(
             crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             ),
@@ -571,7 +571,7 @@ impl KeyMaterial {
         if !unchanged {
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::NativeDerivation(
+                Error::rejected(crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::KeyMaterialNativeInputMutation,
                 )),
             )));
@@ -580,7 +580,7 @@ impl KeyMaterial {
         data.collect_handles();
         if data.handles[..data.count].contains(&base) {
             drop(aliases.arm());
-            return diagnostic.finish(Err(cleanup.mark_remaining(Error::Rejected(
+            return diagnostic.finish(Err(cleanup.mark_remaining(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::KeyMaterialOutputAliasesSource,
                 ),

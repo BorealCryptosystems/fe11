@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.3.0 — 2026-12-27 (qualification snapshot)
+
+### Resource ownership and key binding
+
+- Inspect a refusal through bounded owner pages. A runtime owner can inspect
+  retained predecessors. Clients see their own identities and aggregate
+  information about other clients. Diagnostic IDs grant no authority.
+- Use a fresh 32-byte challenge and an explicit verifier to check whether a
+  private signing key corresponds to a supplied public key. Lookup alone
+  performs no signing. A successful receipt describes that verification.
+
+### Migrating from 0.2.0
+
+| 0.2.0 | 0.3.0 |
+| --- | --- |
+| `ClassicalKeyPair` | `DescribedClassicalKeyPair`. Inspect `evidence()` for the origin and observations. |
+| Pair fields | Use `public()`, `private()`, `public_der()` or `public_key()` where provided. |
+| Classical and PQC signing or verification key `fingerprint()` | Use `spki_fingerprint().sha256()` and `spki_fingerprint().provenance()`. A management identity serves a different purpose. |
+| RSA `KeyPair.fingerprint` | Call `KeyPair::fingerprint()`. |
+| Matching refusal payloads | Use `busy_reason()`, `rejection_reason()` and `resource_refusal()`. Inspect both branches of a cleanup failure through `resource_causes()`. |
+| `PqcAlgorithm::oid()` | Use the type from `const-oid` 0.10 and Rust 1.87 or later. |
+
+`Error::Busy` carries a reason and refusal. `Rejected` has a reason and an
+optional refusal. `ResourceLimitExceeded` adds a named `refusal` field.
+`AdmissionCancelled` and `AdmissionDeadline` take an optional refusal.
+`AttributeAdmissionFailure` has the corresponding `Busy`, `ResourceLimitExceeded`,
+`Cancelled` and `Deadline` payloads. A missing observation conveys no identity.
+
+| Consuming method | Order returned by `into_parts()` |
+| --- | --- |
+| `KeyPair` | public reference, private reference, fingerprint, public DER |
+| `DescribedClassicalKeyPair` | verification key, signing key, public DER |
+| `TransportSigningKeyPair` | optional Edwards encoding report, public mechanism report, private key, public reference, public DER |
+| `AgreementKeyPair`, `TransportAgreementKeyPair` | private key, public reference, public DER |
+| `MontgomeryKeyPair` | private key, public reference, Montgomery public key |
+| `PqcKeyPair` | verification key, signing key, PQC public key |
+| `KemKeyPair` | encapsulation key, decapsulation key |
+| `RsaKeyEncryptionPair` | RSA encryption public key, RSA encryption private key |
+
+- Update pair types and accessors, including `DescribedClassicalKeyPair`.
+  Read [key evidence and verification](library/docs/how-to/key-binding.md) before
+  relying on a public description. Handle mismatch separately from an error.
+- Review [resource sizing](library/docs/resources.md#sizing-the-shared-byte-budget).
+  Owner metadata shares the existing memory budget and can reduce the work
+  admitted under a fixed ceiling. Review error matches and use the refusal
+  accessor to retrieve the associated observation.
+
+See the compiled [owner inspection](library/examples/how_to/resources.rs) and
+[explicit key binding](library/examples/how_to/binding.rs) examples.
+
+### Breaking build requirements
+
+- Raise the minimum Rust version to 1.87 across the five packages.
+  Validate with Rust 1.87, 1.100 and 1.101.
+- Require OpenSSL 3.5.10 or later within major version 3 when building the
+  optional verification engine. The supplied recipe selects exactly 3.5.10.
+
+### Breaking API type identity
+
+- `PqcAlgorithm::oid()` now returns `ObjectIdentifier<39>` from const-oid
+  0.10 (through der 0.8). Its OID bytes and capacity are unchanged, but this
+  type is distinct from const-oid 0.9's `ObjectIdentifier`. Consumers that name
+  that type must update their dependency and type annotations together.
+
+### Dependency maintenance
+
+- Replace crypto-bigint with direct subtle 2.6.1 for constant-time comparisons;
+  preserve the existing curve-sizing capacity and comparison behavior.
+- Update x509-cert to 0.3.2 and der to 0.8.3 with their matching SPKI/OID
+  dependencies. Preserve certificate attribute extraction and borrowed key
+  encodings. Canonical short OIDs accepted by the updated codec are supported.
+- Update the private native recipes to official OpenSSL 3.5.10. The known
+  findings CVE-2026-95690 and CVE-2026-120664 remain open; see SECURITY.md.
+
 ## 0.2.0 — 2026-12-02
 
 ### Breaking changes

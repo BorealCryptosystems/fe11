@@ -12,7 +12,8 @@ from common import digest, save
 
 # Release manifest identities; component hashes are read only after this check.
 MANIFEST_SHA256 = {
-    "1.81.0": "5596679723faf7e63772bacb1d0c898abaa51eb4ed193b328929d907c8c4bd5a",
+    "1.101.0": "b750ac42a1da37e4f7cb272b27926dccfd7832a5c502ec5706a4bb9c6e1f441f",
+    "1.87.0": "2949b5ea91e3f9c45e75ff2fc6cfc7776616c693ab599ed43abc2120b7522415",
     "1.100.0": "3051e859570f64a8c5acb9d09e87425db52c7d97287c67e8f6d57d7d34ef9258",
 }
 

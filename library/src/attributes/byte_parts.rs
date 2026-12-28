@@ -15,7 +15,7 @@ impl<'a> ByteParts<'a> {
         let length = prefix
             .len()
             .checked_add(suffix.len())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::PublicImportMetadataLength,
             )))?;
         bounds::ck_length(length)?;

@@ -47,14 +47,14 @@ pub(super) fn attempt(
     // The earlier owner remains in the ledger throughout. In particular this
     // attempt never uses retire_terminal_error, whose UID belongs to that owner.
     if crate::advanced::init_reader_borrow(session, &access, body.kind.category())?.is_none() {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::CompetingInitOwnerAbsent,
             ),
         ));
     }
     if !super::super::spend(remaining) {
-        return Err(Error::Busy(crate::BusyReason::SignatureContinuation(
+        return Err(Error::busy(crate::BusyReason::SignatureContinuation(
             crate::SignatureContinuationBusy::SignatureInitDispatchCredit,
         )));
     }
@@ -69,7 +69,7 @@ pub(super) fn attempt(
     let owner = access
         .operations
         .init_target(&session.entry, body.kind.category())?
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::CompetingInitOwnerAbsent,
             ),
@@ -137,7 +137,7 @@ pub(super) fn attempt(
             if call.data.operation.unchanged() {
                 Ok(())
             } else {
-                Err(Error::Rejected(
+                Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureNativeInputMutation,
                     ),
@@ -162,7 +162,7 @@ pub(super) fn attempt(
         returned.attempt_returned();
         return result
             .check(call.data.operation.contract.mutates_key())
-            .and(Err(Error::Rejected(
+            .and(Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::ConflictingInitReturnedNoError,
                 ),
@@ -232,7 +232,7 @@ pub(super) fn attempt(
     // Neither operation may resume through an ambiguous native sequence. This
     // withdrawal does not forbid explicit logout or session closure.
     session.poison(state);
-    let cause = Error::Rejected(crate::RejectionReason::SignatureContinuation(
+    let cause = Error::rejected(crate::RejectionReason::SignatureContinuation(
         crate::SignatureContinuationRejection::CompetingSignatureInitOutcomeUncertain,
     ));
     if rv == fe11_sys::CKR_OK {

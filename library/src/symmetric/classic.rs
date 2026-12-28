@@ -85,7 +85,7 @@ impl AesCipherParameters {
             DualCipher::Cfb8 { iv } => Self::Cfb8 { iv },
             DualCipher::Cfb64 { iv } => Self::Cfb64 { iv },
             DualCipher::Cfb128 { iv } => Self::Cfb128 { iv },
-            DualCipher::Gcm { .. } => return Err(crate::Error::Rejected(
+            DualCipher::Gcm { .. } => return Err(crate::Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AeadRequiresItsAuthenticatedOutputOwner,
                 ),
@@ -166,9 +166,10 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        crate::advanced::cipher::api::encrypt_synchronous(
+        (crate::advanced::cipher::api::encrypt_synchronous(
             self,
             key,
             parameters,
@@ -176,7 +177,8 @@ impl Session {
             parts,
             limits,
             &mut retirement,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Complete a native AES encrypt operation with the registered shared owner.
     /// Uses the multipart route without a size probe, retry or auxiliary MAC.
@@ -193,9 +195,10 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        crate::advanced::cipher::api::encrypt_synchronous(
+        (crate::advanced::cipher::api::encrypt_synchronous(
             self,
             key,
             parameters,
@@ -203,7 +206,8 @@ impl Session {
             parts,
             limits,
             &mut retirement,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Complete a native AES decrypt operation with the registered shared owner.
     /// Uses the single route without a size probe, retry or auxiliary MAC.
@@ -220,9 +224,10 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        crate::advanced::cipher::api::decrypt_synchronous(
+        (crate::advanced::cipher::api::decrypt_synchronous(
             self,
             key,
             parameters,
@@ -230,7 +235,8 @@ impl Session {
             parts,
             limits,
             &mut retirement,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Complete a native AES decrypt operation with the registered shared owner.
     /// Uses the multipart route without a size probe, retry or auxiliary MAC.
@@ -247,9 +253,10 @@ impl Session {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut retirement = crate::advanced::PollDiagnostics::default();
-        crate::advanced::cipher::api::decrypt_synchronous(
+        (crate::advanced::cipher::api::decrypt_synchronous(
             self,
             key,
             parameters,
@@ -257,7 +264,8 @@ impl Session {
             parts,
             limits,
             &mut retirement,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -274,7 +282,7 @@ impl crate::AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
-        self.session.encrypt_aes(key, parameters, parts, resources)
+        (self.session.encrypt_aes(key, parameters, parts, resources)).map(crate::owners::deliver)
     }
     /// Synchronous multipart AES encryption; no cooperative or native asynchronous mode claim.
     /// # Resources read
@@ -287,8 +295,10 @@ impl crate::AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Ciphertext> {
-        self.session
-            .encrypt_aes_multipart(key, parameters, parts, resources)
+        (self
+            .session
+            .encrypt_aes_multipart(key, parameters, parts, resources))
+        .map(crate::owners::deliver)
     }
     /// Synchronous standalone AES decryption; returns unauthenticated plaintext.
     /// # Resources read
@@ -301,7 +311,7 @@ impl crate::AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
-        self.session.decrypt_aes(key, parameters, parts, resources)
+        (self.session.decrypt_aes(key, parameters, parts, resources)).map(crate::owners::deliver)
     }
     /// Synchronous multipart AES decryption through the same retained owner.
     /// # Resources read
@@ -314,8 +324,10 @@ impl crate::AdvancedSession {
         parts: &[&[u8]],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<UnauthenticatedCipherPlaintext> {
-        self.session
-            .decrypt_aes_multipart(key, parameters, parts, resources)
+        (self
+            .session
+            .decrypt_aes_multipart(key, parameters, parts, resources))
+        .map(crate::owners::deliver)
     }
 }
 
@@ -323,3 +335,21 @@ impl crate::AdvancedSession {
 pub type AesCiphertext = Ciphertext;
 /// Compatibility spelling; this output never establishes authenticity.
 pub type UnauthenticatedAesPlaintext = UnauthenticatedCipherPlaintext;
+
+impl crate::owners::sealed::Sealed for Ciphertext {}
+impl crate::ResourceIdentity for Ciphertext {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.bytes)
+    }
+}
+
+impl crate::owners::sealed::Sealed for UnauthenticatedCipherPlaintext {}
+impl crate::ResourceIdentity for UnauthenticatedCipherPlaintext {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(&self.0)
+    }
+}
+
+crate::owners::delivers!(Ciphertext, bytes);
+
+crate::owners::delivers!(UnauthenticatedCipherPlaintext, 0);

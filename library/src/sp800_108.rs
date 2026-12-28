@@ -79,3 +79,7 @@ impl NativeDerivedKeys {
         self.keys.is_empty()
     }
 }
+
+crate::owners::identify_by!(NativeDerivedKeys, _credit);
+
+crate::owners::delivers!(NativeDerivedKeys, _credit);

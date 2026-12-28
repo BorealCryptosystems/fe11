@@ -19,38 +19,38 @@ pub(super) fn curve_spki(der: &[u8]) -> Result<CurvePublicKey<'_>> {
         spki::SubjectPublicKeyInfoRef,
     };
     if der.is_empty() {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::SpkiSize,
             ),
         ));
     }
     let spki = SubjectPublicKeyInfoRef::from_der(der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::SpkiDer,
         ))
     })?;
     if !super::canonical::matches(&spki, der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyEncoding(
+        Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::SpkiEncoding,
         ))
     })? {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::NoncanonicalSpki,
         )));
     }
-    let point = spki.subject_public_key.as_bytes().ok_or(Error::Rejected(
+    let point = spki.subject_public_key.as_bytes().ok_or(Error::rejected(
         crate::RejectionReason::KeyEncoding(crate::KeyEncodingRejection::SpkiUnusedBits),
     ))?;
     match spki.algorithm.oid {
         oid if oid == ObjectIdentifier::new_unwrap("1.2.840.10045.2.1") => {
-            let params = spki.algorithm.parameters.ok_or(Error::Rejected(
+            let params = spki.algorithm.parameters.ok_or(Error::rejected(
                 crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::EcNamedCurveRequired,
                 ),
             ))?;
             let oid = params.decode_as::<ObjectIdentifier>().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyEncoding(
+                Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::EcParameters,
                 ))
             })?;
@@ -65,7 +65,7 @@ pub(super) fn curve_spki(der: &[u8]) -> Result<CurvePublicKey<'_>> {
                 WeierstrassCurve::Secp256k1,
             ] {
                 if super::canonical::matches(&oid, curve.domain().oid_der).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::KeyEncoding(
+                    Error::rejected(crate::RejectionReason::KeyEncoding(
                         crate::KeyEncodingRejection::EcCurveEncoding,
                     ))
                 })? {
@@ -73,7 +73,7 @@ pub(super) fn curve_spki(der: &[u8]) -> Result<CurvePublicKey<'_>> {
                     break;
                 }
             }
-            let curve = selected.ok_or(Error::Rejected(crate::RejectionReason::KeyEncoding(
+            let curve = selected.ok_or(Error::rejected(crate::RejectionReason::KeyEncoding(
                 crate::KeyEncodingRejection::EcCurveOutsideCatalogue,
             )))?;
             validate_weierstrass_encoding(curve, point)?;
@@ -83,7 +83,7 @@ pub(super) fn curve_spki(der: &[u8]) -> Result<CurvePublicKey<'_>> {
             || oid == ObjectIdentifier::new_unwrap("1.3.101.113") =>
         {
             if spki.algorithm.parameters.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                     crate::KeyEncodingRejection::EdwardsParametersMustBeAbsent,
                 )));
             }
@@ -95,7 +95,7 @@ pub(super) fn curve_spki(der: &[u8]) -> Result<CurvePublicKey<'_>> {
             validate_edwards_encoding(curve, point)?;
             Ok(CurvePublicKey::Edwards(curve, point))
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        _ => Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::CurveSpkiAlgorithm,
         ))),
     }
@@ -104,7 +104,7 @@ pub(super) fn curve_spki(der: &[u8]) -> Result<CurvePublicKey<'_>> {
 /// Width and format needed to expose the selected fixed-domain representation.
 pub(super) fn validate_weierstrass_encoding(curve: WeierstrassCurve, encoded: &[u8]) -> Result<()> {
     if encoded.len() != 1 + 2 * curve.domain().width || encoded.first() != Some(&4) {
-        return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+        return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
             crate::KeyEncodingRejection::EcPublicEncoding,
         )));
     }
@@ -123,7 +123,7 @@ fn validate_edwards_encoding(curve: EdwardsCurve, encoded: &[u8]) -> Result<()> 
         ),
     };
     if encoded.len() != width {
-        return Err(Error::Rejected(error));
+        return Err(Error::rejected(error));
     }
     Ok(())
 }

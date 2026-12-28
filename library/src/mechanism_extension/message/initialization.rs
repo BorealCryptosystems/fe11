@@ -94,7 +94,7 @@ impl Initialization {
         destinations: &[&'a NativeObjectRef],
     ) -> Result<ReboundRecipe<'a>> {
         if !self.unchanged(expected) {
-            return Err(crate::Error::Rejected(
+            return Err(crate::Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ChangedMessageInitialization,
                 ),

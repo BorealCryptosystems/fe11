@@ -3,7 +3,7 @@ use crate::{Error, Result};
 
 pub(crate) fn count(value: fe11_sys::CK_ULONG, limit: usize) -> Result<usize> {
     count_reason(value, limit)
-        .map_err(|reason| Error::Rejected(crate::RejectionReason::InputBounds(reason)))
+        .map_err(|reason| Error::rejected(crate::RejectionReason::InputBounds(reason)))
 }
 
 /// Classify the same bound without discarding a caller's native observation.
@@ -22,7 +22,7 @@ pub(crate) fn final_length(value: fe11_sys::CK_ULONG, capacity: usize) -> Result
 }
 pub(crate) fn ck_length(value: usize) -> Result<fe11_sys::CK_ULONG> {
     value.try_into().map_err(|_| {
-        Error::Rejected(crate::RejectionReason::InputBounds(
+        Error::rejected(crate::RejectionReason::InputBounds(
             crate::InputBoundsRejection::LengthConversion,
         ))
     })

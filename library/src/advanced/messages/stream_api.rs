@@ -47,7 +47,7 @@ impl AdvancedSession {
         // are erased and their budget credit released only after possession.
         let mut retired_owner = None;
         let mut released = ReleasedInputs::default();
-        let size = key.algorithm.mac_length().ok_or(Error::Rejected(
+        let size = key.algorithm.mac_length().ok_or(Error::rejected(
             crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageHmacKeyRequired,
             ),
@@ -84,6 +84,7 @@ impl AdvancedSession {
         parameters: crate::RsaPssParameters,
         route: MessageRoute,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.begin_pss_message_stream(
             key.management_reference(),
             key.message_pss_bits(parameters)?,
@@ -101,6 +102,7 @@ impl AdvancedSession {
         parameters: crate::RsaPssParameters,
         route: MessageRoute,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.begin_pss_message_stream(
             key.management_reference(),
             key.message_pss_bits(parameters)?,
@@ -160,10 +162,11 @@ impl AdvancedSession {
         expected: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             &self.session,
             ticket,
             Submission::Single { bytes, expected },
@@ -171,7 +174,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Begin one multipart message. The parent must be ready for a new message;
@@ -180,9 +184,10 @@ impl AdvancedSession {
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             &self.session,
             ticket,
             Submission::Begin,
@@ -190,7 +195,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Submit one intermediate fragment. Native Pending or uncertain completion
@@ -204,10 +210,11 @@ impl AdvancedSession {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             &self.session,
             ticket,
             Submission::Update(bytes),
@@ -215,7 +222,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Submit the final fragment of the current multipart message, possibly
@@ -231,10 +239,11 @@ impl AdvancedSession {
         expected: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             &self.session,
             ticket,
             Submission::Last { bytes, expected },
@@ -242,7 +251,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Finish an initialized parent after zero or more completed messages.
@@ -252,8 +262,10 @@ impl AdvancedSession {
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::finish(&self.session, ticket, self.pacing, &mut poll_diagnostics)
+        (input::finish(&self.session, ticket, self.pacing, &mut poll_diagnostics))
+            .map(crate::owners::deliver)
     }
 }
 
@@ -278,10 +290,11 @@ impl Session {
         expected: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             self,
             ticket,
             Submission::Single { bytes, expected },
@@ -289,16 +302,18 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Begin the next multipart message; see `AdvancedSession::begin_signature_message`.
     pub fn begin_signature_message(
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             self,
             ticket,
             Submission::Begin,
@@ -306,7 +321,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Submit an intermediate fragment; see `AdvancedSession::update_signature_message`.
     /// # Resources read
@@ -318,10 +334,11 @@ impl Session {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             self,
             ticket,
             Submission::Update(bytes),
@@ -329,7 +346,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Submit the current message's last fragment; see `AdvancedSession::finish_signature_message`.
     /// # Resources read
@@ -342,10 +360,11 @@ impl Session {
         expected: Option<&[u8]>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::submit(
+        (input::submit(
             self,
             ticket,
             Submission::Last { bytes, expected },
@@ -353,14 +372,17 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Explicit parent Final; see `AdvancedSession::finish_signature_messages`.
     pub fn finish_signature_messages(
         &self,
         ticket: &mut OperationTicket,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        input::finish(self, ticket, OperationPacing::Eager, &mut poll_diagnostics)
+        (input::finish(self, ticket, OperationPacing::Eager, &mut poll_diagnostics))
+            .map(crate::owners::deliver)
     }
 }

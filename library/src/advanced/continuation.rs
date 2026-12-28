@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 pub(super) fn copy(destination: &mut Buffer, source: &Buffer) -> Result<()> {
     if destination.capacity() != source.capacity() {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ContinuationBufferCapacity,
         )));
     }
@@ -59,7 +59,7 @@ impl InputLayout {
     pub(super) fn allocation_bytes(count: usize) -> Result<usize> {
         count
             .checked_mul(std::mem::size_of::<usize>())
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::FragmentMetadataOverflow,
             )))
     }
@@ -73,19 +73,19 @@ impl InputLayout {
     ) -> Result<record::Fragments<'a>> {
         if route == MessageRoute::Single {
             if inputs.len() != 1 {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::SingleMessageBufferCount,
                 )));
             }
             let bytes = inputs[0].as_slice();
             let mut offset = 0usize;
             for length in self.lengths() {
-                let end = offset.checked_add(*length).ok_or(Error::Rejected(
+                let end = offset.checked_add(*length).ok_or(Error::rejected(
                     crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FragmentBoundaryOverflow,
                     ),
                 ))?;
-                bytes.get(offset..end).ok_or(Error::Rejected(
+                bytes.get(offset..end).ok_or(Error::rejected(
                     crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::FragmentBoundaryRange,
                     ),
@@ -93,7 +93,7 @@ impl InputLayout {
                 offset = end;
             }
             if offset != bytes.len() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::FragmentTotalMismatch,
                 )));
             }
@@ -103,20 +103,20 @@ impl InputLayout {
             })
         } else if self.lengths().is_empty() {
             if !inputs.is_empty() && (inputs.len() != 1 || !inputs[0].as_slice().is_empty()) {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::EmptyMessageBufferShape,
                 )));
             }
             Ok(record::Fragments::Slices(&[]))
         } else {
             if inputs.len() != self.lengths().len() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::MultipartBufferCount,
                 )));
             }
             for (input, length) in inputs.iter().zip(self.lengths()) {
                 if input.as_slice().len() != *length {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::MultipartBoundaryMismatch,
                     )));
                 }
@@ -134,7 +134,7 @@ impl DigestOperation {
     ) -> Result<()> {
         use record::{Message, MessageState, Messages, NonceOrigin, Parameters};
         if self.activity.pending() || self.step == Step::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::DigestCheckpointUnavailable,
             )));
         }
@@ -148,7 +148,7 @@ impl DigestOperation {
             }
             Step::Complete => (MessageState::Finished, parts.len()),
             Step::Failed => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::DigestCheckpointUnavailable,
                 )))
             }
@@ -162,7 +162,7 @@ impl DigestOperation {
             && (*self.frame.length as u128 != result.len() as u128
                 || !self.frame.selection.accepts_length(result.len()))
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::DigestCheckpointResultLength,
             )));
         }
@@ -272,7 +272,7 @@ impl Continuation {
             OperationBody::NativeMessages(d) => d.checkpoint_header()?,
             OperationBody::Cipher(d) => d.checkpoint_header()?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::CheckpointFamilyNotSerializable,
                 )))
             }
@@ -296,7 +296,7 @@ impl Continuation {
             OperationBody::NativeMessages(d) => d.write_checkpoint_messages(writer, limits)?,
             OperationBody::Cipher(d) => d.write_checkpoint_messages(budget, writer, limits)?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::CheckpointFamilyNotSerializable,
                 )))
             }
@@ -312,7 +312,7 @@ impl Continuation {
         candidate: &mut Option<restoration_keys::BoundKeys>,
     ) -> Result<restoration_keys::BoundKeys> {
         if candidate.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::CapturedKeyCandidateAlreadyOccupied,
             )));
         }
@@ -333,7 +333,7 @@ impl Continuation {
             OperationBody::Dual(body) => body.restore_keys(session, keys, permits, bound),
             OperationBody::Recover(body) => body.restore_keys(session, keys, permits, bound),
             OperationBody::Cipher(body) => body.restore_keys(session, keys, permits, bound),
-            _ => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            _ => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationKeyRoles,
             ))),
         }?;
@@ -371,7 +371,7 @@ impl Continuation {
             || op.body.complete()
             || op.validation.as_ref().is_some_and(|v| v.waiting())
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationNotCapturable,
             )));
         }
@@ -394,7 +394,7 @@ impl crate::symmetric::memory::RetainedStorage for Continuation {
             OperationBody::NativeMessages(owner) => owner.retain_credits(retained)?,
             OperationBody::Recover(owner) => owner.retain_credits(retained)?,
             OperationBody::Control | OperationBody::Admission(_) => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::OperationHasNoSavedContinuation,
                 )));
             }

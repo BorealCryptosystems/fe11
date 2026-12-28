@@ -53,6 +53,7 @@ fn refusal(
             resource: ResourceKind::SymmetricByteBudget,
             requested,
             limit: actual,
+            ..
         }) if actual == limit && requested > limit => Ok(requested),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("random_boundary_missing_refusal")),

@@ -21,7 +21,7 @@ fn sum<const N: usize, T>(
     measure: impl Fn(&T) -> Result<usize>,
 ) -> Result<usize> {
     values.iter().flatten().try_fold(0usize, |total, value| {
-        total.checked_add(measure(value)?).ok_or(Error::Rejected(
+        total.checked_add(measure(value)?).ok_or(Error::rejected(
             crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::RevocationSetStorageAccounting,
             ),

@@ -8,7 +8,7 @@ impl Stage {
     pub(super) fn check_detachment(self) -> Result<()> {
         // Attached searches retain their owner; transferring that owner is refused.
         if self == Self::Find {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::ObjectSearchDetachmentDeferred,
             )));
         }
@@ -21,7 +21,7 @@ impl Stage {
                 | Self::Allowed
                 | Self::Properties
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeReadDetachmentDeferred,
             )));
         }
@@ -38,7 +38,7 @@ impl Admission {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.stage == Stage::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionFailedExplicitCleanupRequired,
             )));
         }
@@ -89,7 +89,7 @@ impl Admission {
                 }
             }
             if s.native.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
@@ -103,11 +103,11 @@ impl Admission {
                 if matches!(self.stage, Stage::Find | Stage::Final) {
                     self.stage = Stage::Final;
                 } else if self.active_categories() != 0 {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::KeyAdmission(crate::KeyAdmissionRejection::SessionCloseDuringAdmissionExplicitCleanupRequired),
                     ));
                 } else {
-                    self.failure = Some(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                    self.failure = Some(Error::rejected(crate::RejectionReason::KeyAdmission(
                         crate::KeyAdmissionRejection::SessionCloseDuringAdmissionRediscover,
                     )));
                     self.stage = Stage::Done;
@@ -123,7 +123,7 @@ impl Admission {
                     s.native
                         .asynchronous
                         .and_then(|f| f.complete)
-                        .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                        .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                             crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                         )))?;
                 self.completion.name.fill(0);
@@ -246,7 +246,7 @@ impl Admission {
                     if self.stage == Stage::Generate {
                         self.generation
                             .as_mut()
-                            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::GenerationOwnerAbsent,
                             )))?
                             .inspect_returned_inputs()?;
@@ -254,7 +254,7 @@ impl Admission {
                     if name == "C_GetAttributeValue" {
                         self.frames
                             .read_mut()
-                            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                                 crate::KeyAdmissionRejection::AttributeFrameAbsent,
                             )))?
                             .active_mut()?

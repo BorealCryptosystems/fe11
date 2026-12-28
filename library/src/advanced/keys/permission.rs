@@ -36,7 +36,7 @@ impl Permission {
             Self::Write {
                 revocation: Revocation::Prepared(_),
                 ..
-            } => Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            } => Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::UnsubmittedNativeWriterCannotBeDuplicated,
             ))),
         }

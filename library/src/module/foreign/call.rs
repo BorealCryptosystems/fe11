@@ -35,7 +35,7 @@ fn validate(inner: &Inner, domain: Option<&SlotDomain>, mode: AdmissionMode) -> 
         if !matches!(mode, AdmissionMode::Module)
             && domain.draining.load(Ordering::Acquire) != matches!(mode, AdmissionMode::Token)
         {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::TokenDraining,
             )));
         }
@@ -76,7 +76,7 @@ pub(super) fn admit<'a>(
             };
             match acquired {
                 Ok(guard) => Some(guard),
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     // Wait only after releasing module/dispatch possession. The
                     // acquired probe is dropped before revalidating the full set.
                     drop(state);
@@ -137,7 +137,7 @@ pub(super) fn admit<'a>(
 
 fn contention<T>(error: std::sync::TryLockError<T>) -> Error {
     match error {
-        std::sync::TryLockError::WouldBlock => Error::Busy(crate::BusyReason::ExternalExecution(
+        std::sync::TryLockError::WouldBlock => Error::busy(crate::BusyReason::ExternalExecution(
             crate::ExternalExecutionBusy::ForeignTokenActivity,
         )),
         std::sync::TryLockError::Poisoned(_) => Error::Poisoned,
@@ -183,7 +183,7 @@ impl ForeignWork {
         mode: AdmissionMode,
     ) -> Result<ForeignCall<'_>> {
         if step == ForeignStep::CloseSession && self.work.kind != ForeignWorkKind::Session {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignCloseSessionOwnerRequired,
             )));
         }
@@ -216,7 +216,7 @@ impl ForeignWork {
                 || {
                     validate(&self.inner, self.work.domain.as_deref(), mode)?;
                     if registry::native_context_retired(&self.work) {
-                        return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                        return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                             crate::ExternalExecutionRejection::ForeignNativeContextRetired,
                         )));
                     }
@@ -227,7 +227,7 @@ impl ForeignWork {
                 crate::with_resource_admission(crate::ResourceAdmission::Immediate, acquire)
             }) {
                 Ok(admission) => admission,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(acquire()?);
                     continue;
@@ -252,9 +252,12 @@ impl ForeignWork {
                     prepared_scope = candidate;
                     break (admission, Some(seal));
                 }
-                Err(Error::Busy(crate::BusyReason::ExternalExecution(
-                    crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
-                ))) => {
+                Err(Error::Busy(
+                    crate::BusyReason::ExternalExecution(
+                        crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
+                    ),
+                    _,
+                )) => {
                     drop(admission);
                     drop(candidate);
                     self.inner
@@ -285,19 +288,19 @@ impl ForeignWork {
                 _ => false,
             };
             if !applicable {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignWorkStepNotAdmitted,
                 )));
             }
             if step == ForeignStep::Join {
-                let source = self.work.join_source.as_ref().ok_or(Error::Rejected(
+                let source = self.work.join_source.as_ref().ok_or(Error::rejected(
                     crate::RejectionReason::ExternalExecution(
                         crate::ExternalExecutionRejection::ForeignJoinSourceMissing,
                     ),
                 ))?;
                 let mut source = source.state.lock().map_err(|_| Error::Poisoned)?;
                 if source.phase != Phase::Detached {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignJoinSourceClaimed,
                     )));
                 }
@@ -334,7 +337,7 @@ impl ForeignCall<'_> {
     pub unsafe fn opened(mut self, code: u64, handle: u64) -> ForeignReceipt {
         let publication = (|| {
             if self.work.work.kind != ForeignWorkKind::Session || self.step != ForeignStep::Start {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignOpenSessionOwnerRequired,
                 )));
             }
@@ -342,12 +345,12 @@ impl ForeignCall<'_> {
                 return self.record_return(code, ForeignCompletion::Returned);
             }
             let native = fe11_sys::CK_SESSION_HANDLE::try_from(handle).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignSessionHandleConversion,
                 ))
             })?;
             if native == fe11_sys::CK_INVALID_HANDLE {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignSessionHandleInvalid,
                 )));
             }
@@ -363,7 +366,7 @@ impl ForeignCall<'_> {
             if self.state != CallState::Dispatched
                 || state.phase != Phase::Issued(ForeignStep::Start)
             {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignOpenWithoutDispatch,
                 )));
             }
@@ -381,13 +384,13 @@ impl ForeignCall<'_> {
     /// It cannot be used to authorize a second call through the same permit.
     pub fn dispatched(&mut self) -> Result<()> {
         if self.state != CallState::Prepared {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignCallAlreadyDispatched,
             )));
         }
         let mut state = self.work.work.state.lock().map_err(|_| Error::Poisoned)?;
         if state.phase != Phase::Reserved(self.step) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignCallReservationChanged,
             )));
         }
@@ -468,7 +471,7 @@ impl ForeignCall<'_> {
                         }
                         admission._state.retire_slot(
                             fe11_sys::CK_SLOT_ID::try_from(slot).map_err(|_| {
-                                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                                Error::rejected(crate::RejectionReason::ExternalExecution(
                                     crate::ExternalExecutionRejection::ForeignSlotConversion,
                                 ))
                             })?,
@@ -519,7 +522,7 @@ impl ForeignCall<'_> {
         // parent loan. The prior phase survives publication of this receipt.
         let pending_parent = self.prior == Phase::Progressable(Progress::Pending);
         let rv = fe11_sys::CK_RV::try_from(code).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ExternalExecution(
+            Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignReturnCodeConversion,
             ))
         })?;
@@ -531,7 +534,7 @@ impl ForeignCall<'_> {
                 code,
             });
             if self.state != CallState::Dispatched || state.phase != Phase::Issued(self.step) {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignNativeReturnWithoutMatchingDispatch,
                 )));
             }
@@ -562,7 +565,7 @@ impl ForeignCall<'_> {
                         && self.step == ForeignStep::Start
                         && rv == fe11_sys::CKR_OK
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                        return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                             crate::ExternalExecutionRejection::ForeignOpenSessionReceiptRequired,
                         )));
                     } else if self.work.work.kind == ForeignWorkKind::Session
@@ -579,7 +582,7 @@ impl ForeignCall<'_> {
                     }
                 }
                 ForeignCompletion::Uncertain => Phase::Uncertain,
-                _ => return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                _ => return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignReturnDoesNotProveDeclaredCompletion,
                 ))),
             };
@@ -700,18 +703,18 @@ impl ForeignCallbackHandle {
     /// An error must be translated by the adapter into the callback ABI's refusal;
     /// it does not authorize accessing already retired graph state.
     pub fn enter(&self) -> Result<ForeignCallback> {
-        let inner = self.inner.upgrade().ok_or(Error::Rejected(
+        let inner = self.inner.upgrade().ok_or(Error::rejected(
             crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignRuntimeRetired,
             ),
         ))?;
-        let participant = self.participant.upgrade().ok_or(Error::Rejected(
+        let participant = self.participant.upgrade().ok_or(Error::rejected(
             crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignParticipantRetired,
             ),
         ))?;
         if participant.finalized.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignInitializationFinalized,
             )));
         }
@@ -720,7 +723,7 @@ impl ForeignCallbackHandle {
             .as_ref()
             .map(|work| {
                 work.upgrade()
-                    .ok_or(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                    .ok_or(Error::rejected(crate::RejectionReason::ExternalExecution(
                         crate::ExternalExecutionRejection::ForeignGraphRetired,
                     )))
             })
@@ -729,7 +732,7 @@ impl ForeignCallbackHandle {
             Some(inner.foreign.image_id()),
             &inner.symmetric_budget,
         )
-        .ok_or(Error::Rejected(crate::RejectionReason::ExternalExecution(
+        .ok_or(Error::rejected(crate::RejectionReason::ExternalExecution(
             crate::ExternalExecutionRejection::ForeignCallbackScopeAllocation,
         )))?;
         let dispatch = inner.foreign.callback_dispatch()?;
@@ -753,13 +756,13 @@ impl ForeignCallbackHandle {
                     | Phase::JoinReserved
             )
         }) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignCallbackGraphRetired,
             )));
         }
         let mut previous = counter.load(Ordering::Acquire);
         loop {
-            let entered = previous.checked_add(1).ok_or(Error::Rejected(
+            let entered = previous.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignCallbackCountExhausted,
                 ),

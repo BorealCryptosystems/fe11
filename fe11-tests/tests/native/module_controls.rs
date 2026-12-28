@@ -57,9 +57,10 @@ fn expect_error<T>(result: fe11::Result<T>, expected: Error) -> std::result::Res
 }
 
 fn module_closed() -> Error {
-    Error::Rejected(RejectionReason::ModuleLifecycle(
-        ModuleLifecycleRejection::ModuleClosed,
-    ))
+    Error::Rejected(
+        RejectionReason::ModuleLifecycle(ModuleLifecycleRejection::ModuleClosed),
+        None,
+    )
 }
 
 fn check_owned(
@@ -87,9 +88,10 @@ fn check_owned(
     let before = module.call_counts()?;
     let mut expected = before.clone();
     let refusal = if matches!(state, "DRAINING" | "CLOSED_WITH_DRAIN") {
-        Error::Busy(BusyReason::LocalAdmission(
-            LocalAdmissionBusy::ModuleDraining,
-        ))
+        Error::Busy(
+            BusyReason::LocalAdmission(LocalAdmissionBusy::ModuleDraining),
+            fe11::ResourceRefusal::unavailable(),
+        )
     } else {
         module_closed()
     };
@@ -172,7 +174,11 @@ pub(super) fn finish<W: Write>(
 }
 
 pub fn execute<W: Write>(
-    module: Module, config: &Configuration, path: &Path, mode: &str, report: Report<W>,
+    module: Module,
+    config: &Configuration,
+    path: &Path,
+    mode: &str,
+    report: Report<W>,
 ) -> io::Result<bool> {
     if mode == "active-pair" {
         return active_pair::execute(module, config, path, report);
@@ -201,9 +207,10 @@ fn shared_body(
 ) -> std::result::Result<(), Failure> {
     let peer = owner.client()?;
     let before = owner.module().call_counts()?;
-    let error = Error::Rejected(RejectionReason::ModuleLifecycle(
-        ModuleLifecycleRejection::RuntimeOwnerRequired,
-    ));
+    let error = Error::Rejected(
+        RejectionReason::ModuleLifecycle(ModuleLifecycleRejection::RuntimeOwnerRequired),
+        None,
+    );
     match action {
         "begin_drain" => expect_error(client.begin_drain(), error)?,
         "close" => expect_error(client.close(), error)?,

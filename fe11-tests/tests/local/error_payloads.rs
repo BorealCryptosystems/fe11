@@ -95,7 +95,7 @@ fn output_size_payloads_keep_distinct_required_and_supplied_values() {
 #[test]
 fn compound_errors_preserve_both_payloads_and_the_documented_source_chain() {
     let primary = native(u64::MAX, true);
-    let secondary = Error::AdmissionDeadline;
+    let secondary = Error::AdmissionDeadline(None);
     let size = NativeOutputSize {
         function: "C_GetOperationState",
         code: 0x150,
@@ -171,10 +171,11 @@ fn resource_and_attribute_errors_preserve_ordered_provenance() {
                 resource,
                 requested,
                 limit,
+                refusal: fe11::ResourceRefusal::unavailable(),
             },
             |e| {
                 matches!(e,
-            Error::ResourceLimitExceeded { resource: ResourceKind::SymmetricByteBudget, requested: r, limit: l }
+            Error::ResourceLimitExceeded { resource: ResourceKind::SymmetricByteBudget, requested: r, limit: l, .. }
             if *r == requested && *l == limit)
             },
         );
@@ -193,16 +194,18 @@ fn resource_and_attribute_errors_preserve_ordered_provenance() {
             AttributeBatchCalls::Two { first, second },
         ] {
             for cause in [
-                AttributeAdmissionFailure::Busy(BusyReason::from(
-                    AeadMessagesBusy::AeadControlChanged,
-                )),
+                AttributeAdmissionFailure::Busy(
+                    BusyReason::from(AeadMessagesBusy::AeadControlChanged),
+                    fe11::ResourceRefusal::unavailable(),
+                ),
                 AttributeAdmissionFailure::ResourceLimitExceeded {
                     resource,
                     requested,
                     limit,
+                    refusal: fe11::ResourceRefusal::unavailable(),
                 },
-                AttributeAdmissionFailure::Cancelled,
-                AttributeAdmissionFailure::Deadline,
+                AttributeAdmissionFailure::Cancelled(None),
+                AttributeAdmissionFailure::Deadline(None),
             ] {
                 assert!(!cause.to_string().is_empty());
                 check(Error::AttributeReadInterrupted { calls, cause }, |e| {
@@ -244,8 +247,8 @@ fn initialization_fields_and_simple_states_remain_distinct() {
     }
     let cases = [
         Error::InvalidCiphertext,
-        Error::AdmissionCancelled,
-        Error::AdmissionDeadline,
+        Error::AdmissionCancelled(None),
+        Error::AdmissionDeadline(None),
         Error::Poisoned,
     ];
     for (i, error) in cases.iter().enumerate() {

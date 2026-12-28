@@ -8,7 +8,7 @@ use crate::{
 use std::mem::size_of;
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::KeyTransport(
+    Error::rejected(crate::RejectionReason::KeyTransport(
         crate::KeyTransportRejection::OaepStorageAccounting,
     ))
 }
@@ -21,7 +21,7 @@ fn bytes(length: usize) -> Result<Vec<u8>> {
     crate::bounds::ck_length(length)?;
     let mut value = Vec::new();
     value.try_reserve_exact(length).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::KeyTransport(
+        Error::rejected(crate::RejectionReason::KeyTransport(
             crate::KeyTransportRejection::RsaCiphertextAllocation,
         ))
     })?;

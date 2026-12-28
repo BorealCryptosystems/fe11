@@ -66,16 +66,16 @@ impl StreamCounter {
     pub(crate) fn from_wire(bits: u64, bytes: &[u8]) -> Result<Self> {
         match bits {
             32 => Ok(Self::Bits32(bytes.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                Error::rejected(crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::Value32BitStreamCounterLength,
                 ))
             })?)),
             64 => Ok(Self::Bits64(bytes.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                Error::rejected(crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::Value64BitStreamCounterLength,
                 ))
             })?)),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::StreamCounterWidth,
                 ),
@@ -118,7 +118,7 @@ impl StreamCipherParameters {
         // PKCS#11 3.2 table 256: the IETF variant has a 32-bit block counter
         // addressing 64-byte blocks. Native code handles the initial counter.
         if matches!(self, Self::ChaCha20Ietf { .. }) && input as u128 > (1u128 << 38) {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::Chacha20IetfMessageLength,
                 ),
@@ -142,7 +142,7 @@ impl StreamCipherParameters {
             (CKM_CHACHA20, StreamCounter::Bits64(counter), 8) => Self::ChaCha20 {
                 counter,
                 nonce: nonce.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamNonceWidth,
                     ))
                 })?,
@@ -150,7 +150,7 @@ impl StreamCipherParameters {
             (CKM_CHACHA20, StreamCounter::Bits32(counter), 12) => Self::ChaCha20Ietf {
                 counter,
                 nonce: nonce.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamNonceWidth,
                     ))
                 })?,
@@ -158,7 +158,7 @@ impl StreamCipherParameters {
             (CKM_CHACHA20, StreamCounter::Bits64(counter), 24) => Self::XChaCha20 {
                 counter,
                 nonce: nonce.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamNonceWidth,
                     ))
                 })?,
@@ -166,7 +166,7 @@ impl StreamCipherParameters {
             (CKM_SALSA20, StreamCounter::Bits64(counter), 8) => Self::Salsa20 {
                 counter,
                 nonce: nonce.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamNonceWidth,
                     ))
                 })?,
@@ -174,13 +174,13 @@ impl StreamCipherParameters {
             (CKM_SALSA20, StreamCounter::Bits64(counter), 24) => Self::XSalsa20 {
                 counter,
                 nonce: nonce.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamNonceWidth,
                     ))
                 })?,
             },
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::StreamMechanismCounterNonceTuple,
                     ),
@@ -217,7 +217,7 @@ impl StreamFrame {
     ) -> Result<Self> {
         let expected_counter = selection.counter();
         if counter.capacity() != expected_counter.bytes().len() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::StreamSnapshotCounterWidth,
                 ),

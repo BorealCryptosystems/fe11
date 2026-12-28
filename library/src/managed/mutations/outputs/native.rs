@@ -105,9 +105,7 @@ impl PreparedCall {
                     access,
                     diagnostic,
                     creation,
-                    || {
-
-                    },
+                    || {},
                     |cause| cleanup.mark_remaining(cause),
                 )?;
                 let (handles, creation, receipt, value) = effect.into_parts_with_output();
@@ -200,12 +198,12 @@ impl Output {
             {
                 Ok(*handle)
             }
-            Self::Pair { handles, .. } => handles.get(index).copied().ok_or(Error::Rejected(
+            Self::Pair { handles, .. } => handles.get(index).copied().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::PairOutputSlot,
                 ),
             )),
-            Self::Tls { data, .. } => data.slots().get(index).copied().ok_or(Error::Rejected(
+            Self::Tls { data, .. } => data.slots().get(index).copied().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::TlsOutputSlot,
                 ),
@@ -214,11 +212,11 @@ impl Output {
                 data.output_handles()
                     .get(index)
                     .copied()
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::Sp800OutputSlot,
                     )))
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputSlot,
             ))),
         }
@@ -230,7 +228,7 @@ impl Output {
             Self::Key { value, .. } | Self::Pair { value, .. } if value.is_err() => {
                 let Err(error) = std::mem::replace(
                     value,
-                    Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::GenerationOutputConsumed,
                     ))),
                 ) else {
@@ -241,7 +239,7 @@ impl Output {
             Self::Transport { value, .. } if value.is_err() => {
                 let Err(error) = std::mem::replace(
                     value,
-                    Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                    Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                         crate::ObjectPublicationRejection::TransportOutputConsumed,
                     ))),
                 ) else {

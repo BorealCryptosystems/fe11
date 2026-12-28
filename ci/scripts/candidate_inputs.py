@@ -10,7 +10,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVES = ROOT / "ci/candidate"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 MEMBERS = {"fe11": "library", "fe11-tests": "fe11-tests",
            "fe11-verify-engine-api": "verify-engine-api",
            "fe11-verify-engine": "verify-engine", "fe11-sys": None}
@@ -110,7 +110,7 @@ def check(sys_source=None):
                 if key == "Cargo.toml":
                     package = tomllib.loads(data.decode("utf-8"))["package"]
                     if (package["name"] != name or package["version"] != VERSION
-                            or package["rust-version"] != "1.81"):
+                            or package["rust-version"] != "1.87"):
                         raise ValueError("Normalized package metadata differs")
                 if key == "Cargo.lock":
                     check_lock(data, name)

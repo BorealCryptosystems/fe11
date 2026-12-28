@@ -52,14 +52,14 @@ impl Acquired {
     ) -> Result<crate::advanced::restoration_keys::BoundKeys> {
         use crate::advanced::restoration_keys::BoundKeys;
         match self {
-            Self::Consumed => Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            Self::Consumed => Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::RestorationBindingAlreadyConsumed,
             ))),
             Self::Readers(permits) => readers(permits),
             Self::NativeMessages(_) => {
                 let encoding = keys
                     .authentication
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::MessageDestinationAbsent,
                     )))?
                     .encoding;
@@ -74,7 +74,7 @@ impl Acquired {
             } => {
                 let encoding = keys
                     .authentication
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::SignatureDestinationAbsent,
                     )))?
                     .encoding;
@@ -90,7 +90,7 @@ impl Acquired {
                 super::KeyLease::check_cipher_binding(binding)?;
                 let encoding = keys
                     .encryption
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::CipherDestinationAbsent,
                     )))?
                     .encoding;
@@ -137,7 +137,7 @@ impl<'a> Prepared<'a> {
         if keys.extension.is_some()
             && !matches!(body, OperationBody::Digest(_) | OperationBody::Cipher(_))
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::DigestDeclarationOnAnotherFamily,
             )));
         }
@@ -151,7 +151,7 @@ impl<'a> Prepared<'a> {
         }
         if let OperationBody::NativeMessages(source) = body {
             if keys.encryption.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::MessageHasNoCipherKeyRole,
                 )));
             }
@@ -166,7 +166,7 @@ impl<'a> Prepared<'a> {
                 ..
             }) = keys.authentication
             else {
-                return Err(Error::Rejected(crate::RejectionReason::Persistence(
+                return Err(Error::rejected(crate::RejectionReason::Persistence(
                     crate::PersistenceRejection::NativeMessageDestinationRequired,
                 )));
             };
@@ -211,13 +211,13 @@ impl<'a> Prepared<'a> {
             && descriptor.family != record::Family::Digest
             && !descriptor.family.is_cipher()
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::DigestDeclarationOnAnotherFamily,
             )));
         }
         if descriptor.family == record::Family::NativeMessages {
             if keys.encryption.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::MessageHasNoCipherKeyRole,
                 )));
             }
@@ -232,14 +232,14 @@ impl<'a> Prepared<'a> {
                 ..
             }) = keys.authentication
             else {
-                return Err(Error::Rejected(crate::RejectionReason::Persistence(
+                return Err(Error::rejected(crate::RejectionReason::Persistence(
                     crate::PersistenceRejection::NativeMessageDestinationRequired,
                 )));
             };
             let record =
                 messages
                     .native()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                    .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::GenericMessageArchiveBodyAbsent,
                     )))?;
             return native_messages::restoration::Destination::imported(
@@ -310,7 +310,7 @@ impl<'a> Prepared<'a> {
                 )
             })
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+            return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                 crate::OperationKeysRejection::SignatureReferenceOnAnotherOperationFamily,
             )));
         }
@@ -348,7 +348,7 @@ impl<'a> Prepared<'a> {
                     || storage.transfers.iter().any(Option::is_some)
                     || storage.permissions.is_some()
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::NativeDestinationStorageWithoutNativeRole,
                     )));
                 }
@@ -426,7 +426,7 @@ impl<'a> Prepared<'a> {
                         || storage.transfers.iter().any(Option::is_some)
                         || storage.permissions.is_some()
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                        return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                             crate::OperationKeysRejection::UnexpectedReaderPreparationStorage,
                         )));
                     }

@@ -29,7 +29,7 @@ impl<'a> Spec<'a> {
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
             crate::ObjectPublicationRejection::NativeOutputGraphSize,
         )))
 }
@@ -64,7 +64,7 @@ impl Initial {
         let mut bytes = Self::fixed_bytes()?;
         let mut count = 0usize;
         for spec in specs {
-            count = count.checked_add(1).ok_or(Error::Rejected(
+            count = count.checked_add(1).ok_or(Error::rejected(
                 crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::OutputCleanupCount,
                 ),
@@ -93,7 +93,7 @@ impl Initial {
         let specs = specs.into_iter();
         let mut slots = Vec::new();
         slots.try_reserve_exact(specs.size_hint().0).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectPublication(
+            Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputSlotAllocation,
             ))
         })?;
@@ -121,13 +121,13 @@ impl Initial {
             });
         }
         if slots.is_empty() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputListEmpty,
             )));
         }
         let mut publication = Vec::new();
         publication.try_reserve_exact(slots.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectPublication(
+            Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativePublicationAllocation,
             ))
         })?;
@@ -145,7 +145,7 @@ impl Initial {
             self.slots
                 .capacity()
                 .checked_mul(std::mem::size_of::<Slot>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputSlotSize,
                 )))?,
         )?;
@@ -157,7 +157,7 @@ impl Initial {
                 selected,
             } = &slot.state
             else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputPreparationState,
                 )));
             };
@@ -175,7 +175,7 @@ impl Initial {
             self.publication
                 .capacity()
                 .checked_mul(std::mem::size_of::<crate::NativeObjectRef>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativePublicationAccounting,
                 )))?,
         )
@@ -221,14 +221,14 @@ impl Initial {
                 &mut permit,
                 &mut prepaid,
             )?);
-            slot.content = contents.next().ok_or(Error::Rejected(
+            slot.content = contents.next().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputContentLayout,
                 ),
             ))?;
         }
         if contents.next().is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            return Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeOutputContentLayout,
             )));
         }
@@ -236,7 +236,7 @@ impl Initial {
         let publication_bytes = publication
             .capacity()
             .checked_mul(std::mem::size_of::<crate::NativeObjectRef>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativePublicationAccounting,
             )))?;
         publication_credit = prepaid.split(publication_bytes)?;
@@ -247,7 +247,7 @@ impl Initial {
             self.slots
                 .capacity()
                 .checked_mul(std::mem::size_of::<Slot>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectPublication(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectPublication(
                     crate::ObjectPublicationRejection::NativeOutputSlotSize,
                 )))?,
         )?;

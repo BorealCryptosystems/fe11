@@ -99,7 +99,8 @@ fn check(
         32,
     )
     .map_err(Failure::Input)?;
-    if digest.as_bytes() != known || key.fingerprint().as_slice() != case.fingerprint {
+    if digest.as_bytes() != known || key.spki_fingerprint().sha256().as_slice() != case.fingerprint
+    {
         return Err(Failure::Oracle("verification_guard_producer"));
     }
     let before = module.call_counts()?;
@@ -117,13 +118,18 @@ fn check(
                 ..fe11::ResourceOverrides::default()
             }),
         ) {
-            Err(Error::Rejected(RejectionReason::PublicVerification(
-                PublicVerificationRejection::EddsaInstanceAndKeyCurveDiffer,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::PublicVerification(
+                    PublicVerificationRejection::EddsaInstanceAndKeyCurveDiffer,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("edwards_curve_mismatch_accepted")),
         }
-        if key.fingerprint().as_slice() != case.fingerprint || module.call_counts()? != before {
+        if key.spki_fingerprint().sha256().as_slice() != case.fingerprint
+            || module.call_counts()? != before
+        {
             return Err(Failure::Oracle(
                 "edwards_curve_guard_changed_owner_or_dispatched",
             ));
@@ -143,9 +149,12 @@ fn check(
                 ..fe11::ResourceOverrides::default()
             }),
         ) {
-            Err(Error::Rejected(RejectionReason::PublicVerification(
-                PublicVerificationRejection::NotAnEdwardsReference,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::PublicVerification(
+                    PublicVerificationRejection::NotAnEdwardsReference,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("rsa_key_accepted_as_edwards")),
         }
@@ -234,7 +243,7 @@ fn check(
         _ => return Err(Failure::Input("verification_guard_action")),
     };
     match actual {
-        Err(Error::Rejected(RejectionReason::ClassicalSignatures(reason)))
+        Err(Error::Rejected(RejectionReason::ClassicalSignatures(reason), _))
             if reason == expected =>
         {
             ()
@@ -245,7 +254,7 @@ fn check(
     if dsa {
         dsa_control(key, if case.action == "dsa_der" { 20 } else { 32 })?;
     }
-    if key.fingerprint().as_slice() != case.fingerprint
+    if key.spki_fingerprint().sha256().as_slice() != case.fingerprint
         || digest.as_bytes() != known
         || module.call_counts()? != before
     {

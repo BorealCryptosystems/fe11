@@ -25,9 +25,10 @@ fn random(session: &Session, length: usize) -> std::result::Result<(), Failure> 
 fn occupied(module: &Module, session: &Session, length: usize) -> std::result::Result<(), Failure> {
     let before = module.call_counts()?;
     match session.generate_random(length) {
-        Err(Error::Busy(BusyReason::MemoryAccounting(
-            MemoryAccountingBusy::SymmetricByteBudget,
-        ))) => (),
+        Err(Error::Busy(
+            BusyReason::MemoryAccounting(MemoryAccountingBusy::SymmetricByteBudget),
+            _,
+        )) => (),
         Err(error) => return Err(error.into()),
         Ok(_) => return Err(Failure::Oracle("capture_credit_expected_occupied_boundary")),
     }
@@ -56,9 +57,10 @@ fn available(
                 drop(value);
                 low = middle;
             }
-            Err(Error::Busy(BusyReason::MemoryAccounting(
-                MemoryAccountingBusy::SymmetricByteBudget,
-            ))) => {
+            Err(Error::Busy(
+                BusyReason::MemoryAccounting(MemoryAccountingBusy::SymmetricByteBudget),
+                _,
+            )) => {
                 if module.call_counts()? != expected {
                     return Err(Failure::Oracle("capture_credit_busy_probe_dispatched"));
                 }

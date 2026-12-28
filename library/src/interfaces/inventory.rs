@@ -40,7 +40,7 @@ pub struct InterfaceInventory {
 }
 
 fn rejected(reason: Reason) -> Error {
-    Error::Rejected(RejectionReason::NativeInterfaces(reason))
+    Error::rejected(RejectionReason::NativeInterfaces(reason))
 }
 
 /// Copy names while the caller retains the trusted provider and excludes Finalize.

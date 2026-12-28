@@ -55,6 +55,12 @@ macro_rules! observations {
     };
 }
 observations!(IntroducedAgreementKey);
+impl IntroducedAgreementKey {
+    /// Admission facts, independent of CKA_LOCAL.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        crate::KeyEvidence::introduced(self.inner.report.origin(), false)
+    }
+}
 fn template(spec: &AgreementIntroductionSpec, importing: bool) -> Template {
     template_recipe(spec, importing)
 }
@@ -131,12 +137,12 @@ impl PreparedAgreementRestore {
             self.spec,
             evidence
                 .introduction
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::RestoredAgreementHistoryReportAbsent,
                 )))?,
             evidence
                 .mechanisms
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::RestoredAgreementMechanismReportAbsent,
                 )))?,
         ))
@@ -156,11 +162,33 @@ impl PreparedAgreementRestore {
 /// Generation is observed in this call; historical declarations remain separate.
 pub struct TransportAgreementKeyPair {
     /// Private key with its selected operation/wrapping view.
-    pub private: IntroducedAgreementKey,
+    pub(crate) private: IntroducedAgreementKey,
     /// Native public companion from the same atomic generation call.
-    pub public: ManagedObjectRef,
+    pub(crate) public: ManagedObjectRef,
     /// Canonical public SPKI, independently validated for the chosen domain.
-    pub public_der: Vec<u8>,
+    pub(crate) public_der: Vec<u8>,
+}
+impl TransportAgreementKeyPair {
+    /// Borrow the private object.
+    pub fn private(&self) -> &IntroducedAgreementKey {
+        &self.private
+    }
+    /// Borrow the public object.
+    pub fn public(&self) -> &ManagedObjectRef {
+        &self.public
+    }
+    /// Canonical SPKI. Check its provenance with evidence().
+    pub fn public_der(&self) -> &[u8] {
+        &self.public_der
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().generated_pair()
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (IntroducedAgreementKey, ManagedObjectRef, Vec<u8>) {
+        (self.private, self.public, self.public_der)
+    }
 }
 impl Session {
     /// Generate an agreement pair with explicit native protection requests.
@@ -169,13 +197,14 @@ impl Session {
         &self,
         spec: AgreementIntroductionSpec,
     ) -> Result<crate::CreatedObjects<TransportAgreementKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::AgreementPairPlan::transport(spec)?;
         Ok(
             crate::advanced::agreement_pair_synchronous(self, prepared, &mut diagnostics)?.try_map(
                 |result| match result {
                     AgreementPairResult::Transport(pair) => Ok(pair),
-                    _ => Err(Error::Rejected(
+                    _ => Err(Error::rejected(
                         crate::RejectionReason::KeyDerivation(crate::KeyDerivationRejection::TransportAgreementGenerationResultOwnerMismatch),
                     )),
                 },
@@ -189,19 +218,20 @@ impl Session {
         &self,
         spec: AgreementIntroductionSpec,
         material: SecretBytes,
-        expected_spki: &[u8],
+        declared_spki: &[u8],
     ) -> Result<crate::CreatedObjects<IntroducedAgreementKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
         let material = crate::crypto::private_material::PreparedPrivateInput::borrowed(material);
         let (parsed, binding_report) = parse_pkcs8(
             material.as_slice(),
             ClassicalKeyAlgorithm::Ecdsa(spec.key.curve.curve()),
-            expected_spki,
+            declared_spki,
             self.inner.crypto_options.limits.maximum_total_bytes,
         )?;
         let PrivateMaterial::Scalar(bytes) = parsed else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementPrivateFamily,
             )));
         };
@@ -210,7 +240,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -257,7 +287,7 @@ impl Session {
             |key, evidence, _public| {
                 let report = evidence
                     .introduction
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::ImportedAgreementHistoryReportAbsent,
                     )))?
                     .with_private_encoding(binding_report);
@@ -266,7 +296,7 @@ impl Session {
                     key,
                     spec,
                     report,
-                    evidence.mechanisms.ok_or(Error::Rejected(
+                    evidence.mechanisms.ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::KeyMechanismReportAbsent,
                         ),
@@ -284,10 +314,11 @@ impl Session {
         ciphertext: &[u8],
         spec: AgreementIntroductionSpec,
     ) -> Result<crate::CreatedObjects<IntroducedAgreementKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         spec.validate()?;
         if matches!(parameters, crate::UnwrapParameters::RsaOaep { .. }) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::OaepRequiresASecretKeyDestination,
             )));
         }
@@ -306,13 +337,14 @@ impl Session {
         &self,
         spec: AgreementIntroductionSpec,
     ) -> Result<IntroducedAgreementKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::derivation::DerivationBasePlan::introduced_agreement(spec)?;
         match crate::advanced::derivation_base_synchronous(self, prepared, false, &mut diagnostics)
             .and_then(|outcome| outcome.observation)?
         {
             DerivationBaseResult::IntroducedAgreement(key) => Ok(key),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::IntroducedAgreementSelectionResultOwnerMismatch,
             ))),
         }

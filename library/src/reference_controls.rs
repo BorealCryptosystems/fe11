@@ -133,7 +133,7 @@ fn field(
 fn bytes(value: &[u8]) -> Result<AttributeValue> {
     let mut owned = Vec::new();
     owned.try_reserve_exact(value.len()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ObjectReferences(
+        Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::ReferenceMetadataAllocation,
         ))
     })?;
@@ -212,7 +212,7 @@ impl ObjectReferenceReport {
             object,
             resident::content_plan(&content),
         )? {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceObservationRequiresPreparedOwner,
             )));
         }
@@ -230,3 +230,6 @@ impl ObjectReferenceReport {
         )
     }
 }
+
+crate::owners::delivers!(ObjectReferenceReport, _bound_credit);
+crate::owners::identify_by!(ObjectReferenceReport, optional _bound_credit);

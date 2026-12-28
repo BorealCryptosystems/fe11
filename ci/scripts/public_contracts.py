@@ -48,6 +48,13 @@ def check_host_isolation(job):
     shutil.copyfile(output / "result.json", job.reports / "engine-isolation.json")
     if status:
         raise ValueError("engine host-context isolation failed")
+    if job.github and job.rust == "1.101.0":
+        kit = job.root / "native-kit"
+        identity = json.loads((kit / "identity.json").read_text())
+        shutil.copyfile(binary, kit / "local")
+        identity.update(local=digest(binary), packages=EXPECTED,
+                        checkout=os.environ["FE11_EXPECTED_COMMIT"])
+        save(kit / "identity.json", identity)
 
 
 def check_packages(job, archives, expected_tests, native_only=False):

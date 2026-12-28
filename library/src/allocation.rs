@@ -26,7 +26,7 @@ pub(crate) fn boxed<T>(value: T) -> Result<Box<T>> {
     // global allocator may return null; no pointer is used until checked below.
     let pointer = unsafe { alloc(layout) }.cast::<T>();
     if pointer.is_null() {
-        return Err(Error::Rejected(crate::RejectionReason::MemoryAllocation(
+        return Err(Error::rejected(crate::RejectionReason::MemoryAllocation(
             crate::MemoryAllocationRejection::StableOwnerAllocation,
         )));
     }

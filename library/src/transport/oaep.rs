@@ -16,12 +16,12 @@ impl<'a> OaepStorage<'a> {
         Ok(Self {
             source: label,
             hash: hash.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyTransport(
+                Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::OaepHashIdentifierWidth,
                 ))
             })?,
             mgf: mgf.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::KeyTransport(
+                Error::rejected(crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::OaepMgfIdentifierWidth,
                 ))
             })?,

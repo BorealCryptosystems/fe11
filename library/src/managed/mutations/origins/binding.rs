@@ -16,7 +16,7 @@ impl CreationTicket {
     pub(super) fn creator(&self) -> Result<Arc<SessionEntry>> {
         self.creator
             .upgrade()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationSessionReleased,
             )))
     }
@@ -65,7 +65,7 @@ impl CreationTicket {
 
     pub(super) fn release_uncreated(&self, s: &State) {
         let result = (|| {
-            let inner = self.inner.upgrade().ok_or(Error::Rejected(
+            let inner = self.inner.upgrade().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerUnavailable,
                 ),
@@ -78,14 +78,14 @@ impl CreationTicket {
                 let origin = catalog
                     .pending_creations
                     .get(&self.pending_key(key))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreationRecordMissing,
                     )))?;
                 if !std::sync::Weak::ptr_eq(&Arc::downgrade(&origin.creator), &self.creator)
                     || origin.authentication != self.authentication
-                    || !catalog.occupied.contains(key)
+                    || !catalog.occupied.contains_key(key)
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreationRecordChanged,
                     )));
                 }
@@ -105,7 +105,7 @@ impl CreationTicket {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerUnavailable,
                 )))?;
         let mut catalog = inner.reservations.lock().map_err(|_| Error::Poisoned)?;
@@ -124,11 +124,11 @@ impl CreationTicket {
     pub(crate) fn prepare_group(self, state: &State, capacity: usize) -> Result<Self> {
         let prepared = (|| {
             if self.keys.len() != 1 || self.group_resources.len() != capacity {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::GroupCreationScope,
                 )));
             }
-            let inner = self.inner.upgrade().ok_or(Error::Rejected(
+            let inner = self.inner.upgrade().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerUnavailable,
                 ),
@@ -137,11 +137,11 @@ impl CreationTicket {
             let pending = catalog
                 .pending_creations
                 .get(&self.pending_key(&self.keys[0]))
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreatedObjectRecordMissing,
                 )))?;
             if pending.close.remaining() < capacity {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorCloseCapacityNotPrepared,
                 )));
             }
@@ -205,12 +205,12 @@ impl CreationTicket {
             // Bounded invalid identities do not establish an ABI violation.
             // Keep the destination creation tickets unresolved; do not publish,
             // revoke unrelated aliases or attempt destruction of these values.
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreatedObjectHandles,
             )));
         }
         let result = (|| {
-            let inner = self.inner.upgrade().ok_or(Error::Rejected(
+            let inner = self.inner.upgrade().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerUnavailable,
                 ),
@@ -229,13 +229,13 @@ impl CreationTicket {
                 let pending = catalog
                     .pending_creations
                     .get(&self.pending_key(key))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreatedObjectRecordMissing,
                     )))?;
                 if !std::sync::Weak::ptr_eq(&Arc::downgrade(&pending.creator), &self.creator)
                     || pending.authentication != self.authentication
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreatedObjectRecordChanged,
                     )));
                 }
@@ -246,7 +246,7 @@ impl CreationTicket {
                 let pending = catalog
                     .pending_creations
                     .get_mut(&self.pending_key(key))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreatedObjectRecordMissing,
                     )))?;
                 let close = pending.close.take()?;
@@ -317,11 +317,11 @@ pub(in crate::managed::mutations) fn check_creation_for_cleanup(
             .resource_activities
             .get(&resource(&session.entry, handle).native())
             .and_then(|entry| entry.creation)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationOriginUnavailableForCleanup,
             )))?;
         if creation.session != session.uid {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationOwnerChangedBeforeCleanup,
             )));
         }
@@ -374,7 +374,7 @@ pub(crate) fn object_creator(
             .unknown_closing
             .contains_key(&(resource.slot, resource.generation))
         {
-            return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+            return Err(Error::busy(crate::BusyReason::ObjectCreation(
                 crate::ObjectCreationBusy::UnknownCreatorSessionClosing,
             )));
         }
@@ -395,16 +395,16 @@ pub(crate) fn check_creator(creator: &ObjectCreator) -> Result<()> {
         let e =
             creator
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreatingSessionReleased,
                 )))?;
         if e.closed.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreatingSessionClosed,
             )));
         }
         if e.close_attempted.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreatingSessionClosingOrUncertain,
             )));
         }
@@ -487,12 +487,12 @@ pub(crate) fn forget_private_origins(
     let capacity = objects
         .len()
         .checked_add(managed.len())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::LogoutAliasSnapshotSize,
         )))?;
     let mut survivors = std::collections::HashSet::new();
     survivors.try_reserve(capacity).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ObjectCreation(
+        Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::LogoutAliasSnapshotAllocation,
         ))
     })?;

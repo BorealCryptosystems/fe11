@@ -34,13 +34,13 @@ pub(crate) fn observe<T>(
     };
     let fixed = std::mem::size_of::<FingerprintOwner>()
         .checked_add(Prepared::allocation_bytes())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
             crate::ObjectContentRejection::FingerprintOwnerStorageSize,
         )))?;
     let mut required =
         ReadStorage::requested(recipe)?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintOwnerStorageSize,
             )))?;
     let (coordination, access) = loop {
@@ -53,7 +53,7 @@ pub(crate) fn observe<T>(
         let actual = storage
             .allocated_bytes()?
             .checked_add(fixed)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintOwnerStorageSize,
             )))?;
         if actual > required {
@@ -96,7 +96,7 @@ pub(crate) fn observe<T>(
                     .publish(registry.bind_fingerprint(owner))?;
                 break (coordination, access);
             }
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(storage);
                 drop(registry);
                 drop(credit);
@@ -114,7 +114,7 @@ pub(crate) fn observe<T>(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintPossessionAbsent,
                 )))?;
         let handle = session.managed_handle(&owned_access, object)?;
@@ -126,7 +126,7 @@ pub(crate) fn observe<T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintOwnerAbsent,
             )))?
             .fingerprint_mut()?;
@@ -144,7 +144,7 @@ pub(crate) fn observe<T>(
         }
         let need = owner
             .need()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::FingerprintPreparationNeedAbsent,
             )))?;
         drop(payload);
@@ -156,7 +156,7 @@ pub(crate) fn observe<T>(
             waiter.check()?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -173,7 +173,7 @@ pub(crate) fn observe<T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectContent(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::FingerprintOwnerAbsent,
                 )))?
                 .fingerprint_mut()?

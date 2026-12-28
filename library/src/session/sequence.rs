@@ -138,13 +138,13 @@ impl<'a> Sequence<'a> {
     // Refusal does not terminate an already-started native operation.
     pub(crate) fn check_context(&self) -> Result<()> {
         if self.completion.get() == Completion::Uncertain {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SequenceOutcomeUncertain,
             )));
         }
         let (state, session) =
             self.context
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::SequenceContextUnavailable,
                 )))?;
         session.entry(state)?;
@@ -244,14 +244,14 @@ impl<'a> Sequence<'a> {
         if let Some((state, _)) = self.context {
             state.native.mark_uncertain();
         }
-        Error::Rejected(reason)
+        Error::rejected(reason)
     }
 
     pub(crate) fn invalid_value(&self, reason: crate::RejectionReason) -> Error {
         // Publication is refused. Preserve the known successful native output
         // and termination in the diagnostic; do not invite a business retry.
         // An uncompleted multipart/message owner still withdraws on Drop.
-        let cause = Error::Rejected(reason);
+        let cause = Error::rejected(reason);
         if self.completion.get() == Completion::Terminated {
             if let Some(function) = self.output_function.get() {
                 return self.completed_error(function, cause);

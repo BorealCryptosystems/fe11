@@ -19,7 +19,7 @@ pub(super) fn execute_published<'a, T>(
     let mut prepared_authentication;
     let request = request.into();
     if !alignment.is_power_of_two() {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::NativeOutputAlignment,
             ),
@@ -265,7 +265,7 @@ pub(super) fn execute_published<'a, T>(
     };
     request.contract.check(&session.inner, operation)?;
     if key.is_none() && authentication.is_some() {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::DigestExtensionHasNoContextualKeyAuthentication),
         ));
     }
@@ -278,7 +278,7 @@ pub(super) fn execute_published<'a, T>(
         multipart_parts.is_some(),
     )?;
     bounds::ck_length(capacity)?;
-    let allocation = capacity.checked_add(alignment - 1).ok_or(Error::Rejected(
+    let allocation = capacity.checked_add(alignment - 1).ok_or(Error::rejected(
         crate::RejectionReason::MechanismExtensions(
             crate::MechanismExtensionsRejection::NativeAlignedOutputAccounting,
         ),
@@ -292,7 +292,7 @@ pub(super) fn execute_published<'a, T>(
         .and_then(|n| n.checked_add(input_bytes.checked_add(signature.len())?.checked_mul(2)?))
         .and_then(|n| n.checked_add(allocation))
         .and_then(|n| n.checked_add(diagnostic_bytes))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::MechanismExtensions(
                 crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting,
             ),
@@ -346,7 +346,7 @@ pub(super) fn execute_published<'a, T>(
                         let admitted = required
                             .checked_add(revocation_bytes)
                             .and_then(|n| n.checked_add(overhead))
-                            .ok_or(Error::Rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
+                            .ok_or(Error::rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
                         let mut prepaid = crate::advanced::reserve_preparation_at_epoch(
                             session, admitted, &progress, epoch,
                         )?;
@@ -368,7 +368,7 @@ pub(super) fn execute_published<'a, T>(
                             .checked_add(
                                 crate::native::frame::SessionFrame::<'_, Call>::allocation_bytes(),
                             )
-                            .ok_or(Error::Rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
+                            .ok_or(Error::rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
                         let signature_bytes = signature_storage.allocated_bytes()?;
                         let actual = graph
                             .allocated_bytes()?
@@ -379,7 +379,7 @@ pub(super) fn execute_published<'a, T>(
                             .and_then(|n| n.checked_add(diagnostic_bytes))
                             .and_then(|n| n.checked_add(revocation_actual))
                             .and_then(|n| n.checked_add(overhead))
-                            .ok_or(Error::Rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
+                            .ok_or(Error::rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
                         if actual > admitted {
                             drop(revocation);
                             drop(output);
@@ -390,7 +390,7 @@ pub(super) fn execute_published<'a, T>(
                             required = actual
                                 .checked_sub(revocation_bytes)
                                 .and_then(|n| n.checked_sub(overhead))
-                                .ok_or(Error::Rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
+                                .ok_or(Error::rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::ExtensionCallAllocationAccounting)))?;
                             continue;
                         }
                         prepaid.release(admitted - actual);
@@ -402,7 +402,7 @@ pub(super) fn execute_published<'a, T>(
                         let mut output = output.bind(&mut prepaid)?;
                         let output_offset = output.as_mut().as_mut_ptr().align_offset(alignment);
                         if output_offset > alignment - 1 {
-                            return Err(Error::Rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::NativeOutputAlignmentUnavailable)));
+                            return Err(Error::rejected(crate::RejectionReason::MechanismExtensions(crate::MechanismExtensionsRejection::NativeOutputAlignmentUnavailable)));
                         }
                         let prepared = Call {
                             mechanism: CK_MECHANISM {
@@ -478,7 +478,7 @@ pub(super) fn execute_published<'a, T>(
         let expected = (data.mechanism.mechanism, pointer, length);
         let single_input = data.input.single();
         if single_input.is_some() != route.update().is_none() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::MechanismExtensions(
                     crate::MechanismExtensionsRejection::ExtensionInputRouteChanged,
                 ),
@@ -501,7 +501,7 @@ pub(super) fn execute_published<'a, T>(
         sequence
             .inspect_return(rv, init_name, SequencePhase::Initialize, || {
                 if !data.unchanged(expected) {
-                    return Err(Error::Rejected(crate::RejectionReason::MechanismExtensions(
+                    return Err(Error::rejected(crate::RejectionReason::MechanismExtensions(
                         crate::MechanismExtensionsRejection::ExtensionInitializationInputMutation,
                     )));
                 }
@@ -538,7 +538,7 @@ pub(super) fn execute_published<'a, T>(
                 sequence.inspect_return(
                     rv, name, SequencePhase::Continue(OutputRequest::Unspecified), || {
                         if !data.unchanged(expected) {
-                            return Err(Error::Rejected(crate::RejectionReason::MechanismExtensions(
+                            return Err(Error::rejected(crate::RejectionReason::MechanismExtensions(
                                 crate::MechanismExtensionsRejection::ExtensionUpdateInputMutation,
                             )));
                         }
@@ -576,7 +576,7 @@ pub(super) fn execute_published<'a, T>(
                 SequencePhase::Continue(OutputRequest::Buffer),
                 || {
                     if !data.unchanged(expected) {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::MechanismExtensions(
                                 crate::MechanismExtensionsRejection::ExtensionNativeInputMutation,
                             ),

@@ -25,11 +25,11 @@ impl PublicationSlots {
         let reserved = catalog
             .publication_reserved
             .checked_add(count)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationPublicationCapacity,
             )))?;
         catalog.origins.try_reserve(reserved).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ObjectCreatorAllocation,
             ))
         })?;
@@ -37,7 +37,7 @@ impl PublicationSlots {
             .resource_activities
             .try_reserve(reserved)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::ResourceActivityAllocation,
                 ))
             })?;
@@ -63,7 +63,7 @@ impl PublicationSlots {
                 .saturating_sub(catalog.resource_activities.len())
                 < count
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationPublicationCapacityChanged,
             )));
         }
@@ -74,7 +74,7 @@ impl PublicationSlots {
     /// the atomic also permits Drop to inspect the unused count without a borrow.
     pub(super) fn consume(&self, catalog: &mut Catalog) -> Result<()> {
         let remaining = self.remaining.load(Ordering::Relaxed);
-        let next = remaining.checked_sub(1).ok_or(Error::Rejected(
+        let next = remaining.checked_sub(1).ok_or(Error::rejected(
             crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationPublicationSlotExhausted,
             ),
@@ -83,7 +83,7 @@ impl PublicationSlots {
             catalog
                 .publication_reserved
                 .checked_sub(1)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationPublicationAccounting,
                 )))?;
         self.remaining.store(next, Ordering::Relaxed);

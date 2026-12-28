@@ -69,18 +69,18 @@ pub(super) fn check_mapping(
     maximum: NonZeroUsize,
 ) -> Result<()> {
     if address == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::NullLoadedImageAddress,
         )));
     }
     let capacity = u32::try_from(maximum.get()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathSize,
         ))
     })?;
     let mut units = Vec::new();
     units.try_reserve_exact(maximum.get()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathAllocation,
         ))
     })?;
@@ -97,12 +97,12 @@ pub(super) fn check_mapping(
         )
     };
     let length = usize::try_from(length).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathSize,
         ))
     })?;
     if length == 0 || length >= units.len() || units[length] != 0 || units[..length].contains(&0) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathUnavailableOrTruncated,
         )));
     }
@@ -111,19 +111,19 @@ pub(super) fn check_mapping(
     const DEVICE: &[u16] = &[92, 68, 101, 118, 105, 99, 101, 92];
     const GLOBAL_ROOT: &[u16] = &[92, 92, 63, 92, 71, 76, 79, 66, 65, 76, 82, 79, 79, 84];
     if !units[..length].starts_with(DEVICE) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathNamespaceUnavailable,
         )));
     }
     let total = GLOBAL_ROOT
         .len()
         .checked_add(length)
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeLoading(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathSize,
         )))?;
     let mut absolute = Vec::new();
     absolute.try_reserve_exact(total).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::MappedImagePathAllocation,
         ))
     })?;
@@ -136,12 +136,12 @@ pub(super) fn check_mapping(
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::MappedImageFileUnavailable,
             ))
         })?;
     if file_identity(&file)? != expected {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::LoadedImageFileIdentityMismatch,
         )));
     }
@@ -168,7 +168,7 @@ pub(super) fn check_export(
         )
     };
     if found == 0 || owner.is_null() || owner as usize != image_base {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::TableSelectionExportBelongsToAnotherImage,
         )));
     }
@@ -181,7 +181,7 @@ pub(super) fn file_identity(file: &File) -> Result<FileIdentity> {
         file_id: [0; 16],
     };
     let size = u32::try_from(std::mem::size_of::<FileIdInfo>()).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFileIdentitySize,
         ))
     })?;
@@ -195,7 +195,7 @@ pub(super) fn file_identity(file: &File) -> Result<FileIdentity> {
         )
     };
     if ok == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFileIdentityUnavailable,
         )));
     }
@@ -209,18 +209,18 @@ fn final_path(file: &File, maximum: NonZeroUsize) -> Result<PathBuf> {
     let required =
         unsafe { GetFinalPathNameByHandleW(file.as_raw_handle(), std::ptr::null_mut(), 0, 0) };
     let required_usize = usize::try_from(required).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFinalPathSize,
         ))
     })?;
     if required == 0 || required_usize > maximum.get() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFinalPathUnavailableOrOverLimit,
         )));
     }
     let mut units = Vec::new();
     units.try_reserve_exact(required_usize).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFinalPathAllocation,
         ))
     })?;
@@ -230,18 +230,18 @@ fn final_path(file: &File, maximum: NonZeroUsize) -> Result<PathBuf> {
     let length =
         unsafe { GetFinalPathNameByHandleW(file.as_raw_handle(), units.as_mut_ptr(), required, 0) };
     let length = usize::try_from(length).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFinalPathSize,
         ))
     })?;
     if length == 0 || length >= units.len() || units[length] != 0 || units[..length].contains(&0) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFinalPathChangedOrInvalid,
         )));
     }
     let path = PathBuf::from(OsString::from_wide(&units[..length]));
     if !path.is_absolute() {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFinalPathIsNotAbsolute,
         )));
     }
@@ -253,24 +253,24 @@ fn pin_ancestors(path: &Path, maximum: Option<usize>) -> Result<Vec<File>> {
         .ancestors()
         .skip(1)
         .try_fold(0usize, |n, _| n.checked_add(1))
-        .ok_or(Error::Rejected(crate::RejectionReason::NativeLoading(
+        .ok_or(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleAncestorCount,
         )))?;
     if maximum.is_some_and(|maximum| count > maximum) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleAncestorLimit,
         )));
     }
     let mut paths = Vec::new();
     paths.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleAncestorAllocation,
         ))
     })?;
     paths.extend(path.ancestors().skip(1));
     let mut held = Vec::new();
     held.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleAncestorAllocation,
         ))
     })?;
@@ -282,17 +282,17 @@ fn pin_ancestors(path: &Path, maximum: Option<usize>) -> Result<Vec<File>> {
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
             .open(path)
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ModuleAncestorPinUnavailable,
                 ))
             })?;
         let metadata = file.metadata().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ModuleAncestorMetadata,
             ))
         })?;
         if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ModuleAncestorIsNotAPlainDirectory,
             )));
         }
@@ -312,19 +312,19 @@ fn pinned_file(path: &Path, reject_reparse: bool) -> Result<File> {
         })
         .open(path)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ModuleFilePinUnavailable,
             ))
         })?;
     let metadata = file.metadata().map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeLoading(
+        Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleFilePinMetadata,
         ))
     })?;
     if !metadata.is_file()
         || (reject_reparse && metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
     {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModulePinnedTargetIsNotAPlainFile,
         )));
     }
@@ -354,7 +354,7 @@ pub(super) fn open_pinned(
         .as_ref()
         .is_some_and(|expected| expected != &resolved)
     {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModuleResolvedAncestorChainChanged,
         )));
     }
@@ -362,7 +362,7 @@ pub(super) fn open_pinned(
     // must remain the original pinned file after ancestor acquisition.
     let checked = pinned_file(&resolved, true)?;
     if file_identity(&file)? != file_identity(&checked)? {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::ModulePinnedFileIdentityChanged,
         )));
     }

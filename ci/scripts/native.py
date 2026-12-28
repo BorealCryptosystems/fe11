@@ -7,8 +7,8 @@ import shutil
 import subprocess
 from common import digest, extract, save
 
-OPENSSL_URL = "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz"
-OPENSSL_SHA = "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+OPENSSL_URL = "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz"
+OPENSSL_SHA = "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 
 
 def msvc(job):
@@ -33,7 +33,7 @@ def build(job):
     job.fetch(OPENSSL_URL, archive, OPENSSL_SHA)
     extracted = job.root / "openssl-source"
     extract(archive, extracted)
-    source = extracted / "openssl-3.5.9"
+    source = extracted / "openssl-3.5.10"
     perl = shutil.which("perl", path=job.env["PATH"])
     if not perl:
         raise ValueError("Perl prerequisite missing")
@@ -78,9 +78,9 @@ def build(job):
     job.env.update(OPENSSL_DIR=str(prefix), OPENSSL_LIB_DIR=str(prefix / "lib"),
                    OPENSSL_INCLUDE_DIR=str(prefix / "include"), OPENSSL_STATIC="1", OPENSSL_NO_VENDOR="1")
     headers = prefix / "include/openssl"
-    if '"3.5.9"' not in (headers / "opensslv.h").read_text():
+    if '"3.5.10"' not in (headers / "opensslv.h").read_text():
         raise ValueError("wrong OpenSSL headers")
-    receipt = {"source_url": OPENSSL_URL, "source_sha256": OPENSSL_SHA, "version": "3.5.9",
+    receipt = {"source_url": OPENSSL_URL, "source_sha256": OPENSSL_SHA, "version": "3.5.10",
         "target": target, "options": switches, "tools": tools,
         "sdk": job.env.get("WINDOWSSDKVERSION"), "msvc": job.env.get("VCTOOLSVERSION"),
         "files": {p.relative_to(prefix).as_posix(): digest(p) for p in prefix.rglob("*")

@@ -43,7 +43,7 @@ impl ManagedReferences {
     ) -> Result<Reservation<crate::managed::NativeIdentity>> {
         references
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ReferenceReservationAbsent,
             )))?
             .check(session, access)?;
@@ -62,7 +62,7 @@ impl ManagedReferences {
             || !self.managed.same_registry(&access.managed)
             || !self.objects.same_registry(&access.objects)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ForeignOrExhaustedReferenceReservation,
             )));
         }
@@ -104,7 +104,7 @@ impl Session {
         let progress = AdmissionProgress::default();
         let access = self.advanced_access_progress(super::CleanupAdmission::Ordinary, &progress)?;
         if self.entry.advanced_operation.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::CombinedOperations(
+            return Err(Error::busy(crate::BusyReason::CombinedOperations(
                 crate::CombinedOperationsBusy::RecoveryDestinationActive,
             )));
         }
@@ -140,7 +140,7 @@ impl Session {
                 || state.native.table.C_FindObjects.is_none()
                 || state.native.table.C_FindObjectsFinal.is_none())
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionSearchFunctionsUnavailable,
             )));
         }
@@ -148,12 +148,12 @@ impl Session {
     }
 
     pub(crate) fn reference_search_functions(state: &State) -> Result<()> {
-        state.native.table.C_FindObjectsInit.ok_or(Error::Rejected(
+        state.native.table.C_FindObjectsInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CFindObjectsInitUnavailable,
             ),
         ))?;
-        state.native.table.C_FindObjects.ok_or(Error::Rejected(
+        state.native.table.C_FindObjects.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CFindObjectsUnavailable,
             ),
@@ -162,7 +162,7 @@ impl Session {
             .native
             .table
             .C_FindObjectsFinal
-            .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CFindObjectsFinalUnavailable,
             )))?;
         Ok(())
@@ -179,7 +179,7 @@ impl Session {
         if matches!(mode, ReferenceMode::SynchronousAdmission)
             && self.entry.mode != AdvancedSessionMode::Synchronous
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SynchronousAdmissionRequiresASynchronousSession,
             )));
         }
@@ -188,12 +188,12 @@ impl Session {
             ReferenceMode::Synchronous | ReferenceMode::SynchronousAdmission
         ) {
             if self.entry.mode == AdvancedSessionMode::Asynchronous {
-                return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::AsynchronousSessionRequiresOwnedDispatch,
                 )));
             }
             if self.entry.advanced_operation.load(Ordering::Acquire) != 0 {
-                return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                return Err(Error::busy(crate::BusyReason::OperationOwnership(
                     crate::OperationOwnershipBusy::AdvancedOperation,
                 )));
             }
@@ -204,31 +204,31 @@ impl Session {
             notification.check()?;
         }
         if self.entry.closed.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionClosed,
             )));
         }
         if self.entry.close_attempted.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionClosingOrCloseFailed,
             )));
         }
         if self.entry.generation != self.snapshot.generation
             || self.entry.slot as u64 != self.snapshot.capabilities.identity.slot
         {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionGenerationMismatch,
             )));
         }
         if self.entry.poisoned.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::SessionStateUncertain,
             )));
         }
         if matches!(mode, ReferenceMode::Advanced)
             && self.entry.advanced_operation.load(Ordering::Acquire) != 0
         {
-            return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+            return Err(Error::busy(crate::BusyReason::OperationOwnership(
                 crate::OperationOwnershipBusy::AdvancedOperation,
             )));
         }
@@ -266,9 +266,12 @@ impl Session {
                 None => self.inner.read()?,
             };
             match self.reference_context(mode) {
-                Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                    crate::OperationOwnershipBusy::AdvancedOperation,
-                ))) if progress.can_maintain() && self.entry.advanced_progress.cleanup_hint() => {
+                Err(Error::Busy(
+                    crate::BusyReason::OperationOwnership(
+                        crate::OperationOwnershipBusy::AdvancedOperation,
+                    ),
+                    _,
+                )) if progress.can_maintain() && self.entry.advanced_progress.cleanup_hint() => {
                     drop(state);
                     progress.maintain_local(self)?;
                     continue;
@@ -303,17 +306,17 @@ impl ReferenceAdmission<'_> {
         let candidate =
             admission
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ReferenceAdmissionAbsent,
                 )))?;
         let reservation =
             permit
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::ReferenceReservationAbsent,
                 )))?;
         if !candidate.managed.matches_reservation(reservation, count) {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ForeignOrExhaustedReferenceReservation,
             )));
         }
@@ -341,7 +344,7 @@ impl ReferenceAdmission<'_> {
             || !self.managed.same_registry(&access.managed)
             || !self.objects.same_registry(&access.objects)
         {
-            return Err(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            return Err(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ForeignOrExhaustedReferenceReservation,
             )));
         }
@@ -357,9 +360,12 @@ impl ReferenceAdmission<'_> {
         loop {
             let result = registry.reserve_controlled(count, &self.admission, || {
                 match self.session.reference_context(self.mode) {
-                    Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                        crate::OperationOwnershipBusy::AdvancedOperation,
-                    ))) if self.progress.can_maintain()
+                    Err(Error::Busy(
+                        crate::BusyReason::OperationOwnership(
+                            crate::OperationOwnershipBusy::AdvancedOperation,
+                        ),
+                        _,
+                    )) if self.progress.can_maintain()
                         && self.session.entry.advanced_progress.cleanup_hint() =>
                     {
                         Ok(Some(()))
@@ -371,7 +377,7 @@ impl ReferenceAdmission<'_> {
                 ControlledReference::Acquired(mut reservation) => {
                     let bytes = count
                         .checked_mul(crate::managed::resource_activity_bytes()?)
-                        .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                        .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::ActivityStorageAccounting,
                         )))?;
                     let (participants, activity_credit) = self
@@ -435,7 +441,7 @@ impl ReferenceAdmission<'_> {
         crate::symmetric::memory::Credit,
     )> {
         if !observation.same_account(&self.session.inner.symmetric_budget) {
-            return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::ForeignReferenceObservationBudget,
             )));
         }
@@ -493,9 +499,12 @@ impl ReferenceAdmission<'_> {
             let result = registry.reserve_controlled(count, &self.admission, || {
                 before()?;
                 match self.session.reference_context(self.mode) {
-                    Err(Error::Busy(crate::BusyReason::OperationOwnership(
-                        crate::OperationOwnershipBusy::AdvancedOperation,
-                    ))) if self.progress.can_maintain()
+                    Err(Error::Busy(
+                        crate::BusyReason::OperationOwnership(
+                            crate::OperationOwnershipBusy::AdvancedOperation,
+                        ),
+                        _,
+                    )) if self.progress.can_maintain()
                         && self.session.entry.advanced_progress.cleanup_hint() =>
                     {
                         Ok(Some(()))
@@ -507,7 +516,7 @@ impl ReferenceAdmission<'_> {
                 ControlledReference::Acquired(mut reservation) => {
                     let activity_bytes = count
                         .checked_mul(crate::managed::resource_activity_bytes()?)
-                        .ok_or(Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+                        .ok_or(Error::rejected(crate::RejectionReason::ReferenceRegistry(
                             crate::ReferenceRegistryRejection::ActivityStorageAccounting,
                         )))?;
                     let (participants, activities, payload) = self

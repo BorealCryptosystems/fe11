@@ -33,7 +33,7 @@ pub fn generate_signature_pair(
 }
 ```
 
-Supply a [PqcKeySpec](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.PqcKeySpec.html) containing the ID, label,
+Supply a [PqcKeySpec](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/struct.PqcKeySpec.html) containing the ID, label,
 persistence, private visibility, usages and both `ObjectAdmission` plans. The
 helper preserves those choices while selecting the algorithm and enabling sign
 and verify. Supply public/private `MechanismAttributes`, private
@@ -43,8 +43,8 @@ storage for at least `algorithm.public_key_length()` and the native identity
 scalars, plus any additional attributes your plans read.
 
 Preserve the complete `CreatedObjects<PqcKeyPair>` result until its observation
-and remainder have been handled. A successful observation gives `pair.private`,
-`pair.public` and `pair.public_key`. The last is a public representation that can
+and remainder have been handled. A successful observation gives `pair.private()`,
+`pair.public()` and `pair.public_key()`. The last is a public representation that can
 be encoded with `to_spki()` for another verifier. Public-key distribution still
 requires an authenticated application channel.
 
@@ -106,7 +106,7 @@ For `CKA_ALWAYS_AUTHENTICATE`, use `sign_pqc_with_context` with the key's
 context above. See [prehash modes](pqc-prehash.md) for hashing alternatives and
 [software verification](verification-engine.md) for the optional engine.
 
-Reference: [PqcAlgorithm](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/enum.PqcAlgorithm.html),
-[PqcSignatureParameters](https://borealcryptosystems.github.io/fe11/0.2.0/api/fe11/struct.PqcSignatureParameters.html).
+Reference: [PqcAlgorithm](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/enum.PqcAlgorithm.html),
+[PqcSignatureParameters](https://borealcryptosystems.github.io/fe11/0.3.0/api/fe11/struct.PqcSignatureParameters.html).
 
 [All How To guides](index.md)

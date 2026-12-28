@@ -88,19 +88,19 @@ fn need(body: &OperationBody, family: &Family, capacity: usize) -> Result<Need> 
                 total: capacity,
             })
         }
-        (_, Family::Digest) => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        (_, Family::Digest) => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::DigestTicketRequired,
         ))),
-        (_, Family::Cipher) => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        (_, Family::Cipher) => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::CipherTicketRequired,
         ))),
-        (_, Family::Aead) => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        (_, Family::Aead) => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::AeadMessageTicketRequired,
         ))),
-        (_, Family::Recovery) => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        (_, Family::Recovery) => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::RecoveryTicketRequired,
         ))),
-        (_, Family::Signature) => Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        (_, Family::Signature) => Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::SignatureTicketRequired,
         ))),
     }
@@ -113,7 +113,7 @@ pub(super) fn replace(
     family: Family,
 ) -> Result<()> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(match family {
+        return Err(Error::rejected(match family {
             Family::Digest => crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedDigestTicket,
             ),
@@ -162,7 +162,7 @@ pub(super) fn replace(
             .get_ticket_with(ticket.uid, ticket.id, stale)?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(stale));
+            return Err(Error::rejected(stale));
         }
         operation.check_continuation_control(&session.entry)?;
         super::rejoin::check_keys(&operation.body, &session.entry)?;

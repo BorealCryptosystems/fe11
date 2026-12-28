@@ -37,7 +37,7 @@ impl Context {
     }
     fn validate(&self) -> Result<()> {
         if !matches!(self.session_state, 0..=4) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordSessionState,
             )));
         }
@@ -57,7 +57,7 @@ impl Context {
             || self.model != capabilities.identity.model
             || self.serial != capabilities.identity.serial
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordContextMismatch,
             )));
         }
@@ -70,14 +70,14 @@ impl Context {
     pub(in crate::advanced) fn required_session_state(&self) -> Result<CK_STATE> {
         self.validate()?;
         CK_STATE::try_from(self.session_state).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecord(
+            Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordSessionWidth,
             ))
         })
     }
     pub(in crate::advanced) fn check(&self, expected: &Self) -> Result<()> {
         if self != expected {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordContextMismatch,
             )));
         }
@@ -98,7 +98,7 @@ impl Context {
     pub(in crate::advanced) fn read(r: &mut Reader<'_>) -> Result<Self> {
         fn array<const N: usize>(r: &mut Reader<'_>) -> Result<[u8; N]> {
             r.take(N)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordIdentityWidth,
                 ))
             })
@@ -145,7 +145,7 @@ fn read_optional_number(r: &mut Reader<'_>) -> Result<Option<u64>> {
     match r.u8()? {
         0 => Ok(None),
         1 => r.u64().map(Some),
-        _ => Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+        _ => Err(Error::rejected(crate::RejectionReason::OperationRecord(
             crate::OperationRecordRejection::RecordOptionalIntegerTag,
         ))),
     }
@@ -157,14 +157,14 @@ impl<'a> KeyBinding<'a> {
         }
         if let Some(class) = self.class {
             fe11_sys::CK_OBJECT_CLASS::try_from(class).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordClassWidth,
                 ))
             })?;
         }
         if let Some(key_type) = self.key_type {
             CK_KEY_TYPE::try_from(key_type).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationRecord(
+                Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordKeyTypeWidth,
                 ))
             })?;
@@ -186,7 +186,7 @@ impl<'a> KeyBinding<'a> {
             1 => KeyRole::Cipher,
             2 => KeyRole::Authentication,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                     crate::OperationRecordRejection::RecordKeyRole,
                 )))
             }
@@ -216,7 +216,7 @@ impl<'a> KeyBindings<'a> {
                 .authentication
                 .is_some_and(|k| k.role != KeyRole::Authentication)
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                 crate::OperationRecordRejection::RecordKeyRoleOrder,
             )));
         }
@@ -242,7 +242,7 @@ impl<'a> KeyBindings<'a> {
                     value.authentication = Some(key)
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecord(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecord(
                         crate::OperationRecordRejection::RecordKeyRoleOrder,
                     )))
                 }

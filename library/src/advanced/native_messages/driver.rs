@@ -147,19 +147,19 @@ impl NativeMessageOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if matches!(self.execution, Execution::Captured) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::CapturedGenericMessageRequiresDestinationBinding,
             )));
         }
         if self.pending() || matches!(self.execution, Execution::Failed) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+            return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::GenericMessageRequiresExplicitCleanup,
             )));
         }
         while let Some(function) = self.next_function() {
             self.binding.check(entry)?;
             if state.native.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
@@ -169,7 +169,7 @@ impl NativeMessageOperation {
             // giving any pointer back to C, not only after the next call.
             if !self.unchanged() {
                 self.uncertain(state, entry, CKR_OK);
-                return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                     crate::NativeMessagesRejection::GenericMessageRetainedInputMutation,
                 )));
             }
@@ -178,7 +178,7 @@ impl NativeMessageOperation {
                 super::resolved_call::Call::resolve(functions, self.verify, &self.phase)?;
             let mutates = self.mutates_key()?;
             if mutates && !self.binding.writer {
-                return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                     crate::NativeMessagesRejection::MessageWriteRequiresItsDeclaredWriter,
                 )));
             }
@@ -240,7 +240,7 @@ impl NativeMessageOperation {
             })
             .inspect(|| {
                 if !self.unchanged() {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeMessages(
+                    return Err(Error::rejected(crate::RejectionReason::NativeMessages(
                         crate::NativeMessagesRejection::GenericMessageInputMutation,
                     )));
                 }
@@ -321,7 +321,7 @@ impl NativeMessageOperation {
                         // A local representation failure after C must not leave
                         // Data runnable: another poll would replay this call.
                         self.execution = Execution::Failed;
-                        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageNativeLengthWidth,
                         )));
                     }

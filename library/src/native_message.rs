@@ -44,13 +44,14 @@ impl Session {
         authentication: Option<ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeMessageResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = crate::advanced::NativeMessageInvocation::default();
         let function = message::operation_kind(
             matches!(&action, NativeMessageAction::Sign { .. }),
             matches!(&route, NativeMessageRoute::Multipart { .. }),
         );
-        with_parameters(self, parameters, function, |request, sources| {
+        (with_parameters(self, parameters, function, |request, sources| {
             message::execute(
                 self,
                 request,
@@ -62,7 +63,8 @@ impl Session {
                 sources,
                 &mut diagnostics,
             )
-        })
+        }))
+        .map(crate::owners::deliver)
     }
 }
 impl crate::AdvancedSession {
@@ -79,14 +81,16 @@ impl crate::AdvancedSession {
         authentication: Option<ContextAuthentication>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeMessageResult> {
-        self.session.execute_native_message(
+        let _origin = crate::owners::enter(self.session.owner_origin());
+        (self.session.execute_native_message(
             key,
             parameters,
             route,
             action,
             authentication,
             resources,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 }
 

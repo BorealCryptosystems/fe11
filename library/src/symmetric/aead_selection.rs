@@ -14,7 +14,7 @@ impl OwnedAeadSelection {
         match self {
             Self::Legacy { algorithm, nonce } => {
                 if algorithm.mac() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::MacKeyUsedForAead,
                         ),
@@ -27,7 +27,7 @@ impl OwnedAeadSelection {
                         || nonce.generated()
                         || nonce.fixed_bits() != 0
                     {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::SymmetricParameters(
                                 crate::SymmetricParametersRejection::IetfChacha20Poly1305Parameters,
                             ),
@@ -111,7 +111,7 @@ impl AeadCompletion {
     pub(super) fn into_legacy(self) -> Result<AeadCiphertext> {
         match self {
             Self::Legacy(result) => Ok(result),
-            Self::Stream(_) => Err(Error::Rejected(
+            Self::Stream(_) => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AeadCompletionSelectionMismatch,
                 ),
@@ -121,7 +121,7 @@ impl AeadCompletion {
     pub(super) fn into_stream(self) -> Result<StreamAeadEncrypted> {
         match self {
             Self::Stream(result) => Ok(result),
-            Self::Legacy(_) => Err(Error::Rejected(
+            Self::Legacy(_) => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AeadCompletionSelectionMismatch,
                 ),

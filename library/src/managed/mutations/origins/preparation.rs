@@ -47,7 +47,7 @@ impl CreationAllocation {
         let fixed = outputs
             .checked_mul(activity)
             .and_then(|bytes| bytes.checked_add(size_of::<CreationPreparation>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationMetadataStorageAccounting,
             )))?;
         [
@@ -61,7 +61,7 @@ impl CreationAllocation {
             count
                 .checked_mul(width)
                 .and_then(|bytes| sum.checked_add(bytes))
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationMetadataStorageAccounting,
                 )))
         })
@@ -94,22 +94,22 @@ impl CreationAllocation {
             outputs,
         };
         storage.keys.try_reserve_exact(keys).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CoordinationCopyAllocation,
             ))
         })?;
         storage.activities.try_reserve_exact(keys).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CoordinationCopyAllocation,
             ))
         })?;
         storage.selected.try_reserve_exact(keys).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationActivityAllocation,
             ))
         })?;
         storage.resources.try_reserve_exact(outputs).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationActivityAllocation,
             ))
         })?;
@@ -147,7 +147,7 @@ impl CreationAllocation {
             .capacity()
             .checked_mul(size_of::<Arc<Activity>>())
             .and_then(|bytes| bytes.checked_add(size_of::<CreationPreparation>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationMetadataStorageAccounting,
             )))?;
         let activity_credit = credit.split(activity_bytes)?;
@@ -178,7 +178,7 @@ impl Reservation {
         let keys = match destination {
             Some(recipe) => {
                 std::slice::from_ref(self.keys.iter().find(|key| recipe.matches(key)).ok_or(
-                    Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreationDestination,
                     )),
                 )?)
@@ -215,7 +215,7 @@ impl Reservation {
             || keys.is_empty()
             || keys.iter().any(|key| !self.keys.contains(key))
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::ForeignCreationReservation,
             )));
         }
@@ -226,18 +226,18 @@ impl Reservation {
         let candidate =
             preparation
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationPreparationAlreadyConsumed,
                 )))?;
         let storage = match candidate {
             CreationPreparation::Ticket(prepared) => {
                 let PreparedCreation::Ready { ticket, .. } = prepared else {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::CreationPreparationAlreadyConsumed,
                     )));
                 };
                 if ticket.keys != keys || !ticket.creator.ptr_eq(&Arc::downgrade(&session.entry)) {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::ForeignCreationReservation,
                     )));
                 }
@@ -253,7 +253,7 @@ impl Reservation {
             || keys.len() > storage.selected.capacity()
             || keys.len() > storage.resources.len()
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationDestination,
             )));
         }
@@ -262,11 +262,11 @@ impl Reservation {
                 .keys
                 .iter()
                 .position(|candidate| candidate == key)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationDestination,
                 )))?;
             if position >= self.activities.len() {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationDestination,
                 )));
             }
@@ -279,7 +279,7 @@ impl Reservation {
             keys.len()
         };
         if count < keys.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorParticipantReservationExhausted,
             )));
         }

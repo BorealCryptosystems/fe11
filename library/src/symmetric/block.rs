@@ -259,7 +259,7 @@ impl<'a> CipherParameters<'a> {
                 | Self::AesKeyWrapPkcs7 { .. }
         ) && route != crate::MessageRoute::Single
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AesKeyWrapRequiresASinglePartOperation,
                 ),
@@ -284,7 +284,7 @@ impl<'a> CipherParameters<'a> {
         match self {
             Self::Gost28147 { .. } => Ok((
                 input,
-                rounded_gost_length(input).ok_or(Error::Rejected(
+                rounded_gost_length(input).ok_or(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::GostOutputLengthOverflow,
                     ),
@@ -427,14 +427,14 @@ impl<'a> CipherParameters<'a> {
     }
     pub(crate) fn from_fixed(kind: u64, iv: &[u8]) -> Result<Self> {
         let kind = CK_MECHANISM_TYPE::try_from(kind).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::SymmetricParameters(
+            Error::rejected(crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::BlockCipherMechanismWidth,
             ))
         })?;
         match kind {
             CKM_AES_CFB1 => Ok(Self::AesCfb1 {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::AesCfb1IvWidth,
                     ))
                 })?,
@@ -444,7 +444,7 @@ impl<'a> CipherParameters<'a> {
                     None
                 } else {
                     Some(iv.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                        Error::rejected(crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::AesKeyWrapIvWidth,
                         ))
                     })?)
@@ -462,7 +462,7 @@ impl<'a> CipherParameters<'a> {
                     None
                 } else {
                     Some(iv.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                        Error::rejected(crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::AesKwpIvWidth,
                         ))
                     })?)
@@ -473,7 +473,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::Gost28147Ecb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::GostEcbHasNoParameter,
                         ),
@@ -484,7 +484,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::Null)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::CkmNullHasNoParameters,
                         ),
@@ -495,7 +495,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::CastEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::ParameterlessCipherHasNoIv,
                         ),
@@ -504,14 +504,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_CAST_CBC => Ok(Self::CastCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_CAST_CBC_PAD => Ok(Self::CastCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -520,7 +520,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::Cast3Ecb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::ParameterlessCipherHasNoIv,
                         ),
@@ -529,14 +529,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_CAST3_CBC => Ok(Self::Cast3Cbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_CAST3_CBC_PAD => Ok(Self::Cast3CbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -545,7 +545,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::Cast5Ecb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::ParameterlessCipherHasNoIv,
                         ),
@@ -554,14 +554,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_CAST5_CBC => Ok(Self::Cast5Cbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_CAST5_CBC_PAD => Ok(Self::Cast5CbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -570,7 +570,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::Rc4)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::ParameterlessCipherHasNoIv,
                         ),
@@ -581,7 +581,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::DesEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -590,14 +590,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_DES_CBC => Ok(Self::DesCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_DES_CBC_PAD => Ok(Self::DesCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -606,7 +606,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::Des3Ecb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -615,14 +615,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_DES3_CBC => Ok(Self::Des3Cbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_DES3_CBC_PAD => Ok(Self::Des3CbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -631,7 +631,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::CdmfEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -640,14 +640,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_CDMF_CBC => Ok(Self::CdmfCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_CDMF_CBC_PAD => Ok(Self::CdmfCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -656,7 +656,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::IdeaEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -665,14 +665,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_IDEA_CBC => Ok(Self::IdeaCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_IDEA_CBC_PAD => Ok(Self::IdeaCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -681,7 +681,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::CamelliaEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -690,14 +690,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_CAMELLIA_CBC => Ok(Self::CamelliaCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_CAMELLIA_CBC_PAD => Ok(Self::CamelliaCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -706,7 +706,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::AriaEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -715,14 +715,14 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_ARIA_CBC => Ok(Self::AriaCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_ARIA_CBC_PAD => Ok(Self::AriaCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
@@ -731,7 +731,7 @@ impl<'a> CipherParameters<'a> {
                 if iv.is_empty() {
                     Ok(Self::SeedEcb)
                 } else {
-                    Err(Error::Rejected(
+                    Err(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::EcbHasNoIv,
                         ),
@@ -740,89 +740,89 @@ impl<'a> CipherParameters<'a> {
             }
             CKM_SEED_CBC => Ok(Self::SeedCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_SEED_CBC_PAD => Ok(Self::SeedCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_DES_OFB64 => Ok(Self::DesOfb64 {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_DES_OFB8 => Ok(Self::DesOfb8 {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_DES_CFB64 => Ok(Self::DesCfb64 {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_DES_CFB8 => Ok(Self::DesCfb8 {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_BLOWFISH_CBC => Ok(Self::BlowfishCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_BLOWFISH_CBC_PAD => Ok(Self::BlowfishCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_TWOFISH_CBC => Ok(Self::TwofishCbc {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_TWOFISH_CBC_PAD => Ok(Self::TwofishCbcPad {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_AES_CTS => Ok(Self::AesCts {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
             CKM_AES_XTS => Ok(Self::AesXts {
                 iv: iv.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                    Error::rejected(crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::BlockCipherIvWidth,
                     ))
                 })?,
             }),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::FixedBlockCipherContractAbsent,
                 ),
@@ -890,7 +890,7 @@ impl FixedContract {
             if decrypt {
                 Error::InvalidCiphertext
             } else {
-                Error::Rejected(crate::RejectionReason::SymmetricParameters(
+                Error::rejected(crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::BlockCipherInputLength,
                 ))
             }
@@ -910,7 +910,7 @@ impl FixedContract {
                 let padded = (input / self.block)
                     .checked_add(1)
                     .and_then(|n| n.checked_mul(self.block))
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::SymmetricParameters(
                             crate::SymmetricParametersRejection::BlockCipherPaddingLengthOverflow,
                         ),
@@ -942,7 +942,7 @@ fn key_wrap_bounds(kind: CK_MECHANISM_TYPE, input: usize, decrypt: bool) -> Resu
         CKM_AES_KEY_WRAP_PAD => input.checked_add(16 - input % 16),
         CKM_AES_KEY_WRAP_PKCS7 => input.checked_add(8 - input % 8),
         _ => {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SymmetricParameters(
                     crate::SymmetricParametersRejection::AesKeyWrapMechanism,
                 ),
@@ -951,7 +951,7 @@ fn key_wrap_bounds(kind: CK_MECHANISM_TYPE, input: usize, decrypt: bool) -> Resu
     };
     let length = padded
         .and_then(|n| n.checked_add(8))
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::SymmetricParameters(
                 crate::SymmetricParametersRejection::AesKeyWrapOutputLengthOverflow,
             ),

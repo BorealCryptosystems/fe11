@@ -122,7 +122,7 @@ impl ContentOwner {
         handle: CK_OBJECT_HANDLE,
     ) -> Result<()> {
         if handle != self.handle {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::ContentSourceChanged,
             )));
         }
@@ -142,7 +142,7 @@ impl ContentOwner {
                     content
                 } else {
                     let Phase::Reading(mut bytes) = call.phase else {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                             crate::ObjectContentRejection::ContentReadPhase,
                         )));
                     };
@@ -157,7 +157,7 @@ impl ContentOwner {
             State::Complete(content) => self.state = State::Complete(content),
             state => {
                 self.state = state;
-                return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+                return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                     crate::ObjectContentRejection::ContentContinuationPhase,
                 )));
             }
@@ -166,7 +166,7 @@ impl ContentOwner {
     }
     pub(crate) fn attach(&mut self, length: usize, mut bytes: SecretBytes) -> Result<()> {
         if self.need() != Some(length) || bytes.len() != length {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            return Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::ContentPreparationChanged,
             )));
         }
@@ -188,7 +188,7 @@ impl ContentOwner {
     ) -> Result<T> {
         let result = match std::mem::replace(&mut self.state, State::Stopped) {
             State::Complete(content) => Ok(content),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectContent(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectContent(
                 crate::ObjectContentRejection::ContentObservationIncomplete,
             ))),
         };

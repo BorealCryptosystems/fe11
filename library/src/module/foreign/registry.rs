@@ -37,6 +37,7 @@ pub(super) fn native_context_retired(work: &Work) -> bool {
 }
 
 pub(crate) struct Registry {
+    index: Arc<crate::owners::Index>,
     callbacks_closed: Mutex<bool>,
     callback_window: AtomicBool,
     untracked: Arc<AtomicBool>,
@@ -55,10 +56,12 @@ pub(crate) struct Retired {
 
 impl Registry {
     pub(crate) fn new(
+        index: Arc<crate::owners::Index>,
         image: Arc<crate::native::image::LoadedImage>,
         dispatch: Option<Arc<crate::native::dispatch::Dispatch>>,
     ) -> Self {
         Self {
+            index,
             callbacks_closed: Mutex::new(false),
             callback_window: AtomicBool::new(false),
             untracked: Arc::new(AtomicBool::new(false)),
@@ -88,7 +91,7 @@ impl Registry {
                         && !domain.foreign_callback_window.load(Ordering::Acquire)
                 })
         {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignCallbackAdmissionClosed,
             )));
         }
@@ -101,7 +104,7 @@ impl Registry {
     ) -> Result<CallbackSeal<'_>> {
         let mut gate = self.callbacks_closed.lock().map_err(|_| Error::Poisoned)?;
         if *gate || self.callbacks_active(slot.as_ref().map(|(id, _)| *id))? {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignCallbackActiveOrClosing,
             )));
         }
@@ -110,7 +113,7 @@ impl Registry {
                 .foreign_callbacks_closed
                 .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
                 .map_err(|_| {
-                    Error::Busy(crate::BusyReason::ExternalExecution(
+                    Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignSlotCallbackAdmissionClosed,
                     ))
                 })?;
@@ -130,7 +133,7 @@ impl Registry {
 
     pub(crate) fn domain(&self, slot: u64) -> Result<Arc<SlotDomain>> {
         fe11_sys::CK_SLOT_ID::try_from(slot).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ExternalExecution(
+            Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignSlotConversion,
             ))
         })?;
@@ -139,11 +142,11 @@ impl Registry {
             return Ok(existing.domain.clone());
         }
         entries.slots.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ExternalExecution(
+            Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignSlotRegistryAllocation,
             ))
         })?;
-        let domain = Arc::new(SlotDomain::new());
+        let domain = Arc::new(SlotDomain::new(self.index.clone()));
         entries.slots.push(Slot {
             id: slot,
             domain: domain.clone(),
@@ -183,7 +186,16 @@ impl Registry {
                 return Err(error);
             }
         };
+        let origin = crate::owners::Origin::from_inner(inner, id, None, None);
         let participant = Arc::new(Participant {
+            diagnostic: origin.index.watch(
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::ForeignWork,
+                origin.links,
+                None,
+                None,
+                false,
+            ),
             id,
             image: self.image.clone(),
             owner: Mutex::new(Some(owner)),
@@ -195,7 +207,7 @@ impl Registry {
             let _state = inner.read()?;
             let mut entries = self.entries.lock().map_err(|_| Error::Poisoned)?;
             entries.participants.try_reserve(1).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignParticipantAllocation,
                 ))
             })?;
@@ -223,7 +235,7 @@ impl Registry {
                 {
                     let phase = old.state.lock().map_err(|_| Error::Poisoned)?.phase;
                     if !matches!(phase, Phase::Returned) {
-                        return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                        return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                             crate::ExternalExecutionRejection::ForeignSessionAlreadyRegistered,
                         )));
                     }
@@ -231,7 +243,7 @@ impl Registry {
             }
         }
         entries.works.try_reserve(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ExternalExecution(
+            Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignWorkRegistryAllocation,
             ))
         })?;
@@ -241,7 +253,7 @@ impl Registry {
 
     pub(super) fn check_session(&self, selected: &Arc<Work>) -> Result<()> {
         if native_context_retired(selected) {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignNativeContextRetired,
             )));
         }
@@ -249,7 +261,7 @@ impl Registry {
             return Ok(());
         };
         if session.state.lock().map_err(|_| Error::Poisoned)?.phase != Phase::SessionOpen {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignSessionRetired,
             )));
         }
@@ -268,14 +280,14 @@ impl Registry {
                     phase,
                     Phase::Reserved(_) | Phase::Issued(_) | Phase::Uncertain
                 ) {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignSessionExecutionActive,
                     )));
                 }
                 // A returned multipart step is different from an actual pending
                 // native execution; the call module checks that distinction.
                 if phase == Phase::Progressable(Progress::Pending) {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignSessionNativeCallPending,
                     )));
                 }
@@ -296,7 +308,7 @@ impl Registry {
                 let retired = old.native_retired.load(Ordering::Acquire)
                     || old.token_epoch != selected.token_epoch;
                 if !retired || old.callbacks.load(Ordering::Acquire) != 0 {
-                    return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                    return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                         crate::ExternalExecutionRejection::ForeignNativeSessionHandleReused,
                     )));
                 }
@@ -310,7 +322,7 @@ impl Registry {
                         continue;
                     }
                     if prior.callbacks.load(Ordering::Acquire) != 0 {
-                        return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                        return Err(Error::busy(crate::BusyReason::ExternalExecution(
                             crate::ExternalExecutionBusy::ReusedForeignSessionCallbackActive,
                         )));
                     }
@@ -322,7 +334,7 @@ impl Registry {
                         | Phase::SessionOpen
                         | Phase::Progressable(Progress::Sequence) => {}
                         _ => {
-                            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                                 crate::ExternalExecutionBusy::ReusedForeignExecutionUnresolved,
                             )))
                         }
@@ -344,7 +356,7 @@ impl Registry {
             status.callbacks = status
                 .callbacks
                 .checked_add(participant.callbacks.load(Ordering::Acquire))
-                .ok_or(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                .ok_or(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignCallbackCount,
                 )))?;
         }
@@ -361,7 +373,7 @@ impl Registry {
             status.callbacks = status
                 .callbacks
                 .checked_add(work.callbacks.load(Ordering::Acquire))
-                .ok_or(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                .ok_or(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignCallbackCount,
                 )))?;
         }
@@ -387,7 +399,7 @@ impl Registry {
     pub(crate) fn finalization_ready(&self) -> Result<()> {
         self.check_tracked()?;
         if self.callbacks_active(None)? {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignCallbackActive,
             )));
         }
@@ -407,12 +419,12 @@ impl Registry {
                     // Finalize, not this check, can release its retained graph.
                 }
                 Phase::SessionOpen => {
-                    return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                    return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                         crate::ExternalExecutionRejection::ForeignSessionsActive,
                     )))
                 }
                 _ => {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignNativeWorkUnresolved,
                     )))
                 }
@@ -438,7 +450,7 @@ impl Registry {
                 Phase::SessionOpen | Phase::Progressable(Progress::Sequence)
                     if scoped_slot == Some(slot) => {}
                 _ => {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignNativeExecutionUnresolved,
                     )))
                 }
@@ -450,7 +462,7 @@ impl Registry {
     pub(crate) fn successor_ready(&self) -> Result<()> {
         self.check_tracked()?;
         if self.callbacks_active(None)? {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignCallbackActive,
             )));
         }
@@ -464,7 +476,7 @@ impl Registry {
                 | Phase::SessionOpen
                 | Phase::Progressable(Progress::Sequence) => {}
                 _ => {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignNativeExecutionUnresolved,
                     )))
                 }
@@ -479,7 +491,7 @@ impl Registry {
     pub(crate) fn slot_successor_ready(&self, slot: u64) -> Result<()> {
         self.check_tracked()?;
         if self.callbacks_active(Some(slot))? {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignTokenCallbackActive,
             )));
         }
@@ -493,12 +505,12 @@ impl Registry {
                 Phase::SessionOpen | Phase::Progressable(Progress::Sequence)
                     if native_context_retired(work) => {}
                 Phase::SessionOpen | Phase::Progressable(Progress::Sequence) => {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::LiveForeignTokenResourcesRequireCompletion,
                     )));
                 }
                 _ => {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignTokenExecutionUnresolved,
                     )))
                 }
@@ -521,7 +533,7 @@ impl Registry {
     pub(crate) fn maintenance_ready(&self, slot: u64) -> Result<()> {
         self.check_tracked()?;
         if self.callbacks_active(Some(slot))? {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignTokenCallbackActive,
             )));
         }
@@ -535,7 +547,7 @@ impl Registry {
                     | Phase::Detached
                     | Phase::JoinReserved => {}
                     _ => {
-                        return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                        return Err(Error::busy(crate::BusyReason::ExternalExecution(
                             crate::ExternalExecutionBusy::ForeignTokenResourcesActive,
                         )))
                     }
@@ -548,7 +560,7 @@ impl Registry {
     pub(crate) fn collective_close_ready(&self, slot: u64) -> Result<()> {
         self.check_tracked()?;
         if self.callbacks_active(Some(slot))? {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignTokenCallbackActive,
             )));
         }
@@ -566,7 +578,7 @@ impl Registry {
                 | Phase::SessionOpen => {}
                 Phase::Progressable(_)
                     if work.kind == ForeignWorkKind::Operation && work.session.is_some() => {}
-                _ => return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                _ => return Err(Error::busy(crate::BusyReason::ExternalExecution(
                     crate::ExternalExecutionBusy::ForeignCollectiveCloseLacksTerminationContract,
                 ))),
             }
@@ -580,7 +592,7 @@ impl Registry {
             .graphs
             .try_reserve(entries.works.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignRetirementAllocation,
                 ))
             })
@@ -588,7 +600,7 @@ impl Registry {
 
     fn check_tracked(&self) -> Result<()> {
         if self.untracked.load(Ordering::Acquire) {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::UnregisteredForeignNativeResourceRetained,
             )));
         }
@@ -613,7 +625,7 @@ impl Registry {
                 continue;
             }
             if retired.graphs.len() == retired.graphs.capacity() && state.graph.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignRetirementCapacityChanged,
                 )));
             }
@@ -657,12 +669,12 @@ impl Registry {
 
     pub(super) fn session_close_ready(&self, session: &Arc<Work>) -> Result<()> {
         if session.kind != ForeignWorkKind::Session {
-            return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+            return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                 crate::ExternalExecutionRejection::ForeignCloseSessionOwner,
             )));
         }
         if session.callbacks.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+            return Err(Error::busy(crate::BusyReason::ExternalExecution(
                 crate::ExternalExecutionBusy::ForeignSessionCallbackActive,
             )));
         }
@@ -681,12 +693,12 @@ impl Registry {
                     | Phase::Detached
                     | Phase::JoinReserved => {}
                     Phase::Progressable(_) if work.kind == ForeignWorkKind::Operation => {}
-                    _ => return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    _ => return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignSessionCloseLacksTerminationContract,
                     ))),
                 }
                 if work.callbacks.load(Ordering::Acquire) != 0 {
-                    return Err(Error::Busy(crate::BusyReason::ExternalExecution(
+                    return Err(Error::busy(crate::BusyReason::ExternalExecution(
                         crate::ExternalExecutionBusy::ForeignOperationCallbackActive,
                     )));
                 }
@@ -713,7 +725,7 @@ impl Registry {
                 continue;
             }
             if state.graph.is_some() && retired.graphs.len() == retired.graphs.capacity() {
-                return Err(Error::Rejected(crate::RejectionReason::ExternalExecution(
+                return Err(Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignRetirementCapacityChanged,
                 )));
             }
@@ -753,7 +765,7 @@ impl Registry {
             .admission_wake()
             .acquire(&crate::admission_wait::current(), || {
                 if self.callbacks_active(slot)? {
-                    Ok(crate::admission_wait::Attempt::Occupied(
+                    Ok(crate::admission_wait::Attempt::occupied(
                         crate::BusyReason::ExternalExecution(
                             crate::ExternalExecutionBusy::ForeignCallbackActive,
                         ),
@@ -777,12 +789,12 @@ impl Registry {
                 .graphs
                 .try_reserve(entries.works.len())
                 .map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ExternalExecution(
+                    Error::rejected(crate::RejectionReason::ExternalExecution(
                         crate::ExternalExecutionRejection::ForeignCollectionAllocation,
                     ))
                 })?;
             records.try_reserve(entries.works.len()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ExternalExecution(
+                Error::rejected(crate::RejectionReason::ExternalExecution(
                     crate::ExternalExecutionRejection::ForeignCollectionAllocation,
                 ))
             })?;

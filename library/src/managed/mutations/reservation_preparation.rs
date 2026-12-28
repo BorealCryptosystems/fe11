@@ -37,7 +37,7 @@ impl<'a> DestinationRecipe<'a> {
         // identifier until this ABI boundary: truncation could reserve the
         // destination of an unrelated class on a 32-bit CK_ULONG platform.
         let class = fe11_sys::CK_OBJECT_CLASS::try_from(class.identifier()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationClassExceedsNativeWidth,
             ))
         })?;
@@ -52,7 +52,7 @@ impl<'a> DestinationRecipe<'a> {
     pub(crate) fn new(session: &Session, class: ManagedClass, parts: &[&'a [u8]]) -> Result<Self> {
         let expected = if class == ManagedClass::Data { 3 } else { 1 };
         if parts.len() != expected {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationClassTupleShape,
             )));
         }
@@ -65,7 +65,7 @@ impl<'a> DestinationRecipe<'a> {
 
     pub(super) fn class_scope(session: &Session, class: ManagedClass) -> Result<Self> {
         if matches!(class, ManagedClass::Other(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::UnknownClassSelectionContract,
             )));
         }
@@ -189,13 +189,13 @@ impl<'a> DestinationAllocation<'a> {
     fn allocate(recipes: &'a [impl DestinationOperands]) -> Result<Self> {
         let mut parts = Vec::new();
         parts.try_reserve_exact(recipes.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationPreparationAllocation,
             ))
         })?;
         let mut keys = Vec::new();
         keys.try_reserve_exact(recipes.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ReservationDestinationAllocation,
             ))
         })?;
@@ -324,7 +324,7 @@ pub(super) fn selection_activity_in_context(
         .destination_activities
         .retain(|_, weak| weak.strong_count() > 0);
     catalog.destination_activities.try_reserve(1).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+        Error::rejected(crate::RejectionReason::ReferenceRegistry(
             crate::ReferenceRegistryRejection::ObjectActivityAllocation,
         ))
     })?;
@@ -477,7 +477,7 @@ pub(crate) fn wait_available(
 
 fn add(left: usize, right: usize) -> Result<usize> {
     left.checked_add(right)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::ReservationPreparationSize,
         )))
 }
@@ -485,13 +485,13 @@ fn add(left: usize, right: usize) -> Result<usize> {
 fn vector_bytes(capacity: usize) -> Result<usize> {
     capacity
         .checked_mul(size_of::<Arc<Activity>>())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::ReservationActivityVectorSize,
         )))
 }
 
 fn array_bytes<T>(capacity: usize) -> Result<usize> {
-    capacity.checked_mul(size_of::<T>()).ok_or(Error::Rejected(
+    capacity.checked_mul(size_of::<T>()).ok_or(Error::rejected(
         crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::ReservationVectorSize,
         ),
@@ -543,7 +543,7 @@ pub(crate) fn prepare_grouped<T>(
             previous.head() == recipe.head() && previous.operands() == recipe.operands()
         })
     }) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::ObjectDestinationReserved,
         )));
     }
@@ -563,7 +563,7 @@ pub(crate) fn prepare_grouped<T>(
         let missing = missing_activities(session, recipes)?;
         let activities_bytes = missing
             .checked_mul(activity_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ReservationActivityStorageSize,
             )))?;
         let mut required = add(
@@ -591,13 +591,13 @@ pub(crate) fn prepare_grouped<T>(
             let close_storage = close_plan.allocate()?;
             let mut pool = Vec::<Arc<Activity>>::new();
             pool.try_reserve_exact(missing).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::ReservationActivityAllocation,
                 ))
             })?;
             let mut selected = Vec::<Arc<Activity>>::new();
             selected.try_reserve_exact(recipes.len()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::ReservationActivityAllocation,
                 ))
             })?;
@@ -742,7 +742,7 @@ fn publish_catalog(
         .destination_activities
         .try_reserve(missing)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ReferenceRegistry(
+            Error::rejected(crate::RejectionReason::ReferenceRegistry(
                 crate::ReferenceRegistryRejection::ObjectActivityAllocation,
             ))
         })?;

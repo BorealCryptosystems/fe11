@@ -5,7 +5,7 @@ use crate::destination_controls::DestinationIdentity;
 
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::DerivationObservationGraphSize,
         )))
 }
@@ -89,7 +89,7 @@ impl Initial {
         let mut bytes = add(
             self.parent
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::ParentObservationPreparationAbsent,
                 )))?
                 .allocated_bytes()?,

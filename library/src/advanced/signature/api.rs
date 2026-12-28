@@ -35,23 +35,23 @@ pub(super) fn park_synchronous(
     held: &Arc<crate::advanced::ledger::OperationCell>,
 ) -> Result<()> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOrConsumedSignatureTicket,
         )));
     }
     let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
     if operation.id != ticket.id {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::StaleSignatureTicket,
         )));
     }
     let OperationBody::Signature(body) = &mut operation.body else {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::SignatureTicketRequired,
         )));
     };
     if body.observer != super::Observer::Ticket {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::SignatureContinuation(
                 crate::SignatureContinuationRejection::SignatureContinuationTicketUnavailable,
             ),
@@ -66,14 +66,16 @@ impl Session {
     /// Advance retained signature work. This never closes an open input stream;
     /// after supplying replacement capacity it retries only the retained call.
     pub fn poll_signature(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = poll::PollDiagnostics::default();
-        poll::poll_operation_with_diagnostics(
+        (poll::poll_operation_with_diagnostics(
             self,
             ticket,
             crate::session::CleanupAdmission::Ordinary,
             OperationPacing::Eager,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     /// Initialize a typed native MAC stream using C_SignInit. MAC parameters
@@ -88,6 +90,7 @@ impl Session {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -124,6 +127,7 @@ impl Session {
         key: &NativeObjectRef,
         parameters: crate::NativeMacParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             self,
@@ -160,6 +164,7 @@ impl Session {
         parameters: crate::NativeMacParameters<'_>,
         signature: &[u8],
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             self,
@@ -204,19 +209,19 @@ impl Session {
         ))?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         let OperationBody::Signature(body) = &mut operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::SignatureTicketRequired,
             )));
         };
         if direction.is_some_and(|value| value != body.category()) {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::SignatureTicketRequired,
             )));
         }
         // Retrieval also permits explicit cancellation of an owner whose
         // key is no longer usable. Crypto transitions still check that key.
         if body.observer != super::Observer::Session {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::SignatureContinuationTicketUnavailable,
                 ),
@@ -245,6 +250,7 @@ impl Session {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -279,6 +285,7 @@ impl Session {
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             self,
@@ -315,6 +322,7 @@ impl Session {
         parameters: NativeSignatureParameters<'_>,
         signature: &[u8],
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             self,
@@ -352,6 +360,7 @@ impl Session {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -363,7 +372,7 @@ impl Session {
             ExtensionOperation::VerifyMultipart => Kind::Verify,
             ExtensionOperation::VerifySignatureMultipart => Kind::VerifySignature,
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureStreamExtensionRoute,
                     ),
@@ -397,10 +406,11 @@ impl Session {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        change(
+        (change(
             self,
             ticket,
             Change::Update(bytes),
@@ -408,7 +418,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Close input and invoke Final. Supply a signature for ordinary Verify if
     /// it was not supplied at begin; Sign and VerifySignature use None.
@@ -417,9 +428,10 @@ impl Session {
         ticket: &mut OperationTicket,
         signature: Option<&[u8]>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        change(
+        (change(
             self,
             ticket,
             Change::Finish(signature),
@@ -427,7 +439,8 @@ impl Session {
             OperationPacing::Eager,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Replace storage after a native size query or BUFFER_TOO_SMALL, including
     /// a retained message-signature call. This makes no native call; poll
@@ -437,6 +450,7 @@ impl Session {
         ticket: &OperationTicket,
         capacity: usize,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         crate::advanced::output_preparation::replace(
             self,
             ticket,
@@ -450,7 +464,7 @@ impl OperationTicket {
     /// Observe established progress and explicit input closure without a native call.
     pub fn signature_progress(&self) -> Result<(crate::StreamInputStatus, crate::StreamProgress)> {
         if self.id == 0 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::SignatureContinuation(
                     crate::SignatureContinuationRejection::ConsumedSignatureTicket,
                 ),
@@ -466,12 +480,12 @@ impl OperationTicket {
         )?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != self.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleSignatureTicket,
             )));
         }
         let OperationBody::Signature(body) = &operation.body else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::SignatureTicketRequired,
             )));
         };
@@ -491,6 +505,7 @@ impl AdvancedSession {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -525,6 +540,7 @@ impl AdvancedSession {
         key: &NativeObjectRef,
         parameters: crate::NativeMacParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             &self.session,
@@ -558,6 +574,7 @@ impl AdvancedSession {
         parameters: crate::NativeMacParameters<'_>,
         signature: &[u8],
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_mac::with_parameters(
             &self.session,
@@ -584,14 +601,16 @@ impl AdvancedSession {
     }
     /// Advance the common owner using this facade's configured pacing.
     pub fn poll_signature(&self, ticket: &mut OperationTicket) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = poll::PollDiagnostics::default();
-        poll::poll_operation_with_diagnostics(
+        (poll::poll_operation_with_diagnostics(
             &self.session,
             ticket,
             crate::session::CleanupAdmission::Ordinary,
             self.pacing,
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Retrieve the single ticket left by a synchronous signature error.
     pub fn take_signature_ticket(&self) -> Result<OperationTicket> {
@@ -609,6 +628,7 @@ impl AdvancedSession {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
             self.resource_defaults().maximum_output,
@@ -643,6 +663,7 @@ impl AdvancedSession {
         key: &NativeObjectRef,
         parameters: NativeSignatureParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             &self.session,
@@ -676,6 +697,7 @@ impl AdvancedSession {
         parameters: NativeSignatureParameters<'_>,
         signature: &[u8],
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut retirement = crate::advanced::PollDiagnostics::default();
         crate::native_signature::with_parameters(
             &self.session,
@@ -712,6 +734,7 @@ impl AdvancedSession {
         output: SignatureOutputPlan,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let maximum_output = crate::ResourceOverrides::maximum_output(
             resources,
@@ -723,7 +746,7 @@ impl AdvancedSession {
             ExtensionOperation::VerifyMultipart => Kind::Verify,
             ExtensionOperation::VerifySignatureMultipart => Kind::VerifySignature,
             _ => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SignatureContinuation(
                         crate::SignatureContinuationRejection::SignatureStreamExtensionRoute,
                     ),
@@ -756,10 +779,11 @@ impl AdvancedSession {
         bytes: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        change(
+        (change(
             &self.session,
             ticket,
             Change::Update(bytes),
@@ -767,7 +791,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Explicitly close input, independently of polling and fragment emptiness.
     pub fn finish_signature_stream(
@@ -775,9 +800,10 @@ impl AdvancedSession {
         ticket: &mut OperationTicket,
         signature: Option<&[u8]>,
     ) -> Result<OperationProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = None;
         let mut poll_diagnostics = crate::advanced::PollDiagnostics::default();
-        change(
+        (change(
             &self.session,
             ticket,
             Change::Finish(signature),
@@ -785,7 +811,8 @@ impl AdvancedSession {
             self.pacing,
             &mut diagnostics,
             &mut poll_diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
     /// Supply storage without retrying the native terminal call implicitly.
     pub fn provide_signature_output_capacity(

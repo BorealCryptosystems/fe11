@@ -26,7 +26,7 @@ impl Call {
         last: bool,
     ) -> Result<Self> {
         let missing = || {
-            Error::Rejected(crate::RejectionReason::SignatureMessages(
+            Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageFunctionsUnavailable,
             ))
         };
@@ -76,7 +76,7 @@ impl Call {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageNotActive,
                 )))
             }

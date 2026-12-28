@@ -101,9 +101,10 @@ fn action<W: Write>(
     match case.action.as_str() {
         "init" => (), // The explicit fresh Init below is this action.
         "take" => match fixture.subject()?.take_digest_ticket() {
-            Err(Error::Rejected(RejectionReason::OperationOwnership(
-                OperationOwnershipRejection::OperationAbsent,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::OperationOwnership(OperationOwnershipRejection::OperationAbsent),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("refused_digest_created_ticket")),
         },
@@ -111,9 +112,12 @@ fn action<W: Write>(
             let result = fixture.subject()?.cancel(CancellationFlags::DIGEST);
             if matches!(config.interface, InterfaceSelection::Legacy240) {
                 match result {
-                    Err(Error::Rejected(RejectionReason::Cancellation(
-                        CancellationRejection::CSessionCancelUnavailable,
-                    ))) => (),
+                    Err(Error::Rejected(
+                        RejectionReason::Cancellation(
+                            CancellationRejection::CSessionCancelUnavailable,
+                        ),
+                        _,
+                    )) => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("unavailable_cancel_accepted")),
                 }

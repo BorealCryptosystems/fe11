@@ -89,7 +89,7 @@ impl MacOperation {
                 || self.pss.is_none()
                     && (!self.mechanism.pParameter.is_null() || self.mechanism.ulParameterLen != 0)
             {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::MessageNativeParameterIdentity,
                 )));
             }
@@ -104,7 +104,7 @@ impl MacOperation {
                         != std::mem::size_of::<CK_RSA_PKCS_PSS_PARAMS>() as CK_ULONG
                     || !pss.unchanged()?
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                    return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                         crate::SignatureMessagesRejection::PssNativeParameterIdentity,
                     )));
                 }
@@ -183,7 +183,7 @@ impl MacOperation {
                     function: name,
                     code: rv as u64,
                     required: usize::try_from(*self.lengths[message]).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageNativeLengthWidth,
                         ))
                     })?,
@@ -333,7 +333,7 @@ impl MacOperation {
             MessageStep::Next(i, j) => MessageStep::Next(i, j + 1),
             MessageStep::Finish => MessageStep::Done,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::DuplicateMessageCompletion,
                 )))
             }
@@ -404,7 +404,7 @@ impl MacOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.step == MessageStep::Failed {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::MessageFailedExplicitCleanupRequired,
             )));
         }
@@ -423,7 +423,7 @@ impl MacOperation {
                 .native
                 .asynchronous
                 .and_then(|f| f.complete)
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                 )))?;
             self.name.fill(0);
@@ -455,7 +455,7 @@ impl MacOperation {
                                 && self.completion.ulValue as u128
                                     > self.signature_capacity(index)? as u128
                         {
-                            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageAsynchronousResultIdentity,
                         )));
                         }
@@ -478,7 +478,7 @@ impl MacOperation {
                     {
                         s.native.mark_uncertain();
                         self.step = MessageStep::Failed;
-                        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+                        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                             crate::SignatureMessagesRejection::MessageAsynchronousResultIdentity,
                         )));
                     }
@@ -502,7 +502,7 @@ impl MacOperation {
             }
             self.key.check(entry)?;
             if s.native.is_uncertain() {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeStateUncertain,
                 )));
             }
@@ -510,7 +510,7 @@ impl MacOperation {
             let f =
                 s.native
                     .messages
-                    .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::MessageInterfaceUnavailable,
                     )))?;
             let native_call = resolved_call::Call::resolve(

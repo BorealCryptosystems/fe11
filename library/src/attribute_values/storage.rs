@@ -13,7 +13,7 @@ pub(super) fn reserve_prepaid_entries<T>(
     count: usize,
 ) -> Result<(Vec<T>, Credit)> {
     let width = std::mem::size_of::<T>();
-    let bytes = count.checked_mul(width).ok_or(Error::Rejected(
+    let bytes = count.checked_mul(width).ok_or(Error::rejected(
         crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataAccountingOverflow,
         ),
@@ -21,13 +21,13 @@ pub(super) fn reserve_prepaid_entries<T>(
     let mut credit = prepaid.split(bytes)?;
     let mut entries = Vec::new();
     entries.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributeValues(
+        Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataAllocation,
         ))
     })?;
     let excess = (entries.capacity() - count)
         .checked_mul(width)
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeAllocatorAccountingOverflow,
         )))?;
     credit.cover_allocated(excess)?;
@@ -70,7 +70,7 @@ impl AttributeBytesStorage {
         let count = AttributeBytes::allocation_bytes(capacity)? / std::mem::size_of::<CK_ULONG>();
         let mut words = Vec::new();
         words.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::ProtectedAttributeAllocation,
             ))
         })?;
@@ -82,7 +82,7 @@ impl AttributeBytesStorage {
         self.words
             .capacity()
             .checked_mul(std::mem::size_of::<CK_ULONG>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeAllocatorAccountingOverflow,
             )))
     }
@@ -110,7 +110,7 @@ impl AttributeBytes {
         capacity
             .checked_add(width - 1)
             .and_then(|n| (n / width).checked_mul(width))
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeAlignmentOverflow,
             )))
     }
@@ -123,7 +123,7 @@ impl AttributeBytes {
         let mut credit = prepaid.split(bytes)?;
         let mut words = Vec::new();
         words.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::ProtectedAttributeAllocation,
             ))
         })?;
@@ -131,7 +131,7 @@ impl AttributeBytes {
             .capacity()
             .checked_sub(count)
             .and_then(|n| n.checked_mul(width))
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeAllocatorAccountingOverflow,
             )))?;
         credit.cover_allocated(excess)?;
@@ -155,7 +155,7 @@ impl AttributeBytes {
     // their independent witnesses. No temporary public Vec contains the bytes.
     pub(super) fn copy_from(&mut self, bytes: &[u8]) -> Result<()> {
         if bytes.len() != self.capacity {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeInputByteLength,
             )));
         }
@@ -165,7 +165,7 @@ impl AttributeBytes {
         let end = offset
             .checked_add(bytes.len())
             .filter(|end| *end <= self.capacity)
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeInputCopyRange,
             )))?;
         // SAFETY: the entire allocation is initialized. The checked range is
@@ -180,7 +180,7 @@ impl AttributeBytes {
     }
     pub(super) fn set_length(&mut self, length: usize) -> Result<()> {
         if length > self.capacity {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeFinalLength,
                 ),
@@ -212,3 +212,7 @@ impl Drop for AttributeBytes {
         self.words.zeroize();
     }
 }
+
+crate::owners::identify_by!(AttributeBytes, _credit);
+
+crate::owners::delivers!(AttributeBytes, _credit);

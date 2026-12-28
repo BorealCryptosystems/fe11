@@ -27,7 +27,7 @@ impl DerivationBaseRequest {
         };
         id.capacity()
             .checked_add(label.capacity())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationBaseRequestSize,
             )))
     }
@@ -45,7 +45,6 @@ pub(crate) struct PreparedDerivationBase {
     history: HistoryObservationPlan,
     observation: Option<BaseProtection>,
     _credit: Credit,
-
 }
 /// Caller-transferred input only. Constructing the plan neither reserves a
 /// reference nor acquires byte credit; the enclosing admission supplies both.
@@ -83,7 +82,7 @@ impl DerivationBasePlan {
             crate::bounds::ck_length(spec.length)?;
         }
         if generation.is_some() && !matches!(&request, DerivationBaseRequest::Hkdf(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::SingleBaseGenerationRequiresHkdf,
             )));
         }
@@ -98,7 +97,7 @@ impl DerivationBasePlan {
     pub(crate) fn requested_bytes(&self) -> Result<usize> {
         std::mem::size_of::<PreparedDerivationBase>()
             .checked_add(self.request.retained_bytes()?)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationBaseOwnerSize,
             )))
     }
@@ -118,15 +117,14 @@ impl DerivationBasePlan {
     pub(crate) fn finish_owner(
         plan: &mut Option<Self>,
         prepared: &mut Option<DerivationBaseOwnerStorage>,
-
     ) -> Result<PreparedDerivationBase> {
         if plan.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyInputPlanAbsent,
             )));
         }
         if prepared.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::FamilyOwnerStorageAbsent,
             )));
         }
@@ -136,7 +134,6 @@ impl DerivationBasePlan {
             .expect("family storage checked before transfer");
 
         Ok(PreparedDerivationBase {
-
             request: Some(plan.request),
             generation: plan.generation,
             history: plan.history,
@@ -150,14 +147,14 @@ fn base_generation_template<T: crate::attributes::TemplateSink>(
     request: &DerivationBaseRequest,
     generation: Option<CurrentKeyProtection>,
 ) -> Result<(CK_MECHANISM_TYPE, T)> {
-    let current = generation.ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+    let current = generation.ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
         crate::KeyDerivationRejection::ExistingDerivationBaseHasNoGenerationRequest,
     )))?;
     match request {
         DerivationBaseRequest::Hkdf(spec) => {
             Ok((spec.kind.generator(), request.base().template_as(current)?))
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::SingleBaseGenerationRequiresHkdf,
         ))),
     }
@@ -246,7 +243,7 @@ impl PreparedDerivationBase {
     }
     pub(crate) fn observe_history(&mut self, snapshot: BaseProtection) -> Result<()> {
         if self.observation.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationBaseHistoryAlreadyObserved,
             )));
         }
@@ -267,7 +264,7 @@ impl PreparedDerivationBase {
     ) -> Result<DerivationBaseResult> {
         let protection =
             self.observation
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationBaseHistoryObservationAbsent,
                 )))?;
         enum FinalHistory {
@@ -288,12 +285,19 @@ impl PreparedDerivationBase {
         let request =
             self.request
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationBaseAlreadyPublished,
                 )))?;
         Ok(match (request, report) {
             (DerivationBaseRequest::Agreement(spec), FinalHistory::Ordinary) => {
                 DerivationBaseResult::Agreement(AgreementKey {
+                    evidence: crate::KeyEvidence::admission(
+                        crate::KeyOrigin::Selected,
+                        crate::PublicMaterialOrigin::Absent,
+                        true,
+                        true,
+                        false,
+                    ),
                     managed,
                     spec,
                     protection,
@@ -303,6 +307,13 @@ impl PreparedDerivationBase {
             }
             (DerivationBaseRequest::Montgomery(spec), FinalHistory::Ordinary) => {
                 DerivationBaseResult::Montgomery(MontgomeryKey {
+                    evidence: crate::KeyEvidence::admission(
+                        crate::KeyOrigin::Selected,
+                        crate::PublicMaterialOrigin::Absent,
+                        true,
+                        true,
+                        false,
+                    ),
                     managed,
                     spec,
                     protection,
@@ -329,7 +340,7 @@ impl PreparedDerivationBase {
                 mechanism_report,
             )),
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationBasePublicationReportMismatch,
                 )))
             }

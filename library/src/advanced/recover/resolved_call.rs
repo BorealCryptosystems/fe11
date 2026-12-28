@@ -21,7 +21,7 @@ pub(super) enum Call {
 }
 
 fn missing(reason: crate::OperationRecoveryRejection) -> Error {
-    Error::Rejected(crate::RejectionReason::OperationRecovery(reason))
+    Error::rejected(crate::RejectionReason::OperationRecovery(reason))
 }
 
 impl Call {

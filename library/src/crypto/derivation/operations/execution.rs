@@ -32,7 +32,7 @@ impl Session {
             diagnostics,
             |managed, output, evidence| {
                 let resident::Provenance::Ordinary(provenance) = evidence.provenance else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::OrdinaryDerivationProvenanceKind,
                     )));
                 };
@@ -69,7 +69,7 @@ impl Session {
                         },
                         provenance,
                     })),
-                    _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivedOutputEvidenceKind,
                     ))),
                 }
@@ -92,7 +92,7 @@ impl Session {
         output.validate(self)?;
         let reference_admission =
             self.reference_admission(crate::session::ReferenceMode::Synchronous, |state| {
-                state.native.table.C_DeriveKey.ok_or(Error::Rejected(
+                state.native.table.C_DeriveKey.ok_or(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::CDeriveKeyUnavailable,
                     ),
@@ -126,7 +126,7 @@ impl Session {
             .and_then(|bytes| {
                 bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationGraphOverflow,
             )))?;
         let observations_bytes = resident::Initial::requested(
@@ -146,7 +146,7 @@ impl Session {
             )
             .and_then(|n| n.checked_add(fixed))
             .and_then(|n| n.checked_add(observations_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationGraphOverflow,
             )))?;
         let ((completion, permits, prepared, observations, registry, prepaid), access) =
@@ -162,7 +162,7 @@ impl Session {
                 false,
                 reference_admission.progress(),
                 |overhead| loop {
-                    let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::KeyDerivation(
                             crate::KeyDerivationRejection::DerivationGraphOverflow,
                         ),
@@ -191,14 +191,14 @@ impl Session {
                         .and_then(|n| n.checked_add(fixed))
                         .and_then(|n| n.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                             crate::KeyDerivationRejection::DerivationGraphOverflow,
                         )))?;
                     if actual > admitted {
                         drop((template, parameter_storage, observations));
                         drop(prepaid);
                         drop(permits);
-                        required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                        required = actual.checked_sub(overhead).ok_or(Error::rejected(
                             crate::RejectionReason::KeyDerivation(
                                 crate::KeyDerivationRejection::DerivationGraphOverflow,
                             ),
@@ -318,7 +318,7 @@ pub(super) fn execute_derivation(
     } else {
         None
     };
-    let call = s.native.table.C_DeriveKey.ok_or(Error::Rejected(
+    let call = s.native.table.C_DeriveKey.ok_or(Error::rejected(
         crate::RejectionReason::NativeDerivation(
             crate::NativeDerivationRejection::CDeriveKeyUnavailable,
         ),
@@ -386,12 +386,12 @@ pub(super) fn execute_derivation(
             let diagnostic =
                 diagnostic
                     .take()
-                    .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+                    .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                         crate::DiagnosticsRejection::CompletionDiagnosticAlreadyConsumed,
                     )))?;
             return Err(cleanup.mark_remaining(diagnostic.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::KeyDerivation(
+                Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationNativeInputMutation,
                 )),
             )));
@@ -409,7 +409,7 @@ pub(super) fn execute_derivation(
             managed::revoke_returned_source(s, base.identity.resource(), |cause| {
                 cleanup.mark_remaining(cause)
             })?;
-            return Err(cleanup.mark_remaining(Error::Rejected(
+            return Err(cleanup.mark_remaining(Error::rejected(
                 crate::RejectionReason::NativeDerivation(
                     crate::NativeDerivationRejection::DeriveReturnedBaseHandle,
                 ),
@@ -420,7 +420,7 @@ pub(super) fn execute_derivation(
                 managed::revoke_returned_source(s, resource, |cause| {
                     cleanup.mark_remaining(cause)
                 })?;
-                return Err(cleanup.mark_remaining(Error::Rejected(
+                return Err(cleanup.mark_remaining(Error::rejected(
                     crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DeriveReturnedSaltHandle,
                     ),

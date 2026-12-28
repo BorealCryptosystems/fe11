@@ -52,41 +52,41 @@ pub(in crate::advanced) fn record_parameters(
         descriptor.profile,
         profile::RSA_PSS_SHA256 | profile::RSA_PSS_SELECTED
     ) {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::RecordPssProfile,
         )));
     }
     let native = CK_RSA_PKCS_PSS_PARAMS {
         hashAlg: parameters
             .hash
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::RecordPssHashAbsent,
             )))?
             .try_into()
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SignatureMessages(
+                Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::RecordPssHashWidth,
                 ))
             })?,
         mgf: parameters
             .mgf
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::RecordPssMgfAbsent,
             )))?
             .try_into()
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SignatureMessages(
+                Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::RecordPssMgfWidth,
                 ))
             })?,
         sLen: parameters
             .salt
-            .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::RecordPssSaltAbsent,
             )))?
             .try_into()
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::SignatureMessages(
+                Error::rejected(crate::RejectionReason::SignatureMessages(
                     crate::SignatureMessagesRejection::RecordPssSaltWidth,
                 ))
             })?,
@@ -95,7 +95,7 @@ pub(in crate::advanced) fn record_parameters(
     if selected.mechanism(crate::HashExecution::Pkcs11Combined)? as u64 != descriptor.mechanism
         || descriptor.profile == profile::RSA_PSS_SHA256 && selected != super::pss_profile()
     {
-        return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::RecordPssParameters,
         )));
     }
@@ -122,7 +122,7 @@ pub(in crate::advanced) fn record_selection(
     for message in messages.iter() {
         let current = record_parameters(descriptor, &message?.params)?;
         if selected.is_some_and(|prior| prior != current) {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::RecordMixedPssParameters,
             )));
         }
@@ -130,7 +130,7 @@ pub(in crate::advanced) fn record_selection(
     }
     selected
         .map(Some)
-        .ok_or(Error::Rejected(crate::RejectionReason::SignatureMessages(
+        .ok_or(Error::rejected(crate::RejectionReason::SignatureMessages(
             crate::SignatureMessagesRejection::RecordPssMessagesAbsent,
         )))
 }

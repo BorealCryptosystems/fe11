@@ -27,7 +27,7 @@ fn rejected(
             ..fe11::ResourceOverrides::default()
         }),
     ) {
-        Err(Error::Rejected(RejectionReason::AttributeValues(actual))) if actual == reason => (),
+        Err(Error::Rejected(RejectionReason::AttributeValues(actual), _)) if actual == reason => (),
         Err(error) => return Err(error.into()),
         Ok(object) => {
             objects.push(object);

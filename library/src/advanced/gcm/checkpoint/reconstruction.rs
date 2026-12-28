@@ -16,7 +16,7 @@ use fe11_sys::{CK_ASYNC_DATA, CK_MECHANISM, CK_ULONG};
 use std::mem::size_of;
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::AeadMessages(
+    Error::rejected(crate::RejectionReason::AeadMessages(
         crate::AeadMessagesRejection::AeadStreamReconstruction,
     ))
 }
@@ -153,7 +153,7 @@ impl<'a> RecordPlan<'a> {
         pending: bool,
     ) -> Result<Self> {
         if pending {
-            return Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            return Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::CallerFedAeadAsynchronousModeUnavailable,
             )));
         }

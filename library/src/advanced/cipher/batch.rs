@@ -75,7 +75,7 @@ pub(crate) fn execute<'a>(
             output_capacity,
         ),
         _ => {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::ExtensionCipherFacadeRoute,
             )))
         }
@@ -127,7 +127,7 @@ pub(crate) fn execute<'a>(
                 OperationProgress::CipherBufferRequired(request) => {
                     Err(Error::CipherBufferRequired(request))
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                _ => Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::ExtensionCipherFacadeIncomplete,
                 ))),
             }

@@ -6,7 +6,7 @@
     "component": {
       "type": "library",
       "name": "fe11",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -16,7 +16,7 @@
     "properties": [
       {
         "name": "scope",
-        "value": "Fe11 0.2.0 source composition and locked dependency inventory. Registry dependencies are identified by their published source-archive checksums."
+        "value": "Current source composition and locked dependency inventory, including optional/build/development entries. Not a binary or release qualification receipt."
       },
       {
         "name": "dependency-identity",
@@ -96,7 +96,7 @@
     {
       "type": "library",
       "name": "const-oid",
-      "version": "0.9.6",
+      "version": "0.10.3",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -105,10 +105,10 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
+          "content": "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
         }
       ],
-      "bom-ref": "pkg:cargo/const-oid@0.9.6"
+      "bom-ref": "pkg:cargo/const-oid@0.10.3"
     },
     {
       "type": "library",
@@ -126,23 +126,6 @@
         }
       ],
       "bom-ref": "pkg:cargo/cpufeatures@0.2.17"
-    },
-    {
-      "type": "library",
-      "name": "crypto-bigint",
-      "version": "0.5.5",
-      "licenses": [
-        {
-          "expression": "Apache-2.0 OR MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76"
-        }
-      ],
-      "bom-ref": "pkg:cargo/crypto-bigint@0.5.5"
     },
     {
       "type": "library",
@@ -164,7 +147,7 @@
     {
       "type": "library",
       "name": "der",
-      "version": "0.7.10",
+      "version": "0.8.3",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -173,15 +156,15 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb"
+          "content": "6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004"
         }
       ],
-      "bom-ref": "pkg:cargo/der@0.7.10"
+      "bom-ref": "pkg:cargo/der@0.8.3"
     },
     {
       "type": "library",
       "name": "der_derive",
-      "version": "0.7.3",
+      "version": "0.8.0",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -190,10 +173,10 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8034092389675178f570469e6c3b0465d3d30b4505c294a6550db47f3c17ad18"
+          "content": "59600e2c2d636fde9b65e99cc6445ac770c63d3628195ff39932b8d6d7409903"
         }
       ],
-      "bom-ref": "pkg:cargo/der_derive@0.7.3"
+      "bom-ref": "pkg:cargo/der_derive@0.8.0"
     },
     {
       "type": "library",
@@ -436,7 +419,7 @@
     {
       "type": "library",
       "name": "spki",
-      "version": "0.7.3",
+      "version": "0.8.1",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -445,10 +428,10 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d"
+          "content": "7ef958a98b9d5da290cfc78946e9f3e61e1e62a18db0d92cac0b83cc161491a9"
         }
       ],
-      "bom-ref": "pkg:cargo/spki@0.7.3"
+      "bom-ref": "pkg:cargo/spki@0.8.1"
     },
     {
       "type": "library",
@@ -606,7 +589,7 @@
     {
       "type": "library",
       "name": "x509-cert",
-      "version": "0.2.5",
+      "version": "0.3.2",
       "licenses": [
         {
           "expression": "Apache-2.0 OR MIT"
@@ -615,10 +598,10 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1301e935010a701ae5f8655edc0ad17c44bad3ac5ce8c39185f75453b720ae94"
+          "content": "f475459b263c01a885f4bae7ebff1d4a936bc24a82e0e96188e4c4c70b92704d"
         }
       ],
-      "bom-ref": "pkg:cargo/x509-cert@0.2.5"
+      "bom-ref": "pkg:cargo/x509-cert@0.3.2"
     },
     {
       "type": "library",
@@ -657,11 +640,11 @@
     {
       "type": "library",
       "name": "OpenSSL",
-      "version": "3.5.9",
+      "version": "3.5.10",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+          "content": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
         }
       ],
       "licenses": [
@@ -672,59 +655,63 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz"
+          "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz"
+        }
+      ],
+      "properties": [
+        {
+          "name": "known-vulnerability-status",
+          "value": "OPEN: CVE-2026-95690; CVE-2026-120664"
+        },
+        {
+          "name": "inventory-scope",
+          "value": "Selected source archive; rebuilt binary identity requires subsequent validation."
         }
       ]
     },
     {
       "type": "library",
       "name": "fe11-sys",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "5e6b8cbeb6816b513eabe1968c17178d53c9f9ff6e333f6c3ec859a88026defb"
-        }
-      ],
-      "bom-ref": "pkg:cargo/fe11-sys@0.2.0"
+      "bom-ref": "pkg:cargo/fe11-sys@0.3.0"
     },
     {
       "type": "library",
       "name": "fe11-verify-engine-api",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "bom-ref": "pkg:cargo/fe11-verify-engine-api@0.2.0"
+      "bom-ref": "pkg:cargo/fe11-verify-engine-api@0.3.0"
     },
     {
       "type": "library",
       "name": "fe11-verify-engine",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "bom-ref": "pkg:cargo/fe11-verify-engine@0.2.0"
+      "bom-ref": "pkg:cargo/fe11-verify-engine@0.3.0"
     },
     {
       "type": "application",
       "name": "fe11-tests",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
         }
       ],
-      "bom-ref": "pkg:cargo/fe11-tests@0.2.0"
+      "bom-ref": "pkg:cargo/fe11-tests@0.3.0"
     }
   ]
 }

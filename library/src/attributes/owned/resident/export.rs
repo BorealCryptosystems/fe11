@@ -58,7 +58,7 @@ impl AttributeSnapshot {
                             AttributeValue::Available(bytes) => bytes.capacity(),
                             _ => 0,
                         })
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                             crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
                         )))
                 })?;
@@ -102,7 +102,7 @@ impl AttributeSnapshot {
         values: Vec<AttributeValue>,
     ) -> Result<Self> {
         if fields.len() != values.len() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeProjectionCount,
                 ),
@@ -129,7 +129,7 @@ impl AttributeSnapshot {
             .checked_mul(
                 std::mem::size_of::<CK_ATTRIBUTE_TYPE>() + std::mem::size_of::<AttributeValue>(),
             )
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
             )))
     }
@@ -157,7 +157,7 @@ impl AttributeSnapshot {
                     .checked_mul(std::mem::size_of::<AttributeValue>())
                     .and_then(|more| bytes.checked_add(more))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
             )))
     }
@@ -188,7 +188,7 @@ impl AttributeSnapshot {
         bytes: &[u8],
     ) -> Result<()> {
         if copy.bytes.len() != bytes.len() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeProjectionLengthChanged,
                 ),
@@ -197,7 +197,7 @@ impl AttributeSnapshot {
         copy.bytes.copy_from_slice(bytes);
         self.credit
             .as_mut()
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeProjectionCreditAbsent,
                 ),
@@ -222,7 +222,7 @@ impl AttributeSnapshot {
             .fields
             .capacity()
             .checked_mul(std::mem::size_of::<CK_ATTRIBUTE_TYPE>())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
             )))?;
         let table_bytes = self
@@ -230,7 +230,7 @@ impl AttributeSnapshot {
             .capacity()
             .checked_mul(std::mem::size_of::<AttributeValue>())
             .and_then(|bytes| bytes.checked_add(field_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeProjectionStorageSize,
             )))?;
         drop(self.fields);
@@ -283,7 +283,7 @@ impl MechanismValues {
             )));
         }
         if !values.is_empty() || values.capacity() < bytes.len() / width {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::MechanismProjectionCapacity,
                 ),
@@ -292,7 +292,7 @@ impl MechanismValues {
         let allocated = values
             .capacity()
             .checked_mul(std::mem::size_of::<u64>())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::MechanismProjectionStorageSize,
             )))?;
         let retained = credit.split(allocated)?;
@@ -326,7 +326,7 @@ impl MechanismCopy {
     ) -> Result<Self> {
         let width = std::mem::size_of::<CK_MECHANISM_TYPE>();
         if length % width != 0 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::MechanismProjectionWidth,
                 ),
@@ -335,7 +335,7 @@ impl MechanismCopy {
         let count = length / width;
         let mut required = count
             .checked_mul(std::mem::size_of::<u64>())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::MechanismProjectionStorageSize,
             )))?;
         loop {
@@ -358,7 +358,7 @@ impl MechanismCopy {
             let actual = values
                 .capacity()
                 .checked_mul(std::mem::size_of::<u64>())
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::MechanismProjectionStorageSize,
                 )))?;
             if actual > required {
@@ -374,7 +374,7 @@ impl MechanismCopy {
     pub(super) fn decode(mut self, bytes: &[u8]) -> Result<MechanismValues> {
         let count = bytes.len() / std::mem::size_of::<CK_MECHANISM_TYPE>();
         if count > self.values.capacity() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::MechanismProjectionCapacity,
                 ),

@@ -34,12 +34,12 @@ impl CancelGroup {
                             || operation.transfer.is_some()
                             || operation.joined.is_some())
                     {
-                        return Err(Error::Busy(crate::BusyReason::OperationOwnership(
+                        return Err(Error::busy(crate::BusyReason::OperationOwnership(
                             crate::OperationOwnershipBusy::OperationStateControl,
                         )));
                     }
                     if operation.cancel.is_submitted() {
-                        return Err(Error::Busy(crate::BusyReason::Cancellation(
+                        return Err(Error::busy(crate::BusyReason::Cancellation(
                             crate::CancellationBusy::CancellationPending,
                         )));
                     }
@@ -54,7 +54,7 @@ impl CancelGroup {
                         } else {
                             crate::CancellationBusy::StateRestorationActive
                         };
-                        return Err(Error::Busy(crate::BusyReason::Cancellation(reason)));
+                        return Err(Error::busy(crate::BusyReason::Cancellation(reason)));
                     }
                     pending_parent |= operation.execution_incomplete();
                     if operation.active_categories() & mask != 0 {
@@ -68,7 +68,7 @@ impl CancelGroup {
             }
         }
         let index = selected.unwrap_or(0);
-        let cell = peers[index].take().ok_or(Error::Rejected(
+        let cell = peers[index].take().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::OperationAbsent,
             ),

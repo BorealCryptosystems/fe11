@@ -61,7 +61,7 @@ impl<'a> RecordPlan<'a> {
         ceilings: crate::CryptoLimits,
         projection: Projection,
     ) -> Result<Self> {
-        let message = messages.iter().next().ok_or(Error::Rejected(
+        let message = messages.iter().next().ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::ReconstructionDualMessage,
             ),
@@ -82,7 +82,7 @@ impl<'a> RecordPlan<'a> {
             record::Family::SignEncrypt => Mode::SignEncrypt,
             record::Family::DecryptVerify => Mode::DecryptVerify,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::ReconstructionDualMode,
                 )))
             }
@@ -91,11 +91,11 @@ impl<'a> RecordPlan<'a> {
             Projection::Checkpoint { .. } => message.params.nonce,
             Projection::Fresh => message.params.iv_initial,
         }
-        .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+        .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
             crate::CombinedOperationsRejection::ReconstructionDualNonce,
         )))?;
         let (cipher, native_bytes, cipher_bytes) = if descriptor.mechanism == CKM_AES_GCM as u64 {
-            let aad = message.params.aad.ok_or(Error::Rejected(
+            let aad = message.params.aad.ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::ReconstructionDualAad,
                 ),
@@ -112,7 +112,7 @@ impl<'a> RecordPlan<'a> {
                 tag_bits,
             )?;
             if generator != 0 || fixed_bits != 0 {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::ClassicGcmDoesNotGenerateAnIv,
                     ),
@@ -123,7 +123,7 @@ impl<'a> RecordPlan<'a> {
                 .len()
                 .checked_mul(3)
                 .and_then(|n| n.checked_add(aad.len()))
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::SymmetricParameters(
                         crate::SymmetricParametersRejection::DualCipherStorageSize,
                     ),
@@ -159,7 +159,7 @@ impl<'a> RecordPlan<'a> {
             })
             .map_or(true, |n| n > ceilings.maximum_total_bytes)
         {
-            return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualContextCeiling,
             )));
         }
@@ -198,7 +198,7 @@ impl<'a> RecordPlan<'a> {
             total: storage
                 .total
                 .checked_add(capture_parts::Storage::temporary_bytes(parts)?)
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualSnapshotAccounting,
                 )))?,
         };
@@ -233,7 +233,7 @@ impl<'a> RecordPlan<'a> {
             }
         }
         .allocate()?;
-        let output = self.shape.input.checked_add(32).ok_or(Error::Rejected(
+        let output = self.shape.input.checked_add(32).ok_or(Error::rejected(
             crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::DualOutputOverflow,
             ),
@@ -276,33 +276,33 @@ impl<'a> RecordPlan<'a> {
                 Projection::Checkpoint { .. } => self.message.params.nonce,
                 Projection::Fresh => self.message.params.iv_initial,
             }
-            .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+            .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                 crate::CombinedOperationsRejection::ReconstructionDualNonce,
             )))?,
             self.message.params.aad.unwrap_or(&[]),
         )?;
         for (index, source) in self.message.fragments.iter().enumerate() {
             let source = source?;
-            let target = body.inputs.get_mut(index).ok_or(Error::Rejected(
+            let target = body.inputs.get_mut(index).ok_or(Error::rejected(
                 crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
                 ),
             ))?;
             if target.as_slice().len() != source.len() {
-                return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                     crate::CheckpointCaptureRejection::DualSnapshotShapeChanged,
                 )));
             }
             target.as_mut().copy_from_slice(source);
         }
         if self.shape.mode == Mode::DecryptVerify {
-            let expected = self.message.tag_or_signature.ok_or(Error::Rejected(
+            let expected = self.message.tag_or_signature.ok_or(Error::rejected(
                 crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualAuthenticationOwner,
                 ),
             ))?;
             if expected.len() != body.auth.as_slice().len() {
-                return Err(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                return Err(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::DualFullMacLength,
                 )));
             }

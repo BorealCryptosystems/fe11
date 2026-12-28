@@ -163,7 +163,7 @@ impl Session {
             });
             match attempt {
                 Ok(access) => return Ok((candidate, access)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     // A failed probe has released all guards and permissions.
                     // Drop the whole private candidate before any waiting path.
                     drop(candidate);

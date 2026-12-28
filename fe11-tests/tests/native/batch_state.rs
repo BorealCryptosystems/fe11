@@ -234,9 +234,12 @@ pub fn execute<W: Write>(
                 "cancel" => {
                     let result = owner.cancel(CancellationFlags::ENCRYPT);
                     match result {
-                        Err(Error::Rejected(RejectionReason::Cancellation(
-                            CancellationRejection::CSessionCancelUnavailable,
-                        ))) if matches!(config.interface, InterfaceSelection::Legacy240) => (),
+                        Err(Error::Rejected(
+                            RejectionReason::Cancellation(
+                                CancellationRejection::CSessionCancelUnavailable,
+                            ),
+                            _,
+                        )) if matches!(config.interface, InterfaceSelection::Legacy240) => (),
                         Err(
                             error @ Error::Native {
                                 function: "C_SessionCancel",
@@ -270,9 +273,12 @@ pub fn execute<W: Write>(
             if case.action == "poll_consumed" {
                 let before = module.call_counts()?;
                 match owner.poll(ticket) {
-                    Err(Error::Rejected(RejectionReason::Authentication(
-                        AuthenticationRejection::ForeignOrConsumedOperationTicket,
-                    ))) => (),
+                    Err(Error::Rejected(
+                        RejectionReason::Authentication(
+                            AuthenticationRejection::ForeignOrConsumedOperationTicket,
+                        ),
+                        _,
+                    )) => (),
                     Err(error) => return Err(error.into()),
                     Ok(_) => return Err(Failure::Oracle("batch_state_second_publication")),
                 }

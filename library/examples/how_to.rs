@@ -14,3 +14,6 @@ pub mod setup;
 
 #[path = "how_to/resources.rs"]
 pub mod resources;
+
+#[path = "how_to/binding.rs"]
+pub mod binding;

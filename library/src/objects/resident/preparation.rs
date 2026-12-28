@@ -24,7 +24,7 @@ pub(super) struct Initial {
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
             crate::ObjectObservationRejection::RsaObjectGraphSize,
         )))
 }
@@ -215,7 +215,7 @@ impl Initial {
                 let call;
                 let proof;
                 let access = access;
-                let reservation = reservation.ok_or(Error::Rejected(
+                let reservation = reservation.ok_or(Error::rejected(
                     crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaCreationReservationAbsent,
                     ),
@@ -253,7 +253,7 @@ impl Initial {
                 let access = access;
                 selected = selection
                     .as_mut()
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectObservation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectObservation(
                         crate::ObjectObservationRejection::RsaSelectionPreparationAbsent,
                     )))?
                     .select_retained(session)?;

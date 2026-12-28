@@ -29,7 +29,7 @@ pub(crate) fn local_image_identity(address: usize) -> Result<usize> {
         if unsafe { GetModuleHandleExW(0x4 | 0x2, address as *const u16, &mut base) } == 0
             || base.is_null()
         {
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::NativeImageIdentityUnavailable,
             )));
         }
@@ -58,7 +58,7 @@ pub(crate) fn local_image_identity(address: usize) -> Result<usize> {
         // SAFETY: initialized ABI output; the caller's image lease keeps this
         // mapping present. No pointed-to code or string is dereferenced here.
         if unsafe { dladdr(address as *const c_void, &mut info) } == 0 || info.base.is_null() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::NativeImageIdentityUnavailable,
             )));
         }
@@ -73,10 +73,10 @@ pub(crate) fn local_image_identity(address: usize) -> Result<usize> {
     }
 }
 
-#[cfg(windows)]
-mod windows;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(windows)]
+mod windows;
 
 /// File and optional ancestor pins outlive every native image lease. Field
 /// order closes the file before releasing the ancestor handles after unload.
@@ -97,7 +97,7 @@ pub(crate) fn dependency_search_flags(selection: crate::WindowsDependencySearch)
         return Ok(0);
     };
     if !cfg!(windows) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::WindowsDependencySearchUnavailable,
         )));
     }
@@ -118,7 +118,7 @@ pub(crate) fn dependency_search_flags(selection: crate::WindowsDependencySearch)
         }
         | if system32 { SYSTEM32 } else { 0 };
     if flags == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::EmptyWindowsDependencySearchSelection,
         )));
     }
@@ -137,7 +137,7 @@ pub(crate) unsafe fn load_library(
     #[cfg(windows)]
     {
         if !path.is_absolute() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::AbsoluteModulePathRequired,
             )));
         }
@@ -146,7 +146,7 @@ pub(crate) unsafe fn load_library(
         // local search flags are passed; loading is attempted exactly once.
         let native = unsafe { libloading::os::windows::Library::load_with_flags(path, flags) }
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ModuleLoad,
                 ))
             })?;
@@ -158,7 +158,7 @@ pub(crate) unsafe fn load_library(
         // SAFETY: same trusted-code contract; Windows-specific selection has
         // already been refused. Linux keeps its retained descriptor path.
         let library = unsafe { libloading::Library::new(path) }.map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::ModuleLoad,
             ))
         })?;
@@ -175,7 +175,7 @@ pub(crate) fn validate_observations(options: crate::WindowsLoaderObservations) -
         return Ok(());
     }
     if !cfg!(windows) {
-        return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+        return Err(Error::rejected(crate::RejectionReason::NativeLoading(
             crate::NativeLoadingRejection::WindowsLoaderObservationsUnavailable,
         )));
     }
@@ -204,12 +204,12 @@ pub(crate) fn open_source(
     match pinning {
         crate::WindowsFilePinning::NotRequested => {
             let path = path.canonicalize().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ModulePath,
                 ))
             })?;
             let file = File::open(&path).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::NativeLoading(
+                Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::ModuleFile,
                 ))
             })?;
@@ -230,7 +230,7 @@ pub(crate) fn open_source(
         } => windows::open_pinned(path, reparse, maximum_path_code_units, maximum_ancestors),
         #[cfg(not(windows))]
         crate::WindowsFilePinning::Pin { .. } => {
-            Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::WindowsFilePinningUnavailable,
             )))
         }
@@ -260,7 +260,7 @@ impl ExportFileCheck {
             #[cfg(target_os = "linux")]
             Self::LinuxPinned(identity) => {
                 if !super::mapped_image_matches(address, identity)? {
-                    return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                    return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                         crate::NativeLoadingRejection::LoadedModuleIdentityMismatch,
                     )));
                 }
@@ -268,7 +268,7 @@ impl ExportFileCheck {
             }
             #[cfg(windows)]
             Self::WindowsRequested { .. } => {
-                Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::LoadedImageCheckIncomplete,
                 )))
             }
@@ -293,7 +293,7 @@ impl ExportFileCheck {
             Self::LinuxPinned(_) => Observation::Observed(true),
             #[cfg(windows)]
             Self::WindowsRequested { .. } => {
-                return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+                return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                     crate::NativeLoadingRejection::LoadedImageCheckIncomplete,
                 )))
             }
@@ -313,17 +313,17 @@ pub(crate) fn validate_image_selection(
     } = selection
     {
         if !cfg!(windows) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::WindowsImageComparisonUnavailable,
             )));
         }
         if !matches!(pinning, crate::WindowsFilePinning::Pin { .. }) {
-            return Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+            return Err(Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::WindowsImageComparisonRequiresFilePinning,
             )));
         }
         u32::try_from(maximum_mapped_path_code_units.get()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeLoading(
+            Error::rejected(crate::RejectionReason::NativeLoading(
                 crate::NativeLoadingRejection::MappedImagePathSize,
             ))
         })?;
@@ -359,7 +359,7 @@ pub(crate) fn prepare(
 ) -> Result<(PathBuf, FileIdentity, ExportFileCheck)> {
     use std::os::unix::fs::MetadataExt;
     let metadata = file.metadata().map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+        Error::rejected(crate::RejectionReason::ModuleLifecycle(
             crate::ModuleLifecycleRejection::ModuleMetadata,
         ))
     })?;
@@ -396,7 +396,7 @@ pub(crate) fn prepare(
     _path: &Path,
     _selection: crate::WindowsImageConsistency,
 ) -> Result<(PathBuf, FileIdentity, ExportFileCheck)> {
-    Err(Error::Rejected(crate::RejectionReason::NativeLoading(
+    Err(Error::rejected(crate::RejectionReason::NativeLoading(
         crate::NativeLoadingRejection::ModuleLoadingPlatformUnavailable,
     )))
 }

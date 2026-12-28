@@ -135,7 +135,7 @@ the complete error and its retained operation, not from a formatted string.
 fn return_to_owner(error: fe11::Error) -> Result<(), fe11::Error> {
     if let fe11::Error::Busy(fe11::BusyReason::NativeExecution(
         fe11::NativeExecutionBusy::RuntimeNativeCompletionUnproven,
-    )) = &error {
+    ), _) = &error {
         // Keep the existing runtime; do not create its successor here.
         return Err(error);
     }
@@ -166,3 +166,16 @@ for `C_GetInterfaceList`, bytes for byte-producing functions. A list observation
 is independent of table selection and contains owned names, standard version
 prefixes and all flags. Nonstandard table contents remain opaque. No Initialize
 or Finalize call is issued; loading the trusted native image can run constructors.
+
+## Matching resource errors
+
+Match `Error::Busy(reason, evidence)`, `Error::Rejected(reason, evidence)`
+and `Error::ResourceLimitExceeded { resource, requested, limit, refusal }`.
+The rejection may have no evidence. Cancellation and deadline variants
+carry the last observed contention, when available. The initial check can
+expire before any resource is examined. Interrupted attribute reads preserve
+the same evidence on `AttributeAdmissionFailure`.
+
+Equality compares the original failure, including nested causes. Compare the
+observations themselves to distinguish attempts. Neither comparison gives
+permission to resume or repeat a native operation.

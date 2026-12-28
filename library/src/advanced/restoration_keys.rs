@@ -119,7 +119,7 @@ impl ClassicOperation {
             v if v == fe11_sys::CKF_DECRYPT as u64 => Ok(Self::Decrypt),
             v if v == fe11_sys::CKF_SIGN as u64 => Ok(Self::Sign),
             v if v == fe11_sys::CKF_VERIFY as u64 => Ok(Self::Verify),
-            _ => Err(Error::Rejected(crate::RejectionReason::CheckpointFormat(
+            _ => Err(Error::rejected(crate::RejectionReason::CheckpointFormat(
                 crate::CheckpointFormatRejection::SavedRecordKind,
             ))),
         }
@@ -143,7 +143,7 @@ impl ClassicOperation {
         let mut matching = bindings.iter().filter(|(category, _)| *category == self);
         match (matching.next(), matching.next()) {
             (Some((_, keys)), None) => Ok(*keys),
-            _ => Err(Error::Rejected(crate::RejectionReason::Restoration(
+            _ => Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::SavedStateContextMismatch,
             ))),
         }
@@ -260,7 +260,7 @@ impl BoundKeys {
     /// Preserve earlier duplicated roles if a later role refuses duplication.
     pub(super) fn duplicate_retained(&self, candidate: &mut Option<Self>) -> Result<Self> {
         if candidate.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::DuplicateKeyCandidateAlreadyOccupied,
             )));
         }
@@ -315,7 +315,7 @@ impl BoundKeys {
         candidate: &mut Option<Self>,
     ) -> Result<Self> {
         if candidate.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RecordKeyCandidateAlreadyOccupied,
             )));
         }
@@ -351,7 +351,7 @@ impl BoundKeys {
                         StateKeyEncoding::Embedded => CK_INVALID_HANDLE,
                     })
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::Restoration(
+                _ => Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RecordDestinationKeyRoles,
                 ))),
             }
@@ -360,7 +360,7 @@ impl BoundKeys {
         let dual = super::dual::authentication::record_selection(d, messages)?;
         let mac = dual.and_then(|a| a.mac());
         let mechanism = CK_MECHANISM_TYPE::try_from(d.mechanism).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::Restoration(
+            Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RecordMechanismWidth,
             ))
         })?;
@@ -371,7 +371,7 @@ impl BoundKeys {
                 (1, Some(StateKeyReference::NativeSecret(_))) => {}
                 (2..=4, Some(StateKeyReference::Symmetric(_))) => {}
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::Restoration(
+                    return Err(Error::rejected(crate::RejectionReason::Restoration(
                         crate::RestorationRejection::BlockCipherDestinationReferenceProfile,
                     )))
                 }
@@ -437,7 +437,7 @@ impl BoundKeys {
 impl<'a> StateRestoreKey<'a> {
     pub(super) fn symmetric(self, kind: CK_MECHANISM_TYPE) -> Result<&'a crate::ManagedObjectRef> {
         let StateKeyReference::Symmetric(key) = self.reference else {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestoreSymmetricReferenceRequired,
             )));
         };
@@ -455,7 +455,7 @@ impl<'a> StateRestoreKey<'a> {
             algorithm.mechanism() == kind && algorithm.mac()
         };
         if !compatible {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestoreKeyMechanismPolicy,
             )));
         }
@@ -471,6 +471,7 @@ impl crate::Session {
         &self,
         direction: ClassicOperation,
     ) -> Result<super::OperationTicket> {
+        let _origin = crate::owners::enter(self.owner_origin());
         match direction {
             ClassicOperation::Digest => self.take_digest_ticket(),
             ClassicOperation::Encrypt => self.take_cipher_direction(Some(fe11_sys::CKF_ENCRYPT)),

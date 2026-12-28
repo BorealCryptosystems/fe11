@@ -63,10 +63,10 @@ fn variants_preserve_category_and_payload() {
         assert!(
             matches!(category, RejectionReason::AttributePreparation(actual) if actual == value)
         );
-        let error = Error::Rejected(category);
+        let error = Error::Rejected(category, None);
         assert_eq!(error.clone(), error);
         assert!(
-            matches!(&error, Error::Rejected(RejectionReason::AttributePreparation(actual)) if *actual == value)
+            matches!(&error, Error::Rejected(RejectionReason::AttributePreparation(actual), _) if *actual == value)
         );
         assert!(!value.to_string().is_empty());
         assert!(!category.to_string().is_empty());

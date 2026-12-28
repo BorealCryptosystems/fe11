@@ -24,12 +24,12 @@ impl MessageOutput {
         let function = Function::read(reader)?.name();
         let code = reader.u64()?;
         let required = usize::try_from(reader.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MessageRecord(
+            Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::MessageRequiredOutputWidth,
             ))
         })?;
         let previous_capacity = usize::try_from(reader.u64()?).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::MessageRecord(
+            Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::MessagePreviousOutputWidth,
             ))
         })?;
@@ -58,7 +58,7 @@ impl MessageOutput {
             || self.request.code != fe11_sys::CKR_BUFFER_TOO_SMALL as u64
             || self.request.function != descriptor.phase.name()
         {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::MessageOutputContinuationAssociation,
             )));
         }
@@ -71,7 +71,7 @@ impl MessageOutput {
                 Err(error) => Some(Err(error)),
                 _ => None,
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::MessageRecord(
+            .ok_or(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::MessageOutputContinuationRowAbsent,
             )))??;
         let terminal = match (self.request.function, message.route, message.state) {
@@ -82,7 +82,7 @@ impl MessageOutput {
             _ => false,
         };
         if !terminal || message.produced != 0 || !self.prepared && message.expected != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::MessageRecord(
+            return Err(Error::rejected(crate::RejectionReason::MessageRecord(
                 crate::MessageRecordRejection::MessageOutputContinuationPhase,
             )));
         }

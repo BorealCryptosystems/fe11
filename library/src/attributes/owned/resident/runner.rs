@@ -42,7 +42,7 @@ pub(crate) fn observe(
         Recipe::Public { fields, plan },
         |output| match output {
             Output::Public(values) => Ok(values.into_values()),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -61,7 +61,7 @@ pub(crate) fn observe_controls(
         Recipe::Controls(admission),
         |output| match output {
             Output::Observed(values) => admission.observe_owned(values),
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -83,7 +83,7 @@ pub(crate) fn observe_history_with<T>(
             Output::Observed(values) => {
                 finish(crate::crypto::derivation::history::snapshot(plan, &values))
             }
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationOutputKind,
                 ),
@@ -118,14 +118,14 @@ fn observe_recipe<T>(
         access.retain_prepared_reader(permits[0].take().expect("prepared object reader"))?;
         let output = match recipe.output() {
             OutputKind::Fingerprint => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::FingerprintRequiresBorrowedResult,
                     ),
                 ))
             }
             OutputKind::Precise => {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::EmptyPreciseObservation,
                     ),
@@ -144,7 +144,7 @@ fn observe_recipe<T>(
     let registry_bytes = Prepared::allocation_bytes();
     let mut required = preparation::Storage::requested(recipe)?
         .checked_add(registry_bytes)
-        .ok_or(Error::Rejected(
+        .ok_or(Error::rejected(
             crate::RejectionReason::AttributePreparation(
                 crate::AttributePreparationRejection::AttributeObservationStorageSize,
             ),
@@ -159,7 +159,7 @@ fn observe_recipe<T>(
         let actual = storage
             .allocated_bytes()?
             .checked_add(registry_bytes)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::AttributePreparation(
                     crate::AttributePreparationRejection::AttributeObservationStorageSize,
                 ),
@@ -192,7 +192,7 @@ fn observe_recipe<T>(
                     .publish(registry.bind_legacy(owner))?;
                 break (coordination, access);
             }
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(storage);
                 drop(registry);
                 drop(credit);
@@ -210,7 +210,7 @@ fn observe_recipe<T>(
         let owned_access =
             access
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+                .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                     crate::AttributeValuesRejection::AttributePossessionAbsent,
                 )))?;
         let handle = source.handle(session, &owned_access)?;
@@ -222,7 +222,7 @@ fn observe_recipe<T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AttributeOwnerAbsent,
             )))?
             .legacy_mut()?;
@@ -240,7 +240,7 @@ fn observe_recipe<T>(
         }
         let need = owner
             .need()
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeValueNeedAbsent,
             )))?;
         drop(payload);
@@ -254,7 +254,7 @@ fn observe_recipe<T>(
             waiter.check()?;
             let resumed = match session.try_operation_access_progress(false, &progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(value);
                     drop(session.access_progress(&progress)?);
                     continue;
@@ -271,7 +271,7 @@ fn observe_recipe<T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::AttributeOwnerAbsent,
                 )))?
                 .legacy_mut()?

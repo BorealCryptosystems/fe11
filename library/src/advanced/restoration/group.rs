@@ -12,13 +12,13 @@ use fe11_sys::{CK_INVALID_HANDLE, CK_OBJECT_HANDLE};
 use std::sync::Arc;
 
 fn stale() -> Error {
-    Error::Rejected(RejectionReason::Restoration(
+    Error::rejected(RejectionReason::Restoration(
         RestorationRejection::StaleReplacementTicket,
     ))
 }
 
 fn binding_error() -> Error {
-    Error::Rejected(RejectionReason::Restoration(
+    Error::rejected(RejectionReason::Restoration(
         RestorationRejection::SavedStateContextMismatch,
     ))
 }
@@ -53,7 +53,7 @@ impl<'a> Destination<'a> {
                 || ticket.uid != session.uid
                 || !Arc::ptr_eq(&ticket.owner, &session.inner)
             {
-                return Err(Error::Rejected(RejectionReason::Restoration(
+                return Err(Error::rejected(RejectionReason::Restoration(
                     RestorationRejection::ForeignOrConsumedReplacementTicket,
                 )));
             }

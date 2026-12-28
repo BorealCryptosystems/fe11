@@ -179,7 +179,7 @@ impl DiscoveryOwner {
                 }
                 Phase::Complete { .. } => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::ManagedDiscoveryStopped,
                     )))
                 }
@@ -221,7 +221,7 @@ impl DiscoveryOwner {
                     let content =
                         std::mem::replace(&mut self.content, ContentObservation::NotRequested)
                             .observe_with(|_| {
-                                Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                                Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                                     crate::ObjectSearchRejection::UnselectedManagedContent,
                                 )))
                             })?;
@@ -244,7 +244,7 @@ impl DiscoveryOwner {
                     Phase::Complete { published, content }
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                         crate::ObjectSearchRejection::ManagedDiscoveryCompletionPhase,
                     )))
                 }
@@ -269,7 +269,7 @@ impl DiscoveryOwner {
             self.native.as_ref(),
             self.permit
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::DiscoveryQuotaTransferred,
                 )))?,
         )?;
@@ -280,14 +280,14 @@ impl DiscoveryOwner {
     }
     pub(crate) fn attach(&mut self, need: Need, candidate: Candidate) -> Result<()> {
         if self.need()? != Some(need) {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryContinuationChanged,
             )));
         }
         match (need, candidate) {
             (Need::Search(_), Candidate::Search(candidate)) => match &mut self.phase {
                 Phase::Search(search) => search.attach(candidate),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoverySearchPhase,
                 ))),
             },
@@ -295,19 +295,19 @@ impl DiscoveryOwner {
                 Phase::Required { read, .. } | Phase::Properties { read, .. } => {
                     read.attach(need, value)
                 }
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoveryMetadataPhase,
                 ))),
             },
             (Need::Value(length), Candidate::Value(value)) => match &mut self.phase {
                 Phase::Value { read, .. } => read.attach(length, value),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoveryContentPhase,
                 ))),
             },
             (Need::Fingerprint(need), Candidate::Fingerprint(candidate)) => match &mut self.phase {
                 Phase::Fingerprint { read, .. } => read.attach(need, candidate),
-                _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::ManagedDiscoveryFingerprintPhase,
                 ))),
             },
@@ -387,7 +387,7 @@ impl DiscoveryOwner {
                 self.phase = Phase::Fingerprint { published, read };
                 Ok(())
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryCandidateKind,
             ))),
         }
@@ -403,13 +403,13 @@ impl DiscoveryOwner {
         &mut self,
     ) -> Result<crate::registry::Reservation<crate::managed::NativeIdentity>> {
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::DiscoveryPublicationIncomplete,
             )));
         }
         self.permit
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::DiscoveryQuotaAlreadyTransferred,
             )))
     }
@@ -422,7 +422,7 @@ impl DiscoveryOwner {
     ) -> Result<()> {
         let Phase::Complete { published, .. } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::DiscoveryContentPublicationIncomplete,
             )));
         };
@@ -437,7 +437,7 @@ impl DiscoveryOwner {
         access: &SessionAccess<'_>,
     ) -> Result<ManagedObjectRef> {
         let Phase::Complete { published, content } = self.phase else {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::ManagedDiscoveryIncomplete,
             )));
         };
@@ -458,6 +458,7 @@ pub(super) fn reference(
     content_report: Option<crate::ContentReport>,
 ) -> ManagedObjectRef {
     ManagedObjectRef {
+        admission_birth: crate::OwnerId::new(),
         native: NativeObjectRef {
             inner: session.inner.clone(),
             identity: identity.native.clone(),
@@ -479,7 +480,7 @@ pub(super) fn key_type(
     if class.has_key_type() {
         Ok(Some(CK_ULONG::from_ne_bytes(
             material.bytes(CKA_KEY_TYPE)?.try_into().map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectReferences(
+                Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::KeyTypeWidth,
                 ))
             })?,

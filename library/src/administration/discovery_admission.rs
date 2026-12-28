@@ -45,7 +45,7 @@ pub(crate) fn withdraw(
 }
 
 fn stale_observation() -> Error {
-    Error::Rejected(crate::RejectionReason::TokenAdministration(
+    Error::rejected(crate::RejectionReason::TokenAdministration(
         crate::TokenAdministrationRejection::TokenRegistryChangedAfterDiscovery,
     ))
 }

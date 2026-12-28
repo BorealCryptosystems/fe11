@@ -145,7 +145,7 @@ pub struct NativeCmsParameters<'a> {
 }
 fn put(raw: &mut [u8], offset: usize, value: u64) -> Result<()> {
     let value = CK_ULONG::try_from(value).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::NativeProtocols(
+        Error::rejected(crate::RejectionReason::NativeProtocols(
             crate::NativeProtocolsRejection::ProtocolScalarAbiWidth,
         ))
     })?;
@@ -349,7 +349,7 @@ pub(crate) fn cms_with_bindings<'a, T>(
                     .checked_add(1)
                     .and_then(|n| n.checked_add(signing.parameters.blocks.len()))
                     .and_then(|n| n.checked_add(1))
-                    .ok_or(Error::Rejected(crate::RejectionReason::NativeProtocols(
+                    .ok_or(Error::rejected(crate::RejectionReason::NativeProtocols(
                         crate::NativeProtocolsRejection::CmsKeyFieldAccounting,
                     )))?;
                 combined.append(digest_sources.rebased(digest_base)?)?;

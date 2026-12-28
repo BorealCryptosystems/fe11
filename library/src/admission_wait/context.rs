@@ -71,7 +71,7 @@ impl AdmissionWake {
         }
         let registered = self.context.get_or_init(|| Arc::downgrade(context));
         if !registered.ptr_eq(&Arc::downgrade(context)) {
-            return Err(Error::Rejected(crate::RejectionReason::LocalAdmission(
+            return Err(Error::rejected(crate::RejectionReason::LocalAdmission(
                 crate::LocalAdmissionRejection::AdmissionContextOwnerMismatch,
             )));
         }

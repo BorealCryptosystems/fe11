@@ -172,7 +172,7 @@ impl DerivationOwner {
     fn created(&self) -> Result<CK_OBJECT_HANDLE> {
         match &self.native {
             Native::Created(created) => Ok(created.handle),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivedObjectAbsent,
             ))),
         }
@@ -199,13 +199,13 @@ impl DerivationOwner {
         let reference =
             self.reference
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivedReferencePreparationAbsent,
                 )))?;
         let permit =
             self.permit
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivedReferenceQuotaTransferred,
                 )))?;
         let read = reference.bind(
@@ -222,7 +222,7 @@ impl DerivationOwner {
         let read = read.retain_native(
             self.publication
                 .identity()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationNativeLifetimeAbsent,
                 )))?
                 .clone(),
@@ -279,7 +279,7 @@ impl DerivationOwner {
                 }
                 Phase::Ready { .. } | Phase::DestinationReady(_) => return Ok(()),
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationObservationStopped,
                     )))
                 }
@@ -314,7 +314,7 @@ impl DerivationOwner {
                     let read = self
                         .output
                         .take()
-                        .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                        .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                             crate::KeyDerivationRejection::DerivedOutputPreparationAbsent,
                         )))?
                         .bind(
@@ -338,7 +338,7 @@ impl DerivationOwner {
                     self.admit(destination, evidence, output)?
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivationCompletionPhase,
                     )))
                 }
@@ -351,11 +351,11 @@ impl DerivationOwner {
         access: &SessionAccess<'_>,
     ) -> Result<()> {
         if !matches!(self.phase, Phase::DestinationReady(_)) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationDestinationPhase,
             )));
         };
-        let initial = self.destination.as_mut().ok_or(Error::Rejected(
+        let initial = self.destination.as_mut().ok_or(Error::rejected(
             crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationDestinationAbsent,
             ),
@@ -388,14 +388,14 @@ impl DerivationOwner {
             destination,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationDispatchPhase,
             )));
         };
         let Native::Prepared { call, creation } =
             std::mem::replace(&mut self.native, Native::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationCallAbsent,
             )));
         };
@@ -417,7 +417,7 @@ impl DerivationOwner {
             destination,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationReturnPhase,
             )));
         };
@@ -429,7 +429,7 @@ impl DerivationOwner {
             handle,
             self.permit
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::DerivationPublicationQuotaAbsent,
                 )))?,
         )?;
@@ -494,7 +494,7 @@ impl DerivationOwner {
             evidence,
         } = std::mem::replace(&mut self.phase, Phase::Stopped)
         else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationIncomplete,
             )));
         };

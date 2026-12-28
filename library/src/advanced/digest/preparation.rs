@@ -172,13 +172,13 @@ pub(super) fn start_retained(
             request.contract.check(&session.inner, native)?;
             bounds::ck_length(capacity)?;
             if request.contract.native_mechanism() != mechanism || oid.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestExtensionSelection,
                 )));
             }
         }
         (DigestSelection::Extension { .. }, None) | (_, Some(_)) => {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestExtensionGraphSelection,
             )))
         }
@@ -198,7 +198,7 @@ pub(super) fn start_retained(
                 }
             }
         {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::DigestFunctionsUnavailable,
             )));
         }
@@ -231,7 +231,7 @@ pub(super) fn start_retained(
         .and_then(|n| n.checked_add(crate::advanced::preparation::Shell::allocation_bytes()))
         .and_then(|n| n.checked_add(temporary_bytes))
         .and_then(|n| n.checked_add(diagnostic_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+        .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
             crate::DigestContinuationRejection::DigestOperationStorageSize,
         )))?;
     let possession = super::super::keys::KeyReaders::<0>::prepare(session, [])?;
@@ -276,7 +276,7 @@ pub(super) fn start_retained(
                 .and_then(|n| {
                     n.checked_add(crate::advanced::preparation::Shell::allocation_bytes())
                 })
-                .ok_or(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::DigestOperationStorageSize,
                 )))?;
             if actual > total {

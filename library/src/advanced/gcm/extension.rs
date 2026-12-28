@@ -44,8 +44,9 @@ impl Module {
         route: MessageRoute,
         decrypt: bool,
     ) -> Result<GcmMessageExtension> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mechanism = CK_MECHANISM_TYPE::try_from(mechanism).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AeadMessages(
+            Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::MessageExtensionMechanismAbiWidth,
             ))
         })?;
@@ -62,7 +63,7 @@ impl Module {
 impl GcmMessageExtension {
     pub(super) fn check(&self, session: &Session) -> Result<()> {
         if !self.owner.ptr_eq(&Arc::downgrade(&session.inner)) {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::ForeignGcmMessageDeclaration,
             )));
         }
@@ -286,6 +287,7 @@ impl AdvancedSession {
         contract: &GcmMessageExtension,
         parameters: ExtensionParameters<'_>,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         start(
             &self.session,
             key,
@@ -316,3 +318,6 @@ impl crate::symmetric::memory::RetainedStorage for DeclaredInit {
         Ok(())
     }
 }
+
+crate::owners::delivers!(DeclaredGcmMessages, outputs);
+crate::owners::identify_by!(DeclaredGcmMessages, outputs);

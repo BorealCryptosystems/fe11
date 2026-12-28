@@ -27,12 +27,12 @@ pub struct OaepParams<'a> {
 impl OaepParams<'_> {
     fn validate(&self) -> Result<()> {
         let _: CK_MECHANISM_TYPE = self.hash.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyTransport(
+            Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::HashIdentifierConversion,
             ))
         })?;
         let _: CK_RSA_PKCS_MGF_TYPE = self.mgf.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyTransport(
+            Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::MgfIdentifierConversion,
             ))
         })?;
@@ -43,7 +43,7 @@ impl OaepParams<'_> {
         self.validate()?;
         let mut label = Vec::new();
         label.try_reserve_exact(self.label.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyTransport(
+            Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::OaepLabelAllocation,
             ))
         })?;
@@ -65,7 +65,7 @@ impl SecretPlaintext {
         bounds::ck_length(length)?;
         let mut bytes = Vec::new();
         bytes.try_reserve_exact(length).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyTransport(
+            Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::OaepPlaintextAllocation,
             ))
         })?;
@@ -109,12 +109,12 @@ struct SecretScratch(SecretPlaintext);
 fn native_params(params: OaepParams<'_>, label: &mut [u8]) -> Result<CK_RSA_PKCS_OAEP_PARAMS> {
     Ok(CK_RSA_PKCS_OAEP_PARAMS {
         hashAlg: params.hash.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyTransport(
+            Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::HashIdentifierConversion,
             ))
         })?,
         mgf: params.mgf.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::KeyTransport(
+            Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::MgfIdentifierConversion,
             ))
         })?,
@@ -187,6 +187,7 @@ impl Session {
         plaintext: SecretPlaintext,
         params: OaepParams<'_>,
     ) -> Result<Vec<u8>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         // Keep diagnostic ownership outside every access/frame scope, including
         // fallible preparation before the access is moved into its native frame.
         let mut diagnostic_root = None;
@@ -206,12 +207,12 @@ impl Session {
                 PossessionAttempt::Admitted => self.access_progress(&progress),
             }?;
             self.object(&access, key, Some(ObjectClass::PublicKey))?;
-            access.native.table.C_EncryptInit.ok_or(Error::Rejected(
+            access.native.table.C_EncryptInit.ok_or(Error::rejected(
                 crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::CEncryptInitUnavailable,
                 ),
             ))?;
-            access.native.table.C_Encrypt.ok_or(Error::Rejected(
+            access.native.table.C_Encrypt.ok_or(Error::rejected(
                 crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::CEncryptUnavailable,
                 ),
@@ -245,12 +246,12 @@ impl Session {
         let permit = permits[0].take().expect("prepared RSA key reader");
         let object = self.object(&s, key, Some(ObjectClass::PublicKey))?;
         let handle = self.entry(&s)?.handle;
-        let init = s.native.table.C_EncryptInit.ok_or(Error::Rejected(
+        let init = s.native.table.C_EncryptInit.ok_or(Error::rejected(
             crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::CEncryptInitUnavailable,
             ),
         ))?;
-        let encrypt = s.native.table.C_Encrypt.ok_or(Error::Rejected(
+        let encrypt = s.native.table.C_Encrypt.ok_or(Error::rejected(
             crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CEncryptUnavailable),
         ))?;
         let mut frame = crate::native::frame::NativeFrame::session(
@@ -289,7 +290,7 @@ impl Session {
                         && (!call.descriptors_unchanged(params)
                             || call.input.as_slice() != expected_input.as_slice())
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                        return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::OaepInputDescriptorChanged,
                         )));
                     }
@@ -325,13 +326,13 @@ impl Session {
                         && (!call.descriptors_unchanged(params)
                             || call.input.as_slice() != expected_input.as_slice())
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                        return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::OaepInputDescriptorChanged,
                         )));
                     }
                     if rv == fe11_sys::CKR_OK {
                         bounds::final_length(call.output_length, capacity).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyTransport(
+                            Error::rejected(crate::RejectionReason::KeyTransport(
                                 crate::KeyTransportRejection::RsaCiphertextCapacity,
                             ))
                         })?;
@@ -369,8 +370,10 @@ impl Session {
         ciphertext: &[u8],
         params: OaepParams<'_>,
     ) -> Result<SecretPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = DecryptionDiagnostics::default();
-        self.decrypt_oaep_selected(key, ciphertext, params, None, &mut diagnostics)
+        (self.decrypt_oaep_selected(key, ciphertext, params, None, &mut diagnostics))
+            .map(crate::owners::deliver)
     }
 
     /// Decrypt after one explicit contextual login following C_DecryptInit.
@@ -384,14 +387,16 @@ impl Session {
         params: OaepParams<'_>,
         authentication: crate::ContextAuthentication,
     ) -> Result<SecretPlaintext> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = DecryptionDiagnostics::default();
-        self.decrypt_oaep_selected(
+        (self.decrypt_oaep_selected(
             key,
             ciphertext,
             params,
             Some(authentication),
             &mut diagnostics,
-        )
+        ))
+        .map(crate::owners::deliver)
     }
 
     fn decrypt_oaep_selected(
@@ -423,12 +428,12 @@ impl Session {
                 PossessionAttempt::Admitted => self.access_progress(&progress),
             }?;
             self.object(&access, key, Some(ObjectClass::PrivateKey))?;
-            access.native.table.C_DecryptInit.ok_or(Error::Rejected(
+            access.native.table.C_DecryptInit.ok_or(Error::rejected(
                 crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::CDecryptInitUnavailable,
                 ),
             ))?;
-            access.native.table.C_Decrypt.ok_or(Error::Rejected(
+            access.native.table.C_Decrypt.ok_or(Error::rejected(
                 crate::RejectionReason::KeyTransport(
                     crate::KeyTransportRejection::CDecryptUnavailable,
                 ),
@@ -477,12 +482,12 @@ impl Session {
         let permit = permits[0].take().expect("prepared RSA key reader");
         let object = self.object(&s, key, Some(ObjectClass::PrivateKey))?;
         let handle = self.entry(&s)?.handle;
-        let init = s.native.table.C_DecryptInit.ok_or(Error::Rejected(
+        let init = s.native.table.C_DecryptInit.ok_or(Error::rejected(
             crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::CDecryptInitUnavailable,
             ),
         ))?;
-        let decrypt = s.native.table.C_Decrypt.ok_or(Error::Rejected(
+        let decrypt = s.native.table.C_Decrypt.ok_or(Error::rejected(
             crate::RejectionReason::KeyTransport(crate::KeyTransportRejection::CDecryptUnavailable),
         ))?;
         // Allocate all storage before Init. The native scratch never becomes
@@ -524,7 +529,7 @@ impl Session {
                 crate::native_return::protocol::SequencePhase::Initialize,
                 || {
                     if rv != CKR_PENDING && !call.descriptors_unchanged(params) {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                        return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::OaepInputDescriptorChanged,
                         )));
                     }
@@ -579,13 +584,13 @@ impl Session {
                 || call.output_length,
                 || {
                     if !call.descriptors_unchanged(params) || call.input != ciphertext {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyTransport(
+                        return Err(Error::rejected(crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::OaepInputDescriptorChanged,
                         )));
                     }
                     if rv == fe11_sys::CKR_OK {
                         bounds::final_length(call.output_length, capacity).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::KeyTransport(
+                            Error::rejected(crate::RejectionReason::KeyTransport(
                                 crate::KeyTransportRejection::NativePlaintextLength,
                             ))
                         })?;
@@ -615,3 +620,12 @@ impl Session {
         key.identity.access.result(self, s, result)
     }
 }
+
+impl crate::owners::sealed::Sealed for SecretPlaintext {}
+impl crate::ResourceIdentity for SecretPlaintext {
+    fn resource_owner_id(&self) -> Option<crate::OwnerId> {
+        crate::ResourceIdentity::resource_owner_id(self.credit.as_ref()?)
+    }
+}
+
+crate::owners::delivers!(SecretPlaintext, credit);

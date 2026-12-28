@@ -43,12 +43,12 @@ impl Drop for RestoreTransfer {
 }
 fn check(session: &Session, ticket: &StateRestoreTicket, op: &Operation) -> Result<()> {
     if ticket.id == 0 || ticket.uid != session.uid || !Arc::ptr_eq(&ticket.owner, &session.inner) {
-        return Err(Error::Rejected(crate::RejectionReason::Restoration(
+        return Err(Error::rejected(crate::RejectionReason::Restoration(
             crate::RestorationRejection::ForeignOrConsumedRestorationTicket,
         )));
     }
     if op.restore_owner().map(|c| c.id) != Some(ticket.id) {
-        return Err(Error::Rejected(crate::RejectionReason::Restoration(
+        return Err(Error::rejected(crate::RejectionReason::Restoration(
             crate::RestorationRejection::StaleRestorationTicket,
         )));
     }
@@ -105,6 +105,7 @@ impl AdvancedSession {
         ticket: &mut StateRestoreTicket,
         maximum_bytes: usize,
     ) -> Result<DetachmentProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.session.inner.module_binding.persistent_digest()?;
         let limits = record::Limits {
             bytes: maximum_bytes,
@@ -126,7 +127,7 @@ impl AdvancedSession {
             check(&self.session, ticket, &op)?;
             op.check_authentication(&self.session.entry)?;
             if self.mode() != AdvancedSessionMode::Asynchronous {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::AsynchronousDetachmentSessionMode,
                 )));
             }
@@ -137,24 +138,24 @@ impl AdvancedSession {
                 .restore_owner()
                 .is_some_and(|owner| owner.group.needs_group_transfer(&owner.saved))
             {
-                return Err(Error::Rejected(crate::RejectionReason::Detachment(
+                return Err(Error::rejected(crate::RejectionReason::Detachment(
                     crate::DetachmentRejection::DetachmentOwnerAdapterNotIntegrated,
                 )));
             }
             if op.rejoin().is_some() || op.detachment().is_some() || op.cancel.is_submitted() {
-                return Err(Error::Busy(crate::BusyReason::Restoration(
+                return Err(Error::busy(crate::BusyReason::Restoration(
                     crate::RestorationBusy::RestorationControlActive,
                 )));
             }
             if op.restore_transfer().is_some() {
-                return Err(Error::Busy(crate::BusyReason::Restoration(
+                return Err(Error::busy(crate::BusyReason::Restoration(
                     crate::RestorationBusy::RestorationTransferActive,
                 )));
             }
             let owner = op.restore_owner().unwrap();
             owner.check_keys(&self.session.entry)?;
             let function = asynchronous::GetId::checked_function(&op)?;
-            let io = op.state_io().ok_or(Error::Rejected(
+            let io = op.state_io().ok_or(Error::rejected(
                 crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::RestorationIoAbsent,
                 ),
@@ -166,11 +167,11 @@ impl AdvancedSession {
             let record_length = preview_length
                 .checked_add(io.restore_input_length()?)
                 .filter(|n| *n <= limits.bytes)
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RestorationTransferCeiling,
                 )))?;
             if s.native.asynchronous.and_then(|f| f.get_id).is_none() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::AsynchronousExecution(
                         crate::AsynchronousExecutionRejection::CAsyncGetIDUnavailable,
                     ),
@@ -261,12 +262,13 @@ impl AdvancedSession {
         &self,
         ticket: &mut StateRestoreTicket,
     ) -> Result<DetachmentProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let s = self.session.advanced_access()?;
         let held = s.operations.get_ticket(self.session.uid, ticket.resident)?;
         let mut op = held.lock().map_err(|_| Error::Poisoned)?;
         check(&self.session, ticket, &op)?;
         if op.restore_transfer().is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestorationTransferAbsent,
             )));
         }
@@ -279,7 +281,7 @@ impl AdvancedSession {
         op: &mut Operation,
         ticket: &mut StateRestoreTicket,
     ) -> Result<DetachmentProgress> {
-        let owner = op.restore_owner().ok_or(Error::Rejected(
+        let owner = op.restore_owner().ok_or(Error::rejected(
             crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::RestorationAbsent,
             ),
@@ -287,11 +289,11 @@ impl AdvancedSession {
         owner.check_keys(&self.session.entry)?;
         let transfer =
             op.restore_transfer()
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RestorationTransferAbsent,
                 )))?;
         if transfer.get_id.retains_native_memory() {
-            return Err(Error::Rejected(crate::RejectionReason::Restoration(
+            return Err(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestorationTransferUncertain,
             )));
         }
@@ -333,13 +335,13 @@ impl AdvancedSession {
             .unwrap()
             .publication
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestorationPublicationStorageAbsent,
             )))?;
         let result = (|| -> Result<_> {
             let owner = op.restore_owner().unwrap();
             let transfer = op.restore_transfer().unwrap();
-            let io = op.state_io().ok_or(Error::Rejected(
+            let io = op.state_io().ok_or(Error::rejected(
                 crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::RestorationIoAbsent,
                 ),
@@ -423,7 +425,7 @@ impl PreparedDestination {
         // native asynchronous mode remains unsupported; do not route that owner through read-only
         // legacy key reconstruction or fabricate its initialization authority.
         if r.saved.descriptor.family == record::Family::NativeMessages {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::GenericMessageAsynchronousModeUnavailable,
                 ),
@@ -474,7 +476,7 @@ impl PreparedDestination {
         let mut bytes =
             resources
                 .native
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RestoreNativeStorageAbsent,
                 )))?;
         bytes.as_mut().copy_from_slice(r.saved.native);
@@ -485,7 +487,7 @@ impl PreparedDestination {
         )?;
         let call = resources
             .joined
-            .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+            .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                 crate::RestorationRejection::RestoreJoinedStorageAbsent,
             )))?;
         let credit = metadata.split(reconstruction::resources::total(&[
@@ -530,7 +532,7 @@ impl PreparedDestination {
         )>,
     ) -> Result<DestinationBinding> {
         if !admission.access().owns_session(session) {
-            return Err(Error::Rejected(crate::RejectionReason::SignatureMessages(
+            return Err(Error::rejected(crate::RejectionReason::SignatureMessages(
                 crate::SignatureMessagesRejection::ForeignOperationLeaseAdmission,
             )));
         }
@@ -549,7 +551,7 @@ impl PreparedDestination {
                     reference,
                     encoding,
                 })),
-                _ => Err(Error::Rejected(crate::RejectionReason::Restoration(
+                _ => Err(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RestoreTransferDestinationKeyRoles,
                 ))),
             }
@@ -580,7 +582,7 @@ impl PreparedDestination {
         let provenance =
             input
                 .provenance
-                .ok_or(Error::Rejected(crate::RejectionReason::Restoration(
+                .ok_or(Error::rejected(crate::RejectionReason::Restoration(
                     crate::RestorationRejection::RestorationTransferProvenanceAbsent,
                 )))?;
         *token = Some(Shell::bind_retained(cancel, admission)?);

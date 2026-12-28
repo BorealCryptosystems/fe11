@@ -14,7 +14,7 @@ fn rejected<T>(
     reason: RejectionReason,
 ) -> std::result::Result<(), Failure> {
     match result {
-        Err(Failure::Product(Error::Rejected(actual))) if actual == reason => Ok(()),
+        Err(Failure::Product(Error::Rejected(actual, _))) if actual == reason => Ok(()),
         Err(error) => Err(error),
         Ok(_) => Err(Failure::Oracle("expected_local_refusal")),
     }
@@ -85,9 +85,10 @@ pub fn execute<W: Write>(
                 fixture.transferred.clear();
             } else {
                 match result {
-                    Err(Failure::Product(Error::Busy(BusyReason::OperationOwnership(
-                        OperationOwnershipBusy::AdvancedOperation,
-                    )))) => (),
+                    Err(Failure::Product(Error::Busy(
+                        BusyReason::OperationOwnership(OperationOwnershipBusy::AdvancedOperation),
+                        _,
+                    ))) => (),
                     Err(error) => return Err(error),
                     Ok(_) => return Err(Failure::Oracle("competing_cipher_init_accepted")),
                 }

@@ -154,7 +154,7 @@ impl DestinationIdentity<'_> {
             };
             if field == IdentityAttribute::KeyType {
                 if value.len() != std::mem::size_of::<fe11_sys::CK_ULONG>() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::ReferenceTemplateIntegerWidth,
                         ),
@@ -162,7 +162,7 @@ impl DestinationIdentity<'_> {
                 }
             } else {
                 crate::bounds::ck_length(value.len())?;
-                payload = payload.checked_add(value.len()).ok_or(Error::Rejected(
+                payload = payload.checked_add(value.len()).ok_or(Error::rejected(
                     crate::RejectionReason::AttributePreparation(
                         crate::AttributePreparationRejection::TemplateAllocationSize,
                     ),
@@ -294,7 +294,7 @@ impl DestinationReport {
     ) -> Result<Self> {
         session.entry(state)?;
         if destination.query_allocation_bytes(&selection)? != 0 {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::DestinationObservationRequiresPreparedOwner,
             )));
         }
@@ -311,7 +311,7 @@ impl DestinationReport {
             let count = match query {
                 DestinationQuery::Ready(count) => count,
                 DestinationQuery::Enumerate { .. } => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                         crate::ObjectDestinationRejection::DestinationQueryReachedLocalReport,
                     )))
                 }
@@ -403,7 +403,7 @@ impl PreparedDestination {
         if matches!(&self.selection.search, DestinationSearchPlan::NotRequested)
             && count != Observation::NotRequested
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectDestination(
+            return Err(Error::rejected(crate::RejectionReason::ObjectDestination(
                 crate::ObjectDestinationRejection::UnrequestedDestinationCount,
             )));
         }
@@ -418,3 +418,6 @@ impl PreparedDestination {
         })
     }
 }
+
+crate::owners::delivers!(DestinationReport, selection_credit);
+crate::owners::identify_by!(DestinationReport, optional selection_credit);

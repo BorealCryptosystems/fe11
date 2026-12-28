@@ -8,7 +8,7 @@ use std::ptr::null_mut;
 fn lengths(parts: &[usize]) -> Result<usize> {
     let n = parts.iter().try_fold(0usize, |n, v| {
         n.checked_add(*v)
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationParameterOverflow,
             )))
     })?;
@@ -26,6 +26,7 @@ fn pointer(b: &mut Buffer) -> CK_BYTE_PTR {
 // a native key's creator. The actual activity is retained by SessionAccess.
 #[derive(Clone)]
 pub(super) struct SaltReference {
+    admission_birth: Option<crate::OwnerId>,
     inner: std::sync::Weak<crate::module::Inner>,
     identity: std::sync::Weak<managed::ManagedIdentity>,
     handle: CK_OBJECT_HANDLE,
@@ -33,6 +34,7 @@ pub(super) struct SaltReference {
 impl SaltReference {
     fn from_reference(key: &ManagedObjectRef) -> Self {
         Self {
+            admission_birth: key.admission_birth,
             inner: std::sync::Arc::downgrade(&key.inner),
             identity: std::sync::Arc::downgrade(&key.identity),
             handle: key.handle,
@@ -44,15 +46,16 @@ impl SaltReference {
         let inner =
             self.inner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                     crate::KeyDerivationRejection::HkdfSaltOwnerUnavailable,
                 )))?;
-        let identity = self.identity.upgrade().ok_or(Error::Rejected(
+        let identity = self.identity.upgrade().ok_or(Error::rejected(
             crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::HkdfSaltReferenceUnavailable,
             ),
         ))?;
         Ok(ManagedObjectRef {
+            admission_birth: self.admission_birth,
             native: crate::NativeObjectRef {
                 inner: inner.clone(),
                 identity: identity.native.clone(),
@@ -152,12 +155,12 @@ impl<'a> ParameterPlan<'a> {
                 salt.checked_add(info.len())
             }
         }
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::DerivationParameterOverflow,
         )))?;
         payload
             .checked_add(std::mem::size_of::<Parameters>())
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationParameterOverflow,
             )))
     }
@@ -211,7 +214,7 @@ impl ParameterStorage {
         primary
             .checked_add(info)
             .and_then(|bytes| bytes.checked_add(std::mem::size_of::<Parameters>()))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationParameterOverflow,
             )))
     }
@@ -265,7 +268,7 @@ impl ParameterStorage {
                         SaltInput::Data(bytes)
                     }
                     _ => {
-                        return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                        return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                             crate::KeyDerivationRejection::DerivationStorageRecipeMismatch,
                         )))
                     }
@@ -291,7 +294,7 @@ impl ParameterStorage {
                     _credit: credit,
                 })
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivationStorageRecipeMismatch,
             ))),
         }
@@ -429,9 +432,10 @@ impl Session {
         output: SymmetricKeySpec,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         if base.spec.curve != peer.curve {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::AgreementCurveMismatch,
             )));
         }
@@ -463,9 +467,10 @@ impl Session {
         output: SymmetricKeySpec,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         if base.spec.domain != peer.domain() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::MontgomeryAgreementDomainMismatch,
             )));
         }
@@ -494,6 +499,7 @@ impl Session {
         output: SymmetricKeySpec,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.derive_hkdf_selected(
             base,
@@ -516,6 +522,7 @@ impl Session {
         output: SymmetricKeySpec,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.derive_hkdf_selected(
             base,
@@ -569,6 +576,7 @@ impl Session {
         current: CurrentKeyProtection,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedHkdfKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.extract_hkdf_selected(
             base,
@@ -591,6 +599,7 @@ impl Session {
         current: CurrentKeyProtection,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedHkdfKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.extract_hkdf_selected(
             base,
@@ -643,6 +652,7 @@ impl Session {
         output: SymmetricKeySpec,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.expand_hkdf_selected(
             base,
@@ -663,6 +673,7 @@ impl Session {
         output: SymmetricKeySpec,
         requirements: DerivationObservationPlan,
     ) -> Result<crate::CreatedObjects<DerivedSymmetricKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         self.expand_hkdf_selected(base, hash, info, output, requirements, &mut diagnostics)
     }

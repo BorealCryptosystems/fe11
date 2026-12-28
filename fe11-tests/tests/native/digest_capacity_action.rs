@@ -12,7 +12,7 @@ use std::io::Write;
 
 fn rejected<T>(result: Result<T>, reason: RejectionReason) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(actual)) if actual == reason => Ok(()),
+        Err(Error::Rejected(actual, _)) if actual == reason => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("digest_expected_refusal")),
     }
@@ -98,9 +98,10 @@ pub fn execute<W: Write>(
             .subject()?
             .begin_native_digest(NativeDigestAlgorithm::Sha256)
         {
-            Err(Error::Busy(BusyReason::OperationOwnership(
-                OperationOwnershipBusy::AdvancedOperation,
-            ))) => (),
+            Err(Error::Busy(
+                BusyReason::OperationOwnership(OperationOwnershipBusy::AdvancedOperation),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(_) => return Err(Failure::Oracle("second_digest_init_accepted")),
         },

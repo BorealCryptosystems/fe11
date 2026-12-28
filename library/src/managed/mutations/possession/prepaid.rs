@@ -51,7 +51,7 @@ impl Reservation {
         let mut overhead = self
             .retention_bytes()?
             .checked_add(PermissionStorage::requested(N)?)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::DestinationAggregateAccounting,
             )))?;
         loop {
@@ -63,7 +63,7 @@ impl Reservation {
             let actual = retention
                 .allocated_bytes()?
                 .checked_add(permissions.allocated_bytes()?)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                 )))?;
             if actual > overhead {
@@ -87,7 +87,7 @@ impl Reservation {
                             let retention =
                                 retention
                                     .take()
-                                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                                    .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                                     crate::ObjectMutationRejection::DestinationProbeAlreadyConsumed,
                                 )))?;
                             self.try_prepaid_access(
@@ -104,7 +104,7 @@ impl Reservation {
             });
             match attempt {
                 Ok(access) => return Ok((candidate, access)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(credit);
                     if matches!(policy, ResourceAdmission::Immediate)
@@ -169,7 +169,7 @@ impl Reservation {
         {
             // Session possession leaves before writer/vector destruction.
             drop(access);
-            return Err(Error::Busy(crate::BusyReason::ObjectMutation(
+            return Err(Error::busy(crate::BusyReason::ObjectMutation(
                 crate::ObjectMutationBusy::ObjectActivity,
             )));
         }

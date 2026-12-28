@@ -112,13 +112,13 @@ impl PreparedTransfer {
                 Roles::Transferred(owner) => owner
                     .permit
                     .get()
-                    .ok_or(Error::Rejected(crate::RejectionReason::OperationKeys(
+                    .ok_or(Error::rejected(crate::RejectionReason::OperationKeys(
                         crate::OperationKeysRejection::UnboundNativeKeyWriter,
                     )))?
                     .share_for(&self.attribution)?,
             };
             owner.permit.set(permit).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::OperationKeys(
+                Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::NativeKeyWriterAlreadyTransferred,
                 ))
             })?;

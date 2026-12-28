@@ -7,7 +7,7 @@ use super::*;
 pub(super) fn require_observation_functions(s: &State) -> Result<()> {
     let t = &s.native.table;
     if t.C_GetAttributeValue.is_none() {
-        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AdmissionFunctionsUnavailable,
         )));
     }
@@ -27,7 +27,7 @@ pub(super) fn check_initial_functions(
             state.native.table.C_GenerateKey.is_some()
         };
         if !available {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationFunctionsUnavailable,
             )));
         }
@@ -36,7 +36,7 @@ pub(super) fn check_initial_functions(
         || state.native.table.C_FindObjects.is_none()
         || state.native.table.C_FindObjectsFinal.is_none()
     {
-        return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::AdmissionSearchFunctionsUnavailable,
         )));
     }
@@ -54,7 +54,7 @@ impl Admission {
                 || s.native.table.C_FindObjects.is_none()
                 || s.native.table.C_FindObjectsFinal.is_none())
         {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AdmissionSearchFunctionsUnavailable,
             )));
         }
@@ -70,7 +70,7 @@ impl Admission {
             KeyPolicy::DerivationBase(p) => p.observe_history(snapshot)?,
             KeyPolicy::Pair(pair) if pair.private => pair.prepared.observe_history(snapshot)?,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::HistoryObservationOwnerAbsent,
                 )))
             }

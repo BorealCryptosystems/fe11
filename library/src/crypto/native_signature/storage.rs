@@ -8,7 +8,7 @@ use fe11_sys::{CK_MECHANISM_TYPE, CK_ULONG};
 use std::mem::size_of;
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+    Error::rejected(crate::RejectionReason::ClassicalSignatures(
         crate::ClassicalSignaturesRejection::ClassicalSignatureStorageAccounting,
     ))
 }
@@ -121,7 +121,7 @@ impl Storage {
         signature: usize,
     ) -> Result<(Call, crate::error::PreparedCompletionCell)> {
         if input > self.input.len() || signature != self.signature.len() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::ClassicalSignaturePreparationDiffers,
                 ),

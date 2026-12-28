@@ -28,7 +28,7 @@ pub(super) fn run<'a>(
         waiter.check()?;
         let held = access
             .as_ref()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyPossessionAbsent,
             )))?;
         let slot = session
@@ -39,7 +39,7 @@ pub(super) fn run<'a>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyOwnerAbsent,
             )))?
             .copy_mut()?;
@@ -63,7 +63,7 @@ pub(super) fn run<'a>(
         }
         let need = owner
             .need()?
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyResourceNeedAbsent,
             )))?;
         let search_start = matches!(need, Need::StartDestination)
@@ -93,7 +93,7 @@ pub(super) fn run<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyOwnerAbsent,
                 )))?
                 .copy_mut()?;
@@ -114,7 +114,7 @@ pub(super) fn run<'a>(
             )?;
             let resumed = match session.try_operation_access_progress(false, progress) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(progress)?);
                     continue;
@@ -139,7 +139,7 @@ pub(super) fn run<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyOwnerAbsent,
                 )))?
                 .copy_mut()?;
@@ -161,7 +161,7 @@ pub(super) fn run<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCopy(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyOwnerAbsent,
                 )))?
                 .copy_mut()?;
@@ -209,19 +209,19 @@ pub(super) fn run<'a>(
             // The phase contains one owner: defer an active search to its own
             // checked Final, but retain every other unfinished native loan.
             if owner.pending() && !owner.search_claimed() {
-                return Err(Error::Busy(crate::BusyReason::ObjectPublication(
+                return Err(Error::busy(crate::BusyReason::ObjectPublication(
                     crate::ObjectPublicationBusy::MutationCleanupAwaitsNativeCompletion,
                 )));
             }
             // Retirement is a context fact, not a claim that another native
             // loan has completed or that admission is valid again.
             if initialization_lost {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NativeInitializationRetired,
                 )));
             }
             if held.native.is_uncertain() {
-                return Err(Error::Busy(crate::BusyReason::ObjectPublication(
+                return Err(Error::busy(crate::BusyReason::ObjectPublication(
                     crate::ObjectPublicationBusy::MutationCleanupAwaitsNativeCompletion,
                 )));
             }
@@ -304,19 +304,19 @@ fn attach(
     object: &ManagedObjectRef,
 ) -> Result<()> {
     if owner.need()? != Some(need) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCopy(
             crate::ObjectCopyRejection::CopyContinuationChanged,
         )));
     }
     match (need, candidate) {
         (Need::Reference(need), Candidate::Reference(candidate)) => match &mut owner.phase {
             Phase::Reference(read) => read.attach(need, candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyReferencePhase,
             ))),
         },
         (Need::StartDestination, Candidate::StartDestination) => {
-            let initial = owner.future.destination.as_mut().ok_or(Error::Rejected(
+            let initial = owner.future.destination.as_mut().ok_or(Error::rejected(
                 crate::RejectionReason::ObjectCopy(
                     crate::ObjectCopyRejection::CopyDestinationPreparationAbsent,
                 ),
@@ -347,7 +347,7 @@ fn attach(
         }
         (Need::Search(_), Candidate::Search(candidate)) => match &mut owner.phase {
             Phase::Destination { read, .. } => read.attach(candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyDestinationPhase,
             ))),
         },
@@ -355,17 +355,17 @@ fn attach(
             Phase::Before { read, .. } | Phase::Class { read, .. } | Phase::After { read, .. } => {
                 read.attach(need, value)
             }
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyMetadataPhase,
             ))),
         },
         (Need::Admission(need), Candidate::Admission(candidate)) => match &mut owner.phase {
             Phase::Admission { read, .. } => read.attach(need, candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCopy(
                 crate::ObjectCopyRejection::CopyAdmissionPhase,
             ))),
         },
-        _ => Err(Error::Rejected(crate::RejectionReason::ObjectCopy(
+        _ => Err(Error::rejected(crate::RejectionReason::ObjectCopy(
             crate::ObjectCopyRejection::CopyCandidateKind,
         ))),
     }
@@ -375,17 +375,15 @@ impl CopyOwner {
     /// A direct refusal can leave no search or returned object to clean up.
     /// This says nothing about unknown effects or frames retained elsewhere;
     /// their reservations and native completion obligations remain unchanged.
-    fn cleanup_is_unneeded(
-        &self,
-        cause: &Error,
-        created: bool,
-        initialization_lost: bool,
-    ) -> bool {
+    fn cleanup_is_unneeded(&self, cause: &Error, created: bool, initialization_lost: bool) -> bool {
         !created
             && initialization_lost
             && matches!(self.phase, Phase::Stopped)
             && matches!(self.native, NativeCopy::Stopped)
-            && matches!(self.publication, crate::managed::SinglePublication::Prepared(_))
+            && matches!(
+                self.publication,
+                crate::managed::SinglePublication::Prepared(_)
+            )
             && !self.pending()
             && !self.search_claimed()
             && matches!(

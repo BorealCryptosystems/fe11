@@ -194,7 +194,7 @@ fn poll_live_operation(
     diagnostics: &mut PollDiagnostics,
 ) -> Result<OperationProgress> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::Authentication(
+        return Err(Error::rejected(crate::RejectionReason::Authentication(
             crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
         )));
     }
@@ -219,14 +219,14 @@ fn poll_live_operation(
             session.entry_common(&access)?;
             if session.entry.advanced_progress.retired(ticket.id)? {
                 ticket.id = 0;
-                return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                return Err(Error::rejected(crate::RejectionReason::Authentication(
                     crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
                 )));
             }
             let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
             let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != ticket.id {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
@@ -263,14 +263,14 @@ fn poll_live_operation(
             session.entry_common(&access)?;
             if session.entry.advanced_progress.retired(ticket.id)? {
                 ticket.id = 0;
-                return Err(Error::Rejected(crate::RejectionReason::Authentication(
+                return Err(Error::rejected(crate::RejectionReason::Authentication(
                     crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
                 )));
             }
             let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
             let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != ticket.id {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
@@ -333,7 +333,7 @@ fn poll_live_operation(
         let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
         let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
@@ -427,29 +427,31 @@ fn poll_owned(
     released: &mut ReleasedInputs,
 ) -> Result<OperationProgress> {
     if !Arc::ptr_eq(&ticket.owner, &session.inner) || ticket.uid != session.uid || ticket.id == 0 {
-        return Err(Error::Rejected(crate::RejectionReason::Authentication(
+        return Err(Error::rejected(crate::RejectionReason::Authentication(
             crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
         )));
     }
     if !s.owns_session(session) {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::ForeignOperationDriverAccess,
         )));
     }
     session.entry_common(s)?;
     if session.entry.advanced_progress.retired(ticket.id)? {
         ticket.id = 0;
-        return Err(Error::Rejected(crate::RejectionReason::Authentication(
+        return Err(Error::rejected(crate::RejectionReason::Authentication(
             crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
         )));
     }
     let held = s.operations.get_ticket(ticket.uid, ticket.id)?;
     let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
     if operation.id != ticket.id {
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::StaleOperationTicket,
         )));
     }
+    // Only a ticket validated under its cell guard may attribute new credits.
+    let _operation_origin = held.enter_operation();
     // Each caller supplies a fresh retirement owner declared before access.
     // Install this anchor before any driver or cancellation can retire a slot.
     released.owner = Some(held.clone());
@@ -482,7 +484,7 @@ fn poll_owned(
             drop(operation);
             s.operations.release_operation(&session.entry, &lease)?;
         }
-        return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+        return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
             crate::OperationOwnershipRejection::CancelledOperationCannotContinue,
         )));
     }
@@ -653,7 +655,7 @@ fn publish_completed_result(
             operation
                 .validation
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                .ok_or(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::ValidationCollectorAbsent,
                 )))?
                 .first()?,
@@ -663,12 +665,12 @@ fn publish_completed_result(
     };
     let result = match &mut operation.body {
         OperationBody::Control => {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ControlHasNoCryptographicResult,
             )))
         }
         OperationBody::Admission(_) => {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::AdmissionResultOwner,
             )))
         }

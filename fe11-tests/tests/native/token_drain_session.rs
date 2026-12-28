@@ -120,9 +120,10 @@ pub fn execute<W: Write>(
             _ => return Err(Failure::Input("drain_session_pair")),
         };
         match result {
-            Err(Error::Rejected(RejectionReason::ModuleLifecycle(
-                ModuleLifecycleRejection::ForeignDrainingSession,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::ModuleLifecycle(ModuleLifecycleRejection::ForeignDrainingSession),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(()) => return Err(Failure::Oracle("foreign_drain_session_accepted")),
         }

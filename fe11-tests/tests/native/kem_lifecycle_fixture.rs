@@ -119,7 +119,7 @@ impl Fixture {
             let pair = self.pair.as_ref().ok_or(Failure::Input("kem_pair"))?;
             // Parameter identity belongs to both objects. Private key bytes
             // stay non-extractable; only the public encoding length is read.
-            for object in [pair.public.native(), pair.private.native()] {
+            for object in [pair.public().native(), pair.private().native()] {
                 let value = self.session.read_flat_attribute(
                     object,
                     StandardAttribute::PARAMETER_SET,
@@ -132,7 +132,7 @@ impl Fixture {
                 }
             }
             let public = self.session.read_flat_attribute(
-                pair.public.native(),
+                pair.public().native(),
                 StandardAttribute::VALUE,
                 FlatAttributeReadPlan::Buffer {
                     capacity: public_bytes,
@@ -161,7 +161,7 @@ impl Fixture {
                 FlatAttributeReadPlan::Buffer { capacity },
             )
         };
-        let original = read(pair.public.native(), StandardAttribute::VALUE, width)?;
+        let original = read(pair.public().native(), StandardAttribute::VALUE, width)?;
         let FlatAttributeValue::Available(bytes) = original.value else {
             return Err(Failure::Oracle("kem_public_encoding_absent"));
         };
@@ -248,7 +248,7 @@ impl Fixture {
                     self.denied
                         .as_ref()
                         .or(self.imported_public.as_ref())
-                        .unwrap_or(pair.public.native()),
+                        .unwrap_or(pair.public().native()),
                 ),
                 NativeKemParameters::MlKem,
                 self.ciphertext_bytes,
@@ -256,7 +256,7 @@ impl Fixture {
             )
         } else {
             self.session.decapsulate_native(
-                Some(self.denied.as_ref().unwrap_or(pair.private.native())),
+                Some(self.denied.as_ref().unwrap_or(pair.private().native())),
                 NativeKemParameters::MlKem,
                 ciphertext,
                 template(&attributes),
@@ -313,9 +313,9 @@ impl Fixture {
     pub fn deny_usage(&mut self, encapsulate: bool) -> std::result::Result<(), Failure> {
         let pair = self.pair.as_ref().ok_or(Failure::Input("kem_pair"))?;
         let key = if encapsulate {
-            pair.public.native()
+            pair.public().native()
         } else {
-            pair.private.native()
+            pair.private().native()
         };
         let attributes = [boolean(
             if encapsulate {

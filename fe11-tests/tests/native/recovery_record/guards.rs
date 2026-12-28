@@ -57,12 +57,16 @@ impl Fixture {
             .ok_or(Failure::Input("recovery_guard_record"))?;
         let result = new.start_dual_gcm_recovery(record, &key, mac.as_ref());
         match result {
-            Err(Error::Busy(BusyReason::CombinedOperations(
-                CombinedOperationsBusy::RecoveryDestinationActive,
-            ))) if active => (),
-            Err(Error::Rejected(RejectionReason::CombinedOperations(
-                CombinedOperationsRejection::DualRecoveryKeyRoles,
-            ))) if !active => (),
+            Err(Error::Busy(
+                BusyReason::CombinedOperations(CombinedOperationsBusy::RecoveryDestinationActive),
+                _,
+            )) if active => (),
+            Err(Error::Rejected(
+                RejectionReason::CombinedOperations(
+                    CombinedOperationsRejection::DualRecoveryKeyRoles,
+                ),
+                _,
+            )) if !active => (),
             Err(error) => return Err(error.into()),
             Ok(ticket) => {
                 self.new_ticket = Some(ticket);

@@ -61,7 +61,7 @@ fn cancellation_mixed_bits_distinguish_category_and_native_width() {
             CancellationRejection::CancellationFlagCategory
         };
         assert!(matches!(CancellationFlags::from_bits(value),
-            Err(Error::Rejected(RejectionReason::Cancellation(actual))) if actual == expected));
+            Err(Error::Rejected(RejectionReason::Cancellation(actual), _)) if actual == expected));
     }
     assert_eq!(CancellationFlags::from_bits(0).unwrap().bits(), 0);
 }

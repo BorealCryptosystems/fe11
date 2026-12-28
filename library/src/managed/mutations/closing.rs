@@ -51,7 +51,7 @@ impl CloseReservation {
     fn prepare_entry(&mut self, entry: &Arc<SessionEntry>, catalog: &Catalog) -> Result<()> {
         // The caller's outer vector was prepared before borrowing any resident.
         if self.loans.len() == self.loans.capacity() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorSnapshotAllocation,
             )));
         }
@@ -175,17 +175,17 @@ impl CloseReservation {
         self.reset_cursors();
         while let Some((i, j)) = self.next_destination() {
             let key = &self.loans[i].buffers().destinations[j].key;
-            if catalog.occupied.contains(key) {
+            if catalog.occupied.contains_key(key) {
                 match catalog.owned.get(key) {
                     Some((uid, count)) if scope.owns_uid(*uid) => {
-                        count.checked_add(1).ok_or(Error::Rejected(
+                        count.checked_add(1).ok_or(Error::rejected(
                             crate::RejectionReason::ObjectCleanup(
                                 crate::ObjectCleanupRejection::CreatorReservationCount,
                             ),
                         ))?;
                     }
                     _ => {
-                        return Err(Error::Busy(crate::BusyReason::ObjectCleanup(
+                        return Err(Error::busy(crate::BusyReason::ObjectCleanup(
                             crate::ObjectCleanupBusy::CreatorMutation,
                         )))
                     }
@@ -194,10 +194,10 @@ impl CloseReservation {
         }
         let vacant = self
             .unique_destinations()
-            .filter(|key| !catalog.occupied.contains(*key));
+            .filter(|key| !catalog.occupied.contains_key(*key));
         let additional = catalog.check_admitted_owners(vacant, true, |uid| scope.owns_uid(uid))?;
         catalog.occupied.try_reserve(additional).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DestinationAllocation,
             ))
         })?;
@@ -205,8 +205,9 @@ impl CloseReservation {
         // above; all clones share resident bytes, so publication cannot allocate
         // a private copy or partially fail after the first insertion.
         for key in self.unique_destinations() {
-            if !catalog.occupied.contains(key) {
-                catalog.occupied.insert(key.clone());
+            if !catalog.occupied.contains_key(key) {
+                let holder = catalog.destination_holder();
+                catalog.occupied.insert(key.clone(), holder);
             }
         }
         self.reset_cursors();
@@ -229,7 +230,7 @@ impl CloseReservation {
         while let Some((i, j)) = self.next_destination() {
             let buffers = self.loans[i].buffers_mut();
             if buffers.permits.len() == buffers.permits.capacity() {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorCloseCapacityNotPrepared,
                 )));
             }
@@ -241,7 +242,7 @@ impl CloseReservation {
         while let Some((i, j)) = self.next_resource() {
             let buffers = self.loans[i].buffers_mut();
             if buffers.permits.len() == buffers.permits.capacity() {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::CreatorCloseCapacityNotPrepared,
                 )));
             }
@@ -257,7 +258,7 @@ impl CloseReservation {
             &mut self
                 .unknown
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::UnknownCreatorCloseAbsent,
                 )))?
                 .abandoned,
@@ -282,7 +283,7 @@ impl CloseReservation {
             |activity| {
                 admission.check_available()?;
                 match activity.try_write_for_recovery(batch, &crate::ResourceAdmission::Immediate) {
-                    Err(error @ Error::Busy(_)) => {
+                    Err(error @ Error::Busy(_, _)) => {
                         blocked = Some(activity.clone());
                         Err(error)
                     }
@@ -295,7 +296,7 @@ impl CloseReservation {
         );
         match (result, blocked) {
             (Ok(()), _) => Ok(None),
-            (Err(Error::Busy(_)), Some(activity)) => Ok(Some(activity)),
+            (Err(Error::Busy(_, _)), Some(activity)) => Ok(Some(activity)),
             (Err(error), _) => Err(error),
         }
     }
@@ -373,14 +374,14 @@ pub(crate) fn reserve_session_close(
     outer: &mut Option<CloseReservation>,
 ) -> Result<()> {
     if outer.is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
             crate::ObjectCleanupRejection::CreatorClosePreparationAlreadyPresent,
         )));
     }
     *outer = Some(CloseReservation::empty(inner));
     let owner = outer.as_mut().expect("outer close owner installed");
     owner.loans.try_reserve_exact(2).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ObjectCleanup(
+        Error::rejected(crate::RejectionReason::ObjectCleanup(
             crate::ObjectCleanupRejection::CreatorSnapshotAllocation,
         ))
     })?;
@@ -401,7 +402,7 @@ pub(crate) fn reserve_session_close(
             .abandoned
             .try_reserve_exact(deferred.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectCleanup(
+                Error::rejected(crate::RejectionReason::ObjectCleanup(
                     crate::ObjectCleanupRejection::AbandonedReaderSnapshotAllocation,
                 ))
             })?;
@@ -438,7 +439,7 @@ pub(crate) fn reserve_session_close(
             && unknown_creator(a.creator())
     });
     let mut catalog = inner.reservations.try_lock().map_err(|e| match e {
-        std::sync::TryLockError::WouldBlock => Error::Busy(crate::BusyReason::ObjectCleanup(
+        std::sync::TryLockError::WouldBlock => Error::busy(crate::BusyReason::ObjectCleanup(
             crate::ObjectCleanupBusy::ObjectCatalogue,
         )),
         _ => Error::Poisoned,
@@ -454,11 +455,11 @@ pub(crate) fn reserve_session_close(
         .copied()
         .unwrap_or(0)
         .checked_add(1)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
             crate::ObjectCleanupRejection::UnknownCreatorCloseCount,
         )))?;
     catalog.unknown_closing.try_reserve(1).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ObjectCleanup(
+        Error::rejected(crate::RejectionReason::ObjectCleanup(
             crate::ObjectCleanupRejection::UnknownCreatorCloseAllocation,
         ))
     })?;
@@ -491,7 +492,7 @@ pub(crate) fn reserve_recovery_batch(
     outer: &mut Option<CloseReservation>,
 ) -> Result<()> {
     if outer.is_some() {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCleanup(
             crate::ObjectCleanupRejection::CreatorClosePreparationAlreadyPresent,
         )));
     }
@@ -501,12 +502,12 @@ pub(crate) fn reserve_recovery_batch(
         .loans
         .try_reserve_exact(batch.entries_for_close().count())
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectCleanup(
+            Error::rejected(crate::RejectionReason::ObjectCleanup(
                 crate::ObjectCleanupRejection::CreatorSnapshotAllocation,
             ))
         })?;
     let mut catalog = inner.reservations.try_lock().map_err(|e| match e {
-        std::sync::TryLockError::WouldBlock => Error::Busy(crate::BusyReason::ObjectCleanup(
+        std::sync::TryLockError::WouldBlock => Error::busy(crate::BusyReason::ObjectCleanup(
             crate::ObjectCleanupBusy::ObjectCatalogue,
         )),
         _ => Error::Poisoned,

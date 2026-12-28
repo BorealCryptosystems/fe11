@@ -74,7 +74,7 @@ impl SavedOperationState {
         context.write(writer)?;
         if !self.companions.is_empty() {
             let count = u8::try_from(1 + self.companions.len()).map_err(|_| {
-                Error::Rejected(crate::RejectionReason::CheckpointFormat(
+                Error::rejected(crate::RejectionReason::CheckpointFormat(
                     crate::CheckpointFormatRejection::SavedRecordKind,
                 ))
             })?;
@@ -93,7 +93,7 @@ impl SavedOperationState {
         let owner =
             self.owner
                 .upgrade()
-                .ok_or(Error::Rejected(crate::RejectionReason::Persistence(
+                .ok_or(Error::rejected(crate::RejectionReason::Persistence(
                     crate::PersistenceRejection::CapturedModuleNoLongerOwned,
                 )))?;
         self.snapshot
@@ -169,7 +169,7 @@ impl CaptureOwner {
 }
 fn check_ticket(session: &Session, ticket: &OperationTicket) -> Result<()> {
     if ticket.id == 0 || ticket.uid != session.uid || !Arc::ptr_eq(&ticket.owner, &session.inner) {
-        return Err(Error::Rejected(crate::RejectionReason::Authentication(
+        return Err(Error::rejected(crate::RejectionReason::Authentication(
             crate::AuthenticationRejection::ForeignOrConsumedOperationTicket,
         )));
     }
@@ -217,6 +217,7 @@ impl AdvancedSession {
         ticket: &OperationTicket,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<StateCaptureProgress> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let maximum_bytes = crate::ResourceOverrides::state_capture_bytes(
             resources,
             self.resource_defaults().state_capture_bytes,
@@ -262,7 +263,7 @@ impl AdvancedSession {
             let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
             let mut operation = held.lock().map_err(|_| Error::Poisoned)?;
             if operation.id != ticket.id {
-                return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                     crate::OperationOwnershipRejection::StaleOperationTicket,
                 )));
             }
@@ -294,7 +295,7 @@ impl AdvancedSession {
                 )? {
                     CaptureAdvance::Progress(progress) => Ok(progress),
                     CaptureAdvance::NeedBuffer(_) => {
-                        Err(Error::Rejected(crate::RejectionReason::OperationState(
+                        Err(Error::rejected(crate::RejectionReason::OperationState(
                             crate::OperationStateRejection::CancelledStateCapture,
                         )))
                     }
@@ -303,7 +304,7 @@ impl AdvancedSession {
             let mut claimed = false;
             if initial.is_some() {
                 if operation.capture_owner().is_some() {
-                    return Err(Error::Busy(crate::BusyReason::CheckpointCapture(
+                    return Err(Error::busy(crate::BusyReason::CheckpointCapture(
                         crate::CheckpointCaptureBusy::StateCaptureActive,
                     )));
                 }
@@ -342,7 +343,7 @@ impl AdvancedSession {
                 operation.begin_capture(|| (io, owner))?;
             }
             if operation.capture_owner().is_none() || operation.state_io().is_none() {
-                return Err(Error::Rejected(crate::RejectionReason::OperationState(
+                return Err(Error::rejected(crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateCaptureAbsent,
                 )));
             }
@@ -477,18 +478,18 @@ impl AdvancedSession {
         // not just the newly allocated capture owner, determines the epoch.
         op.check_authentication(&self.session.entry)?;
         if op.cancel.is_submitted() {
-            return Err(Error::Busy(crate::BusyReason::Cancellation(
+            return Err(Error::busy(crate::BusyReason::Cancellation(
                 crate::CancellationBusy::CancellationPending,
             )));
         }
         if op.detachment().is_some() || op.rejoin().is_some() {
-            return Err(Error::Busy(crate::BusyReason::OperationState(
+            return Err(Error::busy(crate::BusyReason::OperationState(
                 crate::OperationStateBusy::StateCaptureTransfer,
             )));
         }
         let withdrawn = op.cancellation.is_withdrawn();
         let result = (|| -> Result<()> {
-            let owner = op.capture_owner().ok_or(Error::Rejected(
+            let owner = op.capture_owner().ok_or(Error::rejected(
                 crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateIoAbsent,
                 ),
@@ -502,7 +503,7 @@ impl AdvancedSession {
             if !op.drive_join(s, &self.session.entry, observe, remaining)? {
                 return Ok(());
             }
-            let io = op.state_io_mut().ok_or(Error::Rejected(
+            let io = op.state_io_mut().ok_or(Error::rejected(
                 crate::RejectionReason::OperationState(
                     crate::OperationStateRejection::StateIoAbsent,
                 ),
@@ -515,7 +516,7 @@ impl AdvancedSession {
         })();
         let io = op
             .state_io()
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationState(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::StateIoAbsent,
             )))?;
         let (captured, pending, complete) = (io.captured(), io.pending(), io.complete());
@@ -574,7 +575,7 @@ impl AdvancedSession {
             if !s.native.is_uncertain() {
                 *retired = op.state.take();
             }
-            return Err(Error::Rejected(crate::RejectionReason::OperationState(
+            return Err(Error::rejected(crate::RejectionReason::OperationState(
                 crate::OperationStateRejection::CancelledStateCapture,
             )));
         }
@@ -633,3 +634,7 @@ impl crate::symmetric::memory::RetainedStorage for SavedOperationState {
         retained.add_credit(&self._credit)
     }
 }
+
+crate::owners::identify_by!(SavedOperationState, _credit);
+
+crate::owners::delivers!(SavedOperationState, bytes, _credit);

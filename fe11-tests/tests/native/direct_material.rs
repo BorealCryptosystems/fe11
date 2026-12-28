@@ -84,9 +84,10 @@ fn prepare<W: Write>(
 }
 fn closed<T>(result: std::result::Result<T, Failure>) -> std::result::Result<(), Failure> {
     match result {
-        Err(Failure::Product(Error::Rejected(RejectionReason::SessionLifecycle(
-            SessionLifecycleRejection::SessionClosed,
-        )))) => Ok(()),
+        Err(Failure::Product(Error::Rejected(
+            RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed),
+            _,
+        ))) => Ok(()),
         Err(error) => Err(error),
         Ok(_) => Err(Failure::Oracle("closed_material_session_accepted")),
     }
@@ -118,9 +119,12 @@ fn action(f: &mut Fixture, module: &Module, c: &Case) -> std::result::Result<(),
             let result = f.session()?.logout().map_err(Failure::from);
             if f.closed {
                 match result {
-                    Err(Failure::Product(Error::Rejected(RejectionReason::Authentication(
-                        AuthenticationRejection::LogoutRequiresLiveSession,
-                    )))) => (),
+                    Err(Failure::Product(Error::Rejected(
+                        RejectionReason::Authentication(
+                            AuthenticationRejection::LogoutRequiresLiveSession,
+                        ),
+                        _,
+                    ))) => (),
                     Err(error) => return Err(error),
                     Ok(()) => return Err(Failure::Oracle("closed_logout_accepted")),
                 }

@@ -850,6 +850,24 @@ Local detection/handling phase and implementation owner:
 - `Initial::bind_prechecked_retained` — `src/reference_controls/resident/preparation.rs`. Enclosing true branch: `matches!(self.search, InitialSearch::Consumed) || content.is_none() || protection.is_none()`.
 
 
+<a id="cause-BindingRouteInapplicable"></a>
+
+### `BindingRouteInapplicable`
+
+Local detection/handling phase and implementation owner:
+
+- `BindingKeyRef::prepare` — `src/crypto/binding/receipt.rs`. The supplied view has no signing route. Select a private signing reference. This refusal does not invalidate the current view.
+
+
+<a id="cause-BindingIdentityUnavailable"></a>
+
+### `BindingIdentityUnavailable`
+
+Local detection/handling phase and implementation owner:
+
+- `BindingKeyRef::prepare` — `src/crypto/binding/receipt.rs`. The admission, runtime or context lacks an opaque identity. No signature was requested. Obtain a new reference in a runtime with identities available before requesting a receipt.
+
+
 <a id="cause-ReferencePreparationInvalidated"></a>
 
 ### `ReferencePreparationInvalidated`
@@ -857,6 +875,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
+- `BindingKeyRef::prepare` — `src/crypto/binding/receipt.rs`. The reference belongs to another runtime, session or generation, or has been revoked. Select a current reference.
 - `observe` (module-level helper) — `src/reference_controls/resident/runner.rs`.
 
 

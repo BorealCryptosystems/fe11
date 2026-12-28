@@ -44,7 +44,7 @@ pub(in crate::advanced) fn write_packet<'a>(
 }
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::MessageRecord(
+    Error::rejected(crate::RejectionReason::MessageRecord(
         crate::MessageRecordRejection::AeadStreamArchiveRepresentation,
     ))
 }

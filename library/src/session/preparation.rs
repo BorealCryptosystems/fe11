@@ -17,7 +17,7 @@ impl Session {
             crate::module::TokenAccess::prepare(&self.inner, &self.snapshot, permit, prepare)?;
         let (state, token) = token.into_guards();
         let session = self.entry.operation.try_lock().map_err(|e| match e {
-            std::sync::TryLockError::WouldBlock => Error::Busy(crate::BusyReason::ModuleLifecycle(
+            std::sync::TryLockError::WouldBlock => Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionActivity,
             )),
             _ => Error::Poisoned,

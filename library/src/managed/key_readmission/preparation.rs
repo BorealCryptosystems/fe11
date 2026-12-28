@@ -34,7 +34,7 @@ impl Plan<'_> {
             Self::PrivateRsa(spec) => {
                 crate::crypto::rsa_observation::Initial::requested(spec.identity)?
                     .checked_add(crate::crypto::rsa_evidence::Initial::requested(spec)?)
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::RsaReadmissionStorageSize,
                     )))
             }
@@ -61,7 +61,7 @@ impl Initial {
             Self::PrivateRsa { first, second } => first
                 .allocated_bytes()?
                 .checked_add(second.allocated_bytes()?)
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                     crate::ObjectReferencesRejection::RsaReadmissionStorageSize,
                 ))),
         }

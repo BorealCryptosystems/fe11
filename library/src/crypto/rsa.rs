@@ -15,7 +15,7 @@ use x509_cert::spki::AlgorithmIdentifierRef;
 #[derive(Sequence)]
 struct DigestInfo<'a> {
     algorithm: AlgorithmIdentifierRef<'a>,
-    digest: OctetStringRef<'a>,
+    digest: &'a OctetStringRef,
 }
 /// Explicit PSS parameters. Message hash, MGF1 hash and salt length are independent.
 /// The PKCS11 mechanism fixes the RFC8017 trailer to 0xbc.
@@ -37,7 +37,7 @@ impl RsaPssParameters {
         let hash = hashes
             .into_iter()
             .find(|h| h.mechanism() == parameters.hashAlg)
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::PssEncodedHash,
                 ),
@@ -53,13 +53,13 @@ impl RsaPssParameters {
                 .checked()
                 .is_ok_and(|p| p.mgf == parameters.mgf)
             })
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::PssEncodedMgf,
                 ),
             ))?;
         let salt_length = usize::try_from(parameters.sLen).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::PssSaltWidth,
             ))
         })?;
@@ -126,7 +126,7 @@ pub(super) fn encode_digest_info_into(oid: &str, bytes: &[u8], target: &mut [u8]
             parameters: Some(AnyRef::NULL),
         },
         digest: OctetStringRef::new(bytes).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoInput,
             ))
         })?,
@@ -134,25 +134,25 @@ pub(super) fn encode_digest_info_into(oid: &str, bytes: &[u8], target: &mut [u8]
     let length: usize = info
         .encoded_len()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoLength,
             ))
         })?
         .try_into()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoLength,
             ))
         })?;
     if target.len() != length {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoPreparedLength,
             ),
         ));
     }
     info.encode_to_slice(target).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+        Error::rejected(crate::RejectionReason::ClassicalSignatures(
             crate::ClassicalSignaturesRejection::DigestinfoEncoding,
         ))
     })?;
@@ -182,26 +182,26 @@ pub(super) fn encoded_digest_info_length(oid: &str, length: usize) -> Result<usi
             oid: ObjectIdentifier::new_unwrap(oid),
             parameters: Some(AnyRef::NULL),
         },
-        digest: OctetStringRef::new(bytes.get(..length).ok_or(Error::Rejected(
+        digest: OctetStringRef::new(bytes.get(..length).ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoInputLength,
             ),
         ))?)
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoInput,
             ))
         })?,
     };
     info.encoded_len()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoLength,
             ))
         })?
         .try_into()
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+            Error::rejected(crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::DigestinfoLengthConversion,
             ))
         })
@@ -221,6 +221,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -248,6 +249,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -271,11 +273,12 @@ impl Session {
         digest: &PreparedDigest,
         signature: &[u8],
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         parameters.checked()?;
         if digest.algorithm != parameters.hash {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::PssDigestAlgorithm,
                 ),
@@ -374,7 +377,7 @@ impl Session {
             )?,
             HashExecution::Pkcs11DigestThenPrimitive => {
                 if s.native.table.C_VerifyInit.is_none() || s.native.table.C_Verify.is_none() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::PssVerifyFunctionsUnavailable,
                         ),
@@ -462,6 +465,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -489,6 +493,7 @@ impl Session {
         signature: &[u8],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
@@ -511,6 +516,7 @@ impl Session {
         digest: &PreparedDigest,
         signature: &[u8],
     ) -> Result<VerificationResult> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut invocation_diagnostics = crate::crypto::ClassicalDiagnostics::default();
         let diagnostics = &mut invocation_diagnostics;
         let (_, prepared_signature, mut prehash_storage, s) = self
@@ -554,7 +560,7 @@ impl Session {
 
     fn rsa_reference_handle(&self, s: &State, key: &VerificationKey) -> Result<CK_OBJECT_HANDLE> {
         let object = self.managed_handle(s, &key.managed)?;
-        key.rsa.as_ref().ok_or(Error::Rejected(
+        key.rsa.as_ref().ok_or(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::NotAnRsaReference,
             ),
@@ -651,7 +657,7 @@ impl Session {
             )?,
             HashExecution::Pkcs11DigestThenPrimitive => {
                 if s.native.table.C_VerifyInit.is_none() || s.native.table.C_Verify.is_none() {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::ClassicalSignatures(
                             crate::ClassicalSignaturesRejection::RsaVerifyFunctionsUnavailable,
                         ),

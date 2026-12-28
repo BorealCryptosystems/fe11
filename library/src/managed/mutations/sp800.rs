@@ -24,7 +24,7 @@ pub(in crate::managed) struct Publication {
 fn empty<T>(count: usize) -> Result<Vec<T>> {
     let mut values = Vec::new();
     values.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::DerivedObjectCreation(
+        Error::rejected(crate::RejectionReason::DerivedObjectCreation(
             crate::DerivedObjectCreationRejection::Sp800ArrayAllocation,
         ))
     })?;
@@ -47,8 +47,10 @@ impl Session {
         parameters: Sp800Request<'_>,
         requests: [GenerationTemplate<'_>; N],
     ) -> Result<crate::CreatedObjects<NativeDerivedKeys>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.derive_sp800_108_selected(base, parameters, requests, &mut diagnostics)
+        (self.derive_sp800_108_selected(base, parameters, requests, &mut diagnostics))
+            .map(crate::owners::deliver)
     }
 
     fn derive_sp800_108_selected<const N: usize>(
@@ -59,7 +61,7 @@ impl Session {
         diagnostics: &mut crate::error::PreparedCreationDiagnostics,
     ) -> Result<crate::CreatedObjects<NativeDerivedKeys>> {
         if N == 0 {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::Sp800PrimaryOutputRequired,
                 ),
@@ -70,14 +72,14 @@ impl Session {
         let plans = requests.each_ref().map(|request| {
             InputTemplate::plan_scoped(request.attributes, request.limits, &self.inner)
         });
-        let auxiliary = parameters.data.len().checked_add(1).ok_or(Error::Rejected(
+        let auxiliary = parameters.data.len().checked_add(1).ok_or(Error::rejected(
             crate::RejectionReason::DerivedObjectCreation(
                 crate::DerivedObjectCreationRejection::Sp800SourceCountOverflow,
             ),
         ))?;
         let result_bytes = size::<crate::NativeObjectView>(N)?
             .checked_add(size_of::<NativeDerivedKeys>())
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::Sp800ResultAccounting,
                 ),
@@ -94,7 +96,7 @@ impl Session {
             .checked_add(result_bytes)
             .and_then(|n| n.checked_add(scratch_bytes))
             .and_then(|n| n.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::Sp800RequestAccounting,
                 ),
@@ -106,7 +108,7 @@ impl Session {
                         .map_err(Clone::clone)?
                         .prepared_allocation_bytes()?,
                 )
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::DerivedObjectCreation(
                         crate::DerivedObjectCreationRejection::Sp800TemplateAccounting,
                     ),
@@ -116,7 +118,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_DeriveKey.ok_or(Error::Rejected(
+                state.native.table.C_DeriveKey.ok_or(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::CDeriveKeyUnavailable,
                     ),
@@ -146,7 +148,7 @@ impl Session {
             epoch,
             reference_admission.progress(),
             |overhead, current| loop {
-                let admitted = total.checked_add(overhead).ok_or(Error::Rejected(
+                let admitted = total.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::DerivedObjectCreation(
                         crate::DerivedObjectCreationRejection::Sp800RequestAccounting,
                     ),
@@ -156,7 +158,7 @@ impl Session {
                     reference_admission.managed_with_observation_storage(N, admitted, || {
                         crate::session::recovery::observations::context(self, Some(epoch), epoch)?;
                         if !current()? {
-                            return Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
+                            return Err(Error::busy(crate::BusyReason::DerivedObjectCreation(
                                 crate::DerivedObjectCreationBusy::Sp800CreationPlanChanged,
                             )));
                         }
@@ -164,9 +166,12 @@ impl Session {
                     });
                 let (permits, mut prepaid) = match group {
                     Ok(group) => group,
-                    Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
-                        crate::DerivedObjectCreationBusy::Sp800CreationPlanChanged,
-                    ))) => return Ok(None),
+                    Err(Error::Busy(
+                        crate::BusyReason::DerivedObjectCreation(
+                            crate::DerivedObjectCreationBusy::Sp800CreationPlanChanged,
+                        ),
+                        _,
+                    )) => return Ok(None),
                     Err(error) => return Err(error),
                 };
                 let keys = empty::<crate::NativeObjectView>(N)?;
@@ -181,7 +186,7 @@ impl Session {
                 let native = Sp800Storage::allocate(&parameters, N)?;
                 let result_bytes = size::<crate::NativeObjectView>(keys.capacity())?
                     .checked_add(size_of::<NativeDerivedKeys>())
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::Sp800ResultAccounting,
                         ),
@@ -190,7 +195,7 @@ impl Session {
                     size::<(CK_OBJECT_HANDLE, ResourceIdentity)>(sources.capacity())?;
                 let template_array_bytes =
                     size::<InputTemplate>(templates.capacity().checked_sub(N).ok_or(
-                        Error::Rejected(crate::RejectionReason::DerivedObjectCreation(
+                        Error::rejected(crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::Sp800AllocatorCapacity,
                         )),
                     )?)?;
@@ -200,7 +205,7 @@ impl Session {
                     .and_then(|n| n.checked_add(scratch_bytes))
                     .and_then(|n| n.checked_add(template_array_bytes))
                     .and_then(|n| n.checked_add(observation_bytes))
-                    .ok_or(Error::Rejected(
+                    .ok_or(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::Sp800RequestAccounting,
                         ),
@@ -210,12 +215,12 @@ impl Session {
                         .checked_add(
                             arena
                                 .as_ref()
-                                .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::Sp800MissingTemplateStorage)))?
+                                .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::Sp800MissingTemplateStorage)))?
                                 .allocated_bytes()?,
                         )
-                        .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::Sp800TemplateAccounting)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::Sp800TemplateAccounting)))?;
                 }
-                actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+                actual = actual.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::DerivedObjectCreation(
                         crate::DerivedObjectCreationRejection::Sp800RequestAccounting,
                     ),
@@ -228,7 +233,7 @@ impl Session {
                     drop(observations);
                     drop(keys);
                     drop((prepaid, permits));
-                    total = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                    total = actual.checked_sub(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::Sp800RequestAccounting,
                         ),
@@ -249,7 +254,7 @@ impl Session {
                 };
                 for arena in arenas {
                     let template = arena
-                        .ok_or(Error::Rejected(
+                        .ok_or(Error::rejected(
                             crate::RejectionReason::DerivedObjectCreation(
                                 crate::DerivedObjectCreationRejection::Sp800MissingTemplateStorage,
                             ),
@@ -299,7 +304,7 @@ impl Session {
             }
         }
         if state.native.table.C_DeriveKey.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             )));
         }
@@ -340,7 +345,7 @@ impl Session {
                 self.mutation_context(access, |cause| cleanup.mark_remaining(cause))?;
                 let output = owner.take_vector_output(self, access)?;
                 let outputs::Output::Sp800 { publication, .. } = output else {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::Sp800OutputKind,
                         ),
@@ -362,8 +367,11 @@ impl crate::AdvancedSession {
         parameters: Sp800Request<'_>,
         requests: [GenerationTemplate<'_>; N],
     ) -> Result<crate::CreatedObjects<NativeDerivedKeys>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
-        self.session
-            .derive_sp800_108_selected(base, parameters, requests, &mut diagnostics)
+        (self
+            .session
+            .derive_sp800_108_selected(base, parameters, requests, &mut diagnostics))
+        .map(crate::owners::deliver)
     }
 }

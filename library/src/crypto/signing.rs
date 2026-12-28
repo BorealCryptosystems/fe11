@@ -123,7 +123,7 @@ impl SigningRequest {
             Self::EdDsa(p) => SignatureProfile::EdDsa(p).canonical(),
         }
     }
-    fn hash_request(self) -> Option<(HashAlgorithm, HashExecution)> {
+    pub(super) fn hash_request(self) -> Option<(HashAlgorithm, HashExecution)> {
         match self {
             Self::Ecdsa { hash, execution } | Self::RsaPkcs1 { hash, execution } => {
                 Some((hash, execution))
@@ -135,7 +135,7 @@ impl SigningRequest {
             _ => None,
         }
     }
-    fn mechanism(self) -> Result<CK_MECHANISM_TYPE> {
+    pub(super) fn mechanism(self) -> Result<CK_MECHANISM_TYPE> {
         Ok(match self {
             Self::Ecdsa {
                 hash,
@@ -188,7 +188,7 @@ impl SigningRequest {
             super::rsa::digest_info_into(digest, target.as_mut_slice())
         } else {
             if target.len() != digest.as_bytes().len() {
-                return Err(Error::Rejected(
+                return Err(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::PreparedDigestEncodingLength,
                     ),
@@ -232,8 +232,9 @@ pub struct ClassicalKeySpec {
     /// its profile per call, so this metadata is not an authorization list.
     pub profiles: Vec<SignatureProfile>,
 }
-/// Opaque managed private reference with public metadata and an explicit witness report.
+/// Private reference with the provenance of its associated SPKI.
 pub struct SigningKey {
+    evidence: crate::KeyEvidence,
     edwards_encoding: Option<crate::EdwardsEncodingReport>,
 
     managed: ManagedObjectRef,
@@ -251,6 +252,13 @@ struct SigningKeyView<'a> {
     algorithm: ClassicalKeyAlgorithm,
 }
 impl SigningKey {
+    pub(super) fn binding_algorithm(&self) -> ClassicalKeyAlgorithm {
+        self.algorithm
+    }
+    /// Observations retained at admission, without a new native call.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.evidence
+    }
     /// Actual private-object Edwards parameter encoding; no private point is read.
     pub fn edwards_encoding(&self) -> Option<crate::EdwardsEncodingReport> {
         self.edwards_encoding
@@ -266,9 +274,9 @@ impl SigningKey {
             algorithm: self.algorithm,
         }
     }
-    /// Fingerprint of the retained public SPKI; it does not attest private-key correspondence.
-    pub fn fingerprint(&self) -> [u8; 32] {
-        self.fingerprint
+    /// Fingerprint and provenance of the associated SPKI; it does not attest private-key correspondence.
+    pub fn spki_fingerprint(&self) -> crate::SpkiFingerprint {
+        crate::SpkiFingerprint::new(self.fingerprint, self.evidence.public_material())
     }
     /// Administrative view; mutations revoke this signing alias too.
     pub fn management_reference(&self) -> &ManagedObjectRef {
@@ -276,7 +284,7 @@ impl SigningKey {
     }
     pub(crate) fn message_pss_bits(&self, _parameters: super::RsaPssParameters) -> Result<usize> {
         let ClassicalKeyAlgorithm::Rsa { bits } = self.algorithm else {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::MessageRsaSigningKeyRequired,
                 ),
@@ -288,13 +296,35 @@ impl SigningKey {
 }
 /// Native pair with the requested object observations.
 /// No proof of private/public correspondence is produced.
-pub struct ClassicalKeyPair {
+pub struct DescribedClassicalKeyPair {
     /// Public verification reference; cannot sign.
-    pub public: VerificationKey,
+    pub(crate) public: VerificationKey,
     /// Private signing reference; no private bytes or handle export.
-    pub private: SigningKey,
+    pub(crate) private: SigningKey,
     /// Canonical public SPKI for an independent verifier.
-    pub public_der: Vec<u8>,
+    pub(crate) public_der: Vec<u8>,
+}
+impl DescribedClassicalKeyPair {
+    /// Borrow the public object.
+    pub fn public(&self) -> &VerificationKey {
+        &self.public
+    }
+    /// Borrow the private object.
+    pub fn private(&self) -> &SigningKey {
+        &self.private
+    }
+    /// Canonical SPKI. Check its provenance with evidence().
+    pub fn public_der(&self) -> &[u8] {
+        &self.public_der
+    }
+    /// Observations on this pair. Generation alone does not prove correspondence.
+    pub fn evidence(&self) -> crate::KeyEvidence {
+        self.private.evidence().pair(self.public.evidence())
+    }
+    /// Consume this description, returning its components in declaration order.
+    pub fn into_parts(self) -> (VerificationKey, SigningKey, Vec<u8>) {
+        (self.public, self.private, self.public_der)
+    }
 }
 /// Native signature and the exact declared profile/executed hashing route.
 pub struct ClassicalSignature {
@@ -327,7 +357,7 @@ impl ClassicalSignature {
             ClassicalKeyAlgorithm::Ecdsa(curve) => {
                 signature_encoding::to_der(curve, self.bytes.as_slice())
             }
-            _ => Err(Error::Rejected(
+            _ => Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::SignatureHasNoDerConversion,
                 ),
@@ -404,7 +434,7 @@ impl ClassicalKeyAlgorithm {
     // and Edwards selects its fixed output width. Check that representation,
     // not membership in an application-approved profile list. Native signature
     // routes take NativeObjectRef and an independent output plan instead.
-    fn validate_profiles(self, profiles: &[SignatureProfile]) -> Result<()> {
+    pub(super) fn validate_profiles(self, profiles: &[SignatureProfile]) -> Result<()> {
         if let Self::Rsa { bits } = self {
             bounds::ck_length(bits)?;
             for profile in profiles {
@@ -416,7 +446,7 @@ impl ClassicalKeyAlgorithm {
                         p.checked()?;
                     }
                     _ => {
-                        return Err(Error::Rejected(
+                        return Err(Error::rejected(
                             crate::RejectionReason::ClassicalSignatures(
                                 crate::ClassicalSignaturesRejection::RsaSigningProfileFamily,
                             ),
@@ -443,7 +473,7 @@ impl ClassicalKeyAlgorithm {
             }),
         };
         if !valid {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::ClassicalSignatures(
                     crate::ClassicalSignaturesRejection::SigningProfileFamily,
                 ),
@@ -454,14 +484,14 @@ impl ClassicalKeyAlgorithm {
 }
 /// Determine the family from a canonical public representation, without a
 /// local mathematical admission policy.
-fn classical_public_algorithm(expected_spki: &[u8]) -> Result<ClassicalKeyAlgorithm> {
-    if super::verification::public_algorithm_oid(expected_spki)?
+pub(super) fn classical_public_algorithm(declared_spki: &[u8]) -> Result<ClassicalKeyAlgorithm> {
+    if super::verification::public_algorithm_oid(declared_spki)?
         == ObjectIdentifier::new_unwrap("1.2.840.113549.1.1.1")
     {
-        let key = super::integer_key::rsa_der(expected_spki)?;
+        let key = super::integer_key::rsa_der(declared_spki)?;
         return Ok(ClassicalKeyAlgorithm::Rsa { bits: key.bits });
     }
-    Ok(match curve_spki(expected_spki)? {
+    Ok(match curve_spki(declared_spki)? {
         super::public_key::CurvePublicKey::Weierstrass(curve, _) => {
             ClassicalKeyAlgorithm::Ecdsa(curve)
         }
@@ -551,7 +581,7 @@ fn validate_identity_fields(
     if !matches!(algorithm, ClassicalKeyAlgorithm::Rsa { .. })
         && values.bytes(CKA_EC_PARAMS)? != algorithm.params(semantics.parameter_encoding)
     {
-        return Err(Error::Rejected(
+        return Err(Error::rejected(
             crate::RejectionReason::ClassicalSignatures(
                 crate::ClassicalSignaturesRejection::GeneratedCurveParameters,
             ),
@@ -561,3 +591,9 @@ fn validate_identity_fields(
 }
 
 mod signatures;
+
+crate::owners::identify_by!(SigningKey, managed);
+
+crate::owners::identify_by!(ClassicalSignature, bytes);
+
+crate::owners::delivers!(ClassicalSignature, bytes);

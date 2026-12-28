@@ -27,7 +27,7 @@ impl OutputStorage {
         };
         if let Some(offered) = offered {
             if offered > capacity {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherRecordOutputBounds,
                 )));
             }

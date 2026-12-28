@@ -31,10 +31,11 @@ impl GcmRecoveryRecord {
     /// This allocation is bounded and makes no native validation query.
     pub fn historical_validation(&self) -> Result<Option<ValidationReport>> {
         let r = record::RecoveryManifest::read(self.as_bytes(), self.limits)?;
-        r.validation
+        (r.validation
             .as_ref()
             .map(|v| validation::Capture::from_checkpoint(&self.budget, v)?.take())
-            .transpose()
+            .transpose())
+        .map(crate::owners::deliver)
     }
 }
 /// Sensitive recovery CCM record; possession does not authenticate its persistence
@@ -47,7 +48,7 @@ impl CcmRecoveryRecord {
     }
     /// Historical validation observations, with no fresh native query.
     pub fn historical_validation(&self) -> Result<Option<ValidationReport>> {
-        self.0.historical_validation()
+        (self.0.historical_validation()).map(crate::owners::deliver)
     }
 }
 /// Sensitive recovery record for ChaCha/Salsa-Poly1305 decryption.
@@ -61,7 +62,7 @@ impl StreamAeadRecoveryRecord {
     }
     /// Historical observations only; no native validation query is made.
     pub fn historical_validation(&self) -> Result<Option<ValidationReport>> {
-        self.0.historical_validation()
+        (self.0.historical_validation()).map(crate::owners::deliver)
     }
 }
 impl AdvancedSession {
@@ -76,9 +77,12 @@ impl AdvancedSession {
         algorithm: crate::StreamAeadAlgorithm,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<StreamAeadRecoveryRecord> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
-        self.capture_aead_recovery(ticket, limits, CipherKind::from_stream(algorithm))
-            .map(StreamAeadRecoveryRecord)
+        (self
+            .capture_aead_recovery(ticket, limits, CipherKind::from_stream(algorithm))
+            .map(StreamAeadRecoveryRecord))
+        .map(crate::owners::deliver)
     }
     /// Prepare fresh decryption from an explicitly authorized authenticated
     /// record. The caller establishes key continuity and old-worker exclusion;
@@ -89,6 +93,7 @@ impl AdvancedSession {
         key: &crate::ManagedObjectRef,
         algorithm: crate::StreamAeadAlgorithm,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_aead_recovery(
             record,
             MessageKey::Native(key),
@@ -106,8 +111,9 @@ impl AdvancedSession {
         ticket: &OperationTicket,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<GcmRecoveryRecord> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
-        self.capture_aead_recovery(ticket, limits, CipherKind::Gcm)
+        (self.capture_aead_recovery(ticket, limits, CipherKind::Gcm)).map(crate::owners::deliver)
     }
     /// Capture CCM recovery inputs and the completed authenticated prefix under the
     /// same ownership and persistence contract as GCM, without native replay.
@@ -119,9 +125,12 @@ impl AdvancedSession {
         ticket: &OperationTicket,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<CcmRecoveryRecord> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let limits = crate::ResourceOverrides::records(resources, self.resource_defaults().records);
-        self.capture_aead_recovery(ticket, limits, CipherKind::Ccm)
-            .map(CcmRecoveryRecord)
+        (self
+            .capture_aead_recovery(ticket, limits, CipherKind::Ccm)
+            .map(CcmRecoveryRecord))
+        .map(crate::owners::deliver)
     }
     fn capture_aead_recovery(
         &self,
@@ -133,7 +142,7 @@ impl AdvancedSession {
             || ticket.uid != self.session.uid
             || !Arc::ptr_eq(&ticket.owner, &self.session.inner)
         {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::ForeignOrConsumedRecoveryTicket,
             )));
         }
@@ -156,17 +165,17 @@ impl AdvancedSession {
                     || op.rejoin().is_some()
                     || op.joined.is_some()
                 {
-                    return Err(Error::Busy(crate::BusyReason::OperationRecovery(
+                    return Err(Error::busy(crate::BusyReason::OperationRecovery(
                         crate::OperationRecoveryBusy::RecoveryControlInProgress,
                     )));
                 }
                 let OperationBody::AeadMessages(body) = &op.body else {
-                    return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::RecoveryRequiresAeadMessageDecryption,
                     )));
                 };
                 if body.cipher_kind() != kind {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::OperationRecovery(crate::OperationRecoveryRejection::RecoveryMechanismDoesNotMatchRequestedApi),
                     ));
                 }
@@ -175,7 +184,7 @@ impl AdvancedSession {
                     record::RecoveryOrigin::new(&self.session.inner, &self.session.snapshot);
                 origin.write(w)?;
                 w.u32(u32::try_from(body.carried_messages()).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::OperationRecovery(
+                    Error::rejected(crate::RejectionReason::OperationRecovery(
                         crate::OperationRecoveryRejection::RecoveryPrefixWidth,
                     ))
                 })?)?;
@@ -225,7 +234,7 @@ impl AdvancedSession {
     ) -> Result<OperationTicket> {
         let r = record::RecoveryManifest::read(record.bytes.as_slice(), record.limits)?;
         if r.section.mechanism != kind.mechanism() as u64 {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryMechanismDoesNotMatchRequestedApi,
             )));
         }
@@ -235,11 +244,11 @@ impl AdvancedSession {
             .messages
             .iter()
             .next()
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryEmptyBatch,
             )))??
             .route;
-        let expected_key = r.section.keys.cipher.ok_or(Error::Rejected(
+        let expected_key = r.section.keys.cipher.ok_or(Error::rejected(
             crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryCipherKeyAbsent,
             ),
@@ -286,7 +295,7 @@ impl AdvancedSession {
             .load(Ordering::Acquire)
             != 0
         {
-            return Err(Error::Busy(crate::BusyReason::CombinedOperations(
+            return Err(Error::busy(crate::BusyReason::CombinedOperations(
                 crate::CombinedOperationsBusy::RecoveryDestinationActive,
             )));
         }
@@ -309,3 +318,13 @@ impl AdvancedSession {
         })
     }
 }
+
+crate::owners::identify_by!(GcmRecoveryRecord, bytes);
+
+crate::owners::delivers!(GcmRecoveryRecord, bytes, _credit);
+
+crate::owners::delivers!(CcmRecoveryRecord, 0);
+crate::owners::identify_by!(CcmRecoveryRecord, 0);
+
+crate::owners::delivers!(StreamAeadRecoveryRecord, 0);
+crate::owners::identify_by!(StreamAeadRecoveryRecord, 0);

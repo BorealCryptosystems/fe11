@@ -161,7 +161,7 @@ impl<const N: usize> Readers<N> {
                 let Some(reader) = reader else { continue };
                 match reader.acquire_into(&self.admission, &mut permits[index]) {
                     Ok(()) => (),
-                    Err(Error::Busy(_)) => {
+                    Err(Error::Busy(_, _)) => {
                         blocked = Some(index);
                         break;
                     }
@@ -254,7 +254,7 @@ pub(crate) fn context_admitted(
         notification.check()?;
     }
     if entry.closed.load(std::sync::atomic::Ordering::Acquire) {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionClosed,
         )));
     }
@@ -262,19 +262,19 @@ pub(crate) fn context_admitted(
         .close_attempted
         .load(std::sync::atomic::Ordering::Acquire)
     {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionClosingOrCloseFailed,
         )));
     }
     if entry.generation != session.snapshot.generation
         || entry.slot as u64 != session.snapshot.capabilities.identity.slot
     {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionGenerationMismatch,
         )));
     }
     if entry.poisoned.load(std::sync::atomic::Ordering::Acquire) {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionStateUncertain,
         )));
     }

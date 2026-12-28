@@ -17,13 +17,13 @@ impl AeadMessageOperation {
         bound: &mut restoration_keys::BoundKeys,
     ) -> Result<()> {
         if keys.authentication.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::UnexpectedRestorationAuthenticationKey,
             )));
         }
         let key =
             keys.encryption
-                .ok_or(Error::Rejected(crate::RejectionReason::CombinedOperations(
+                .ok_or(Error::rejected(crate::RejectionReason::CombinedOperations(
                     crate::CombinedOperationsRejection::RestorationEncryptionKeyRequired,
                 )))?;
         let lease = self.key.rebind_retained(
@@ -56,7 +56,7 @@ impl AeadMessageOperation {
 
     pub(in crate::advanced) fn joined_capacity(&self) -> Result<Option<usize>> {
         if !self.pending() || !self.decrypt {
-            return Err(Error::Rejected(crate::RejectionReason::AeadMessages(
+            return Err(Error::rejected(crate::RejectionReason::AeadMessages(
                 crate::AeadMessagesRejection::AeadMessageOperationNotJoinable,
             )));
         }
@@ -65,14 +65,14 @@ impl AeadMessageOperation {
             .map(|i| {
                 self.outputs
                     .as_ref()
-                    .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadMessageOutputsAbsent,
                     )))?
                     .entries[i]
                     .bytes
                     .capacity()
                     .checked_sub(self.frames[i].used)
-                    .ok_or(Error::Rejected(crate::RejectionReason::AeadMessages(
+                    .ok_or(Error::rejected(crate::RejectionReason::AeadMessages(
                         crate::AeadMessagesRejection::AeadMessageOutputProgression,
                     )))
             })

@@ -140,7 +140,7 @@ fn check(
         )
     };
     match result {
-        Err(Error::Rejected(actual)) if actual == expected => Ok(()),
+        Err(Error::Rejected(actual, _)) if actual == expected => Ok(()),
         Err(error) => Err(error.into()),
         Ok(()) => Err(Failure::Oracle("digest_wrong_family_accepted")),
     }

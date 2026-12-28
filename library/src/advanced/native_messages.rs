@@ -94,7 +94,7 @@ impl SignatureOutput {
             .checked_add(self.capacity)
             .filter(|end| *end <= self.bytes.capacity())
             .map(|_| self.capacity)
-            .ok_or(Error::Rejected(crate::RejectionReason::NativeMessages(
+            .ok_or(Error::rejected(crate::RejectionReason::NativeMessages(
                 crate::NativeMessagesRejection::MessageSignatureOutputOffset,
             )))
     }
@@ -162,7 +162,7 @@ enum Observer {
 // admitted so post-call diagnostics never need memory allocation under guards.
 const DIAGNOSTIC_BYTES: usize = std::mem::size_of::<Error>();
 fn prepared_diagnostic() -> Box<Error> {
-    Box::new(Error::Rejected(crate::RejectionReason::NativeMessages(
+    Box::new(Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageDiagnosticNotUsed,
     )))
 }
@@ -447,7 +447,7 @@ impl NativeMessageOperation {
 }
 
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::NativeMessages(
+    Error::rejected(crate::RejectionReason::NativeMessages(
         crate::NativeMessagesRejection::GenericMessageOwnerShape,
     ))
 }

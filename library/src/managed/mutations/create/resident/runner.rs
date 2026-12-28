@@ -86,12 +86,12 @@ pub(super) fn run_with_effect<'a, T>(
         cleanup,
         contextual,
         |_, _, _, _| {
-            Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::UnexpectedNativeUnwrap,
             )))
         },
         |_, _, _, _| {
-            Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::UnexpectedNativeKem,
             )))
         },
@@ -147,7 +147,7 @@ pub(super) fn run_with_native<'a, T>(
         let held =
             access
                 .as_ref()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationPossessionAbsent,
                 )))?;
         let slot = session
@@ -158,7 +158,7 @@ pub(super) fn run_with_native<'a, T>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationOwnerAbsent,
             )))?
             .creation_mut()?;
@@ -195,7 +195,7 @@ pub(super) fn run_with_native<'a, T>(
         }
         let need = owner
             .need()?
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationResourceNeedAbsent,
             )))?;
         if need == Need::Kem {
@@ -211,7 +211,7 @@ pub(super) fn run_with_native<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerAbsent,
                 )))?
                 .creation_mut()?;
@@ -233,7 +233,7 @@ pub(super) fn run_with_native<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerAbsent,
                 )))?
                 .creation_mut()?;
@@ -261,7 +261,7 @@ pub(super) fn run_with_native<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerAbsent,
                 )))?
                 .creation_mut()?;
@@ -292,7 +292,7 @@ pub(super) fn run_with_native<'a, T>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             let owner = payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::CreationOwnerAbsent,
                 )))?
                 .creation_mut()?;
@@ -359,19 +359,19 @@ pub(super) fn run_with_native<'a, T>(
             // A retained search is not itself an outstanding C call. Its
             // finish method checks the call phase before dispatching Final.
             if owner.pending() && !owner.search_claimed() {
-                return Err(Error::Busy(crate::BusyReason::ObjectPublication(
+                return Err(Error::busy(crate::BusyReason::ObjectPublication(
                     crate::ObjectPublicationBusy::MutationCleanupAwaitsNativeCompletion,
                 )));
             }
             // Retirement is a context fact, not a claim that another native
             // loan has completed or that admission is valid again.
             if initialization_lost {
-                return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+                return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NativeInitializationRetired,
                 )));
             }
             if held.native.is_uncertain() {
-                return Err(Error::Busy(crate::BusyReason::ObjectPublication(
+                return Err(Error::busy(crate::BusyReason::ObjectPublication(
                     crate::ObjectPublicationBusy::MutationCleanupAwaitsNativeCompletion,
                 )));
             }
@@ -411,7 +411,7 @@ fn prepare(
 ) -> Result<Candidate> {
     match need {
         Need::Unwrap | Need::Kem => {
-            Err(Error::Rejected(crate::RejectionReason::ObjectPublication(
+            Err(Error::rejected(crate::RejectionReason::ObjectPublication(
                 crate::ObjectPublicationRejection::NativeEffectIsNotAResourceRequest,
             )))
         }
@@ -438,14 +438,14 @@ fn prepare(
 }
 fn attach(owner: &mut CreationOwner, need: Need, candidate: Candidate) -> Result<()> {
     if owner.need()? != Some(need) {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::CreationContinuationChanged,
         )));
     }
     match (need, candidate) {
         (Need::Search(_), Candidate::Search(candidate)) => match &mut owner.phase {
             Phase::Destination(read) => read.attach(candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationDestinationPhase,
             ))),
         },
@@ -454,17 +454,17 @@ fn attach(owner: &mut CreationOwner, need: Need, candidate: Candidate) -> Result
             Phase::Public { read, .. } => read.attach(need, value),
             Phase::Private { read, .. } => read.attach(need, value),
             Phase::Derived { read, .. } => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationMetadataPhase,
             ))),
         },
         (Need::Admission(need), Candidate::Admission(candidate)) => match &mut owner.phase {
             Phase::Admission { read, .. } => read.attach(need, candidate),
-            _ => Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+            _ => Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                 crate::ObjectCreationRejection::CreationAdmissionPhase,
             ))),
         },
-        _ => Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        _ => Err(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::CreationCandidateKind,
         ))),
     }
@@ -474,17 +474,15 @@ impl CreationOwner {
     /// A direct refusal can leave no search or returned object to clean up.
     /// This says nothing about unknown effects or frames retained elsewhere;
     /// their reservations and native completion obligations remain unchanged.
-    fn cleanup_is_unneeded(
-        &self,
-        cause: &Error,
-        created: bool,
-        initialization_lost: bool,
-    ) -> bool {
+    fn cleanup_is_unneeded(&self, cause: &Error, created: bool, initialization_lost: bool) -> bool {
         !created
             && initialization_lost
             && matches!(self.phase, Phase::Stopped)
             && matches!(self.native, NativeCreation::Stopped)
-            && matches!(self.publication, crate::managed::SinglePublication::Prepared(_))
+            && matches!(
+                self.publication,
+                crate::managed::SinglePublication::Prepared(_)
+            )
             && self.ciphertext.is_none()
             && !self.pending()
             && !self.search_claimed()

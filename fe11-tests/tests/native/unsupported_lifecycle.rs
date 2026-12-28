@@ -161,9 +161,10 @@ fn unsupported<W: Write>(
 
 fn closed(result: std::result::Result<(), Failure>) -> std::result::Result<(), Failure> {
     match result {
-        Err(Failure::Product(Error::Rejected(RejectionReason::SessionLifecycle(
-            SessionLifecycleRejection::SessionClosed,
-        )))) => Ok(()),
+        Err(Failure::Product(Error::Rejected(
+            RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed),
+            _,
+        ))) => Ok(()),
         Err(error) => Err(error),
         Ok(()) => Err(Failure::Oracle("closed_session_accepted")),
     }

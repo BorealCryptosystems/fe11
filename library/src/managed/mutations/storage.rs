@@ -70,39 +70,39 @@ struct CertificateFields {
 }
 fn certificate_fields(der: &[u8]) -> Result<CertificateFields> {
     if der.is_empty() {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::CertificateSize,
         )));
     }
     let certificate = Certificate::from_der(der).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ObjectMutation(
+        Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::CertificateDer,
         ))
     })?;
     if certificate.to_der().map_err(|_| {
-        Error::Rejected(crate::RejectionReason::ObjectMutation(
+        Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::CertificateEncoding,
         ))
     })? != der
     {
-        return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+        return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
             crate::ObjectMutationRejection::NoncanonicalCertificate,
         )));
     }
-    let tbs = certificate.tbs_certificate;
+    let tbs = certificate.tbs_certificate();
     Ok(CertificateFields {
-        subject: tbs.subject.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+        subject: tbs.subject().to_der().map_err(|_| {
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::SubjectEncoding,
             ))
         })?,
-        issuer: tbs.issuer.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+        issuer: tbs.issuer().to_der().map_err(|_| {
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::IssuerEncoding,
             ))
         })?,
-        serial: tbs.serial_number.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+        serial: tbs.serial_number().to_der().map_err(|_| {
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::SerialEncoding,
             ))
         })?,
@@ -110,18 +110,18 @@ fn certificate_fields(der: &[u8]) -> Result<CertificateFields> {
 }
 fn type_oid(der: &[u8]) -> Result<()> {
     if !der.is_empty() {
-        let oid = ObjectIdentifier::from_der(der).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+        let oid: ObjectIdentifier = ObjectIdentifier::from_der(der).map_err(|_| {
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DataTypeOid,
             ))
         })?;
         if oid.to_der().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::DataTypeOidEncoding,
             ))
         })? != der
         {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            return Err(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::NoncanonicalDataType,
             )));
         }
@@ -218,6 +218,7 @@ impl Session {
         spec: DataSpec,
         content: SecretBytes,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         label_valid(&spec.application)?;
         label_valid(&spec.label)?;
@@ -253,6 +254,7 @@ impl Session {
         spec: CertificateSpec,
         content: SecretBytes,
     ) -> Result<crate::CreatedObjects<ManagedObjectRef>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         id_valid(&spec.id)?;
         label_valid(&spec.label)?;
@@ -266,7 +268,7 @@ impl Session {
             kind: ContentKind::Certificate {
                 trusted: spec.trusted,
                 category: spec.category.try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ObjectMutation(
+                    Error::rejected(crate::RejectionReason::ObjectMutation(
                         crate::ObjectMutationRejection::CertificateCategoryNativeWidth,
                     ))
                 })?,
@@ -302,7 +304,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -312,7 +314,7 @@ impl Session {
         )?;
         let progress = reference_admission.progress();
         let destination = destination.build(self)?;
-        let class = ManagedClass::from_raw(destination.class.ok_or(Error::Rejected(
+        let class = ManagedClass::from_raw(destination.class.ok_or(Error::rejected(
             crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ContentClassAbsent,
             ),
@@ -329,7 +331,7 @@ impl Session {
             .and_then(|bytes| {
                 bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes())
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ContentCreationStorageSize,
             )))?;
         let observation_bytes = destination.with_identity(label, |identity| {
@@ -338,7 +340,7 @@ impl Session {
         let mut required = fixed
             .checked_add(NativeSecretStorage::allocation_bytes(&public, &components)?)
             .and_then(|bytes| bytes.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::ContentCreationStorageSize,
             )))?;
         let (((diagnostic, call, observations, registry, permit, prepaid), reservation), access) =
@@ -353,7 +355,7 @@ impl Session {
                 progress,
                 |overhead, current| loop {
                     context(self, Some(epoch), epoch)?;
-                    let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                    let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::ObjectCreation(
                             crate::ObjectCreationRejection::CreationAggregateAccounting,
                         ),
@@ -362,7 +364,7 @@ impl Session {
                         reference_admission.managed_with_observation_storage(1, admitted, || {
                             context(self, Some(epoch), epoch)?;
                             if !current()? {
-                                return Err(Error::Busy(crate::BusyReason::ObjectMutation(
+                                return Err(Error::busy(crate::BusyReason::ObjectMutation(
                                     crate::ObjectMutationBusy::ContentCreationPlanChanged,
                                 )));
                             }
@@ -370,9 +372,12 @@ impl Session {
                         });
                     let (permit, mut prepaid) = match group {
                         Ok(group) => group,
-                        Err(Error::Busy(crate::BusyReason::ObjectMutation(
-                            crate::ObjectMutationBusy::ContentCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::ObjectMutation(
+                                crate::ObjectMutationBusy::ContentCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let native = NativeSecretStorage::allocate(
@@ -387,13 +392,13 @@ impl Session {
                         .checked_add(native.allocated_bytes()?)
                         .and_then(|bytes| bytes.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                             crate::ObjectMutationRejection::ContentCreationStorageSize,
                         )))?;
                     if actual > admitted {
                         drop((native, observations));
                         drop((prepaid, permit));
-                        required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                        required = actual.checked_sub(overhead).ok_or(Error::rejected(
                             crate::RejectionReason::ObjectCreation(
                                 crate::ObjectCreationRejection::CreationAggregateAccounting,
                             ),

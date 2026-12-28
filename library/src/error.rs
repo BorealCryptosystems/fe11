@@ -2,6 +2,8 @@
 use crate::{BusyReason, RejectionReason, ResourceKind, UnsupportedReason};
 use std::fmt;
 
+mod equality;
+use crate::ResourceRefusal;
 mod completion;
 pub(crate) mod encapsulation;
 mod output_size;
@@ -11,10 +13,10 @@ pub use output_size::NativeOutputSize;
 /// Local admission failure following completed attribute observations. This
 /// fixed-size diagnostic preserves resource dimensions without an allocation
 /// or any attribute contents. It does not authorize replay of those calls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub enum AttributeAdmissionFailure {
     /// An amount that can fit is temporarily unavailable.
-    Busy(BusyReason),
+    Busy(BusyReason, ResourceRefusal),
     /// The requested amount itself exceeds the configured local ceiling.
     ResourceLimitExceeded {
         /// Static resource name, without input contents.
@@ -23,15 +25,17 @@ pub enum AttributeAdmissionFailure {
         requested: usize,
         /// Caller-configured ceiling in the same units.
         limit: usize,
+        /// Observation at the decision, independent of the requested size.
+        refusal: ResourceRefusal,
     },
     /// The caller cancelled local admission before its next dispatch.
-    Cancelled,
+    Cancelled(Option<ResourceRefusal>),
     /// The caller's absolute local-admission deadline expired.
-    Deadline,
+    Deadline(Option<ResourceRefusal>),
 }
 
 /// Errors contain static categories and public PKCS#11 or OS status codes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 #[doc = include_str!("../docs/error-recovery.md")]
 pub enum Error {
     /// The selected feature has no supported contract in this library profile.
@@ -46,7 +50,7 @@ pub enum Error {
     },
     /// A local invariant rejected admission or result publication.
     /// This category alone does not prove that no native effect occurred.
-    Rejected(RejectionReason),
+    Rejected(RejectionReason, Option<ResourceRefusal>),
     /// A required loader observation was unavailable before loading any provider.
     LoaderObservationUnavailable {
         /// Named channel selected by the caller.
@@ -151,7 +155,7 @@ pub enum Error {
     /// call. Earlier steps of the enclosing operation may already have effects.
     /// Releasing other owners can make admission possible. A request that exceeds
     /// the configured ceiling instead returns `ResourceLimitExceeded`.
-    Busy(BusyReason),
+    Busy(BusyReason, ResourceRefusal),
     /// The request itself exceeds a caller-configured local resource ceiling.
     /// Waiting or releasing other owners cannot admit it. No native call is made
     /// by this acquisition; preceding steps may already have native effects.
@@ -162,6 +166,8 @@ pub enum Error {
         requested: usize,
         /// Configured ceiling in the same units as `requested`.
         limit: usize,
+        /// Observation at the decision, independent of the requested size.
+        refusal: ResourceRefusal,
     },
     /// Local admission stopped a grouped attribute read after native calls had
     /// completed. No values are published and no native call is retried.
@@ -181,10 +187,10 @@ pub enum Error {
     },
     /// Local resource admission was cancelled before this request's next native dispatch.
     /// An operation already owned by an earlier request is not cancelled.
-    AdmissionCancelled,
+    AdmissionCancelled(Option<ResourceRefusal>),
     /// The caller's local admission deadline expired before its next native dispatch.
     /// This does not describe or interrupt native execution time.
-    AdmissionDeadline,
+    AdmissionDeadline(Option<ResourceRefusal>),
     /// A lock was poisoned; continuation is refused.
     Poisoned,
 }
@@ -198,7 +204,7 @@ impl fmt::Display for Error {
                     "initialization parameter changed before dispatch: {field:?}"
                 )
             }
-            Self::Rejected(reason) => write!(f, "rejected: {reason}"),
+            Self::Rejected(reason, _) => write!(f, "rejected: {reason}"),
             Self::LoaderObservationUnavailable { channel, cause } => {
                 write!(f, "loader observation {channel:?} unavailable: {cause:?}")
             }
@@ -257,11 +263,12 @@ impl fmt::Display for Error {
                 )
             }
             Self::InvalidCiphertext => f.write_str("invalid ciphertext"),
-            Self::Busy(reason) => write!(f, "busy: {reason}"),
+            Self::Busy(reason, _) => write!(f, "busy: {reason}"),
             Self::ResourceLimitExceeded {
                 resource,
                 requested,
                 limit,
+                ..
             } => {
                 write!(
                     f,
@@ -274,8 +281,8 @@ impl fmt::Display for Error {
             Self::AttributeReadInvalid { call, reason } => {
                 write!(f, "attribute result unusable after {call:?}: {reason}")
             }
-            Self::AdmissionCancelled => f.write_str("local admission cancelled"),
-            Self::AdmissionDeadline => f.write_str("local admission deadline expired"),
+            Self::AdmissionCancelled(_) => f.write_str("local admission cancelled"),
+            Self::AdmissionDeadline(_) => f.write_str("local admission deadline expired"),
             Self::Poisoned => f.write_str("synchronization state poisoned"),
         }
     }
@@ -297,19 +304,20 @@ impl std::error::Error for Error {
 impl fmt::Display for AttributeAdmissionFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Busy(reason) => write!(f, "busy: {reason}"),
+            Self::Busy(reason, _) => write!(f, "busy: {reason}"),
             Self::ResourceLimitExceeded {
                 resource,
                 requested,
                 limit,
+                ..
             } => {
                 write!(
                     f,
                     "{resource}: requested {requested}, configured limit {limit}"
                 )
             }
-            Self::Cancelled => f.write_str("local admission cancelled"),
-            Self::Deadline => f.write_str("local admission deadline expired"),
+            Self::Cancelled(_) => f.write_str("local admission cancelled"),
+            Self::Deadline(_) => f.write_str("local admission deadline expired"),
         }
     }
 }
@@ -346,7 +354,7 @@ impl CompletionStorage {
 
     pub(crate) fn allocate() -> Result<Self> {
         Ok(Self {
-            cause: crate::allocation::boxed(Error::Rejected(crate::RejectionReason::Diagnostics(
+            cause: crate::allocation::boxed(Error::rejected(crate::RejectionReason::Diagnostics(
                 crate::DiagnosticsRejection::CompletionDiagnosticNotUsed,
             )))?,
         })
@@ -506,7 +514,7 @@ impl PreparedCompletionStorage {
     pub(crate) fn take(&mut self) -> Result<CompletionStorage> {
         self.storage
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+            .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                 crate::DiagnosticsRejection::CompletionStorageAlreadyConsumed,
             )))
     }
@@ -538,7 +546,7 @@ impl PreparedCompletion {
     pub(crate) fn take(&mut self) -> Result<CompletionDiagnostic> {
         self.diagnostic
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+            .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                 crate::DiagnosticsRejection::CompletionDiagnosticAlreadyConsumed,
             )))
     }
@@ -564,12 +572,12 @@ impl FailurePair {
 
     pub(crate) fn allocate() -> Result<Self> {
         Ok(Self {
-            operation: crate::allocation::boxed(Error::Rejected(
+            operation: crate::allocation::boxed(Error::rejected(
                 crate::RejectionReason::Diagnostics(
                     crate::DiagnosticsRejection::PrimaryFailureNotUsed,
                 ),
             ))?,
-            cleanup: crate::allocation::boxed(Error::Rejected(
+            cleanup: crate::allocation::boxed(Error::rejected(
                 crate::RejectionReason::Diagnostics(
                     crate::DiagnosticsRejection::SecondaryFailureNotUsed,
                 ),
@@ -610,7 +618,7 @@ impl CleanupStorage {
                     .checked_mul(std::mem::size_of::<Box<Error>>())
                     .and_then(|table| bytes.checked_add(table))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::Diagnostics(
+            .ok_or(Error::rejected(crate::RejectionReason::Diagnostics(
                 crate::DiagnosticsRejection::CleanupStorageAccounting,
             )))
     }
@@ -618,24 +626,24 @@ impl CleanupStorage {
     pub(crate) fn allocate(marker_count: usize) -> Result<Self> {
         let mut markers = Vec::new();
         markers.try_reserve_exact(marker_count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::Diagnostics(
+            Error::rejected(crate::RejectionReason::Diagnostics(
                 crate::DiagnosticsRejection::CleanupMarkerAllocation,
             ))
         })?;
         for _ in 0..marker_count {
-            markers.push(crate::allocation::boxed(Error::Rejected(
+            markers.push(crate::allocation::boxed(Error::rejected(
                 crate::RejectionReason::Diagnostics(
                     crate::DiagnosticsRejection::CleanupMarkerNotUsed,
                 ),
             ))?);
         }
         Ok(Self {
-            operation: Some(crate::allocation::boxed(Error::Rejected(
+            operation: Some(crate::allocation::boxed(Error::rejected(
                 crate::RejectionReason::Diagnostics(
                     crate::DiagnosticsRejection::CleanupCauseNotUsed,
                 ),
             ))?),
-            cleanup: Some(crate::allocation::boxed(Error::Rejected(
+            cleanup: Some(crate::allocation::boxed(Error::rejected(
                 crate::RejectionReason::Diagnostics(
                     crate::DiagnosticsRejection::CleanupFailureNotUsed,
                 ),
@@ -888,10 +896,10 @@ impl CleanupDiagnostic {
     /// primary cause is filled later without allocation; the enclosing owner
     /// charges these leaves together with its complete preparation graph.
     pub(crate) fn prepare_sequence() -> Result<Self> {
-        let operation = crate::allocation::boxed(Error::Rejected(
+        let operation = crate::allocation::boxed(Error::rejected(
             crate::RejectionReason::Diagnostics(crate::DiagnosticsRejection::SequenceCauseNotUsed),
         ))?;
-        let cleanup = crate::allocation::boxed(Error::Rejected(
+        let cleanup = crate::allocation::boxed(Error::rejected(
             crate::RejectionReason::Diagnostics(crate::DiagnosticsRejection::CleanupNotDispatched),
         ))?;
         let compound = crate::allocation::boxed(Error::CleanupFailed { operation, cleanup })?;

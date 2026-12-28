@@ -74,7 +74,7 @@ fn mechanism_recipe(selection: &MechanismObservationPlan) -> Option<Recipe<'stat
 }
 fn add(a: usize, b: usize) -> Result<usize> {
     a.checked_add(b)
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
             crate::KeyDerivationRejection::DerivedOutputObservationStorageSize,
         )))
 }
@@ -207,7 +207,7 @@ impl Owner {
         match &mut self.phase {
             Phase::Snapshot(read) => read.attach(need, value),
             Phase::Mechanisms { read, .. } => read.attach(need, value),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivedOutputAttachmentPhase,
             ))),
         }
@@ -248,7 +248,7 @@ impl Owner {
                 }
                 Phase::Complete(_) => return Ok(()),
                 Phase::Stopped => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivedOutputObservationStopped,
                     )))
                 }
@@ -260,7 +260,7 @@ impl Owner {
                     match self.mechanisms.take() {
                         Some(storage) => {
                             let recipe = mechanism_recipe(&self.selection).ok_or(
-                                Error::Rejected(crate::RejectionReason::KeyDerivation(
+                                Error::rejected(crate::RejectionReason::KeyDerivation(
                                     crate::KeyDerivationRejection::DerivedMechanismRecipeAbsent,
                                 )),
                             )?;
@@ -283,7 +283,7 @@ impl Owner {
                     self.finish(snapshot, self.selection.record_owned(observed)?)
                 }
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivedOutputTransition,
                     )))
                 }
@@ -293,7 +293,7 @@ impl Owner {
     pub(crate) fn result(self) -> Result<Evidence> {
         match self.phase {
             Phase::Complete(evidence) => Ok(evidence),
-            _ => Err(Error::Rejected(crate::RejectionReason::KeyDerivation(
+            _ => Err(Error::rejected(crate::RejectionReason::KeyDerivation(
                 crate::KeyDerivationRejection::DerivedOutputIncomplete,
             ))),
         }

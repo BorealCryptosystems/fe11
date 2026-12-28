@@ -32,6 +32,7 @@ impl Session {
         parameters: WrapParameters<'_>,
         limits: WrapLimits,
     ) -> Result<WrappedKey> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let capacity = limits.validate()?;
         let profile = parameters.profile();
         let authenticated = matches!(&parameters, WrapParameters::AuthenticatedGcm { .. });
@@ -49,7 +50,7 @@ impl Session {
             .checked_add(frame_bytes)
             .and_then(|bytes| bytes.checked_add(overhead_bytes))
             .and_then(|bytes| bytes.checked_add(capacity))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                 crate::KeyTransportRejection::WrappingStorageSize,
             )))?;
         let stamp = self.snapshot.authentication_stamp();
@@ -66,7 +67,7 @@ impl Session {
             stamp,
             &progress,
             |overhead| loop {
-                let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::WrappingStorageSize,
                     ),
@@ -82,14 +83,14 @@ impl Session {
                     .and_then(|bytes| bytes.checked_add(overhead_bytes))
                     .and_then(|bytes| bytes.checked_add(output.allocated()))
                     .and_then(|bytes| bytes.checked_add(overhead))
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyTransport(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyTransport(
                         crate::KeyTransportRejection::WrappingStorageSize,
                     )))?;
                 if actual > admitted {
                     drop(output);
                     drop(inputs);
                     drop(prepaid);
-                    required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                    required = actual.checked_sub(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::KeyTransport(
                             crate::KeyTransportRejection::WrappingStorageSize,
                         ),
@@ -205,7 +206,7 @@ impl Session {
                 };
                 if !valid || overflow {
                     let cause =
-                        Error::Rejected(crate::RejectionReason::KeyTransport(if overflow {
+                        Error::rejected(crate::RejectionReason::KeyTransport(if overflow {
                             crate::KeyTransportRejection::WrappedOutputExceedsCapacity
                         } else {
                             crate::KeyTransportRejection::WrappingParametersChanged
@@ -250,6 +251,6 @@ impl Session {
                 _metadata: overhead,
             })
         })();
-        self.metadata_result(&s, Some(stamp), result)
+        (self.metadata_result(&s, Some(stamp), result)).map(crate::owners::deliver)
     }
 }

@@ -535,7 +535,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
-- `PqcPublicKey::borrow_spki` — `src/crypto/pqc/encoding.rs`. Enclosing true branch: `spki.to_der().map_err(|_| { Error::Rejected(crate::RejectionReason::PostQuantumKeys( crate::PostQuantumKeysRejection::PqcPublicEncoding, )) })? != bytes`.
+- `PqcPublicKey::borrow_spki` — `src/crypto/pqc/encoding.rs`. Enclosing true branch: `spki.to_der().map_err(|_| { Error::rejected(crate::RejectionReason::PostQuantumKeys( crate::PostQuantumKeysRejection::PqcPublicEncoding, )) })? != bytes`.
 
 
 <a id="cause-PqcPublicObservationIncomplete"></a>
@@ -615,6 +615,7 @@ Local detection/handling phase and implementation owner:
 
 Local detection/handling phase and implementation owner:
 
+- `Input::pqc` — `src/crypto/binding.rs`. The SPKI must use the selected signing algorithm and round-trip to the same canonical encoding before signing.
 - `PqcPublicKey::verify` — `src/crypto/pqc/encoding.rs`. Enclosing true branch: `signature.algorithm() != self.algorithm`.
 - `Session::verify_pqc_multipart` — `src/crypto/pqc/multipart.rs`. Enclosing true branch: `signature.algorithm() != key.algorithm`.
 - `Session::verify_pqc` — `src/crypto/pqc/operations.rs`. Enclosing true branch: `signature.algorithm() != key.algorithm`.

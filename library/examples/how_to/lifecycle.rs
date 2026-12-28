@@ -81,7 +81,27 @@ pub fn diagnostic_summary(error: &Error) -> String {
         Error::CipherBufferRequired(_) => {
             "Cipher output capacity required; preserve the session and continuation".into()
         }
-        Error::Busy(reason) => format!("Resource or lifecycle unavailable: {reason:?}"),
+        Error::Busy(reason, _) => format!("Resource or lifecycle unavailable: {reason:?}"),
         _ => format!("{error}"),
+    }
+}
+
+/// Inspect only initialized rows. An absent match never authorizes a retry.
+pub fn inspect_denial(
+    module: &fe11::Module,
+    refusal: &fe11::ResourceRefusal,
+    mut observe: impl FnMut(fe11::ResourceOwner),
+) -> std::result::Result<(fe11::Coverage, fe11::OtherOwners), fe11::OwnerQueryError> {
+    let mut rows = [None; 16];
+    let mut query = fe11::OwnerQuery::for_refusal(refusal);
+    loop {
+        let page = module.resource_owners(query, &mut rows)?;
+        for row in rows[..page.count].iter().flatten() {
+            observe(*row);
+        }
+        match page.next() {
+            Some(next) => query = next,
+            None => return Ok((page.coverage, page.other)),
+        }
     }
 }

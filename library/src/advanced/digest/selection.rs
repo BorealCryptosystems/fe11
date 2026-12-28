@@ -91,7 +91,7 @@ impl DigestSelection {
     pub(in crate::advanced) fn from_descriptor(descriptor: record::Descriptor) -> Result<Self> {
         if let Some(bits) = descriptor.digest_bits {
             if descriptor.mechanism != CKM_SHA512_T as u64 || descriptor.cipher_options.is_some() {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::RecordDigestParameterMechanism,
                 )));
             }
@@ -101,13 +101,13 @@ impl DigestSelection {
                 5 => Self::Native(algorithm),
                 6 => Self::NativeSingle(algorithm),
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                         crate::DigestContinuationRejection::RecordParameterizedDigestProfile,
                     )))
                 }
             };
             if selection.length() != descriptor.size {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::RecordDigestParameterWidth,
                 )));
             }
@@ -126,21 +126,21 @@ impl DigestSelection {
             1 if mechanism == crate::HashAlgorithm::Sha256.mechanism_number() => Self::LegacySha256,
             2 => {
                 let algorithm = crate::HashAlgorithm::from_mechanism(mechanism).ok_or(
-                    Error::Rejected(crate::RejectionReason::DigestContinuation(
+                    Error::rejected(crate::RejectionReason::DigestContinuation(
                         crate::DigestContinuationRejection::RecordDigestMechanism,
                     )),
                 )?;
                 Self::Typed(algorithm)
             }
             3 => Self::Native(
-                crate::NativeDigestAlgorithm::from_mechanism(mechanism).ok_or(Error::Rejected(
+                crate::NativeDigestAlgorithm::from_mechanism(mechanism).ok_or(Error::rejected(
                     crate::RejectionReason::DigestContinuation(
                         crate::DigestContinuationRejection::RecordNativeDigestMechanism,
                     ),
                 ))?,
             ),
             4 => Self::NativeSingle(
-                crate::NativeDigestAlgorithm::from_mechanism(mechanism).ok_or(Error::Rejected(
+                crate::NativeDigestAlgorithm::from_mechanism(mechanism).ok_or(Error::rejected(
                     crate::RejectionReason::DigestContinuation(
                         crate::DigestContinuationRejection::RecordNativeDigestMechanism,
                     ),
@@ -150,7 +150,7 @@ impl DigestSelection {
                 bounds::ck_length(size)?;
                 Self::Extension {
                     mechanism: CK_MECHANISM_TYPE::try_from(mechanism).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::DigestContinuation(
+                        Error::rejected(crate::RejectionReason::DigestContinuation(
                             crate::DigestContinuationRejection::DigestMechanismWidth,
                         ))
                     })?,
@@ -174,13 +174,13 @@ impl DigestSelection {
                 }
             }
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::RecordDigestProfile,
                 )))
             }
         };
         if selection.length() != size {
-            return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+            return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                 crate::DigestContinuationRejection::RecordDigestWidth,
             )));
         }
@@ -194,7 +194,7 @@ impl DigestSelection {
     ) -> Result<OperationProgress> {
         Ok(match self {
             Self::Extension { .. } => {
-                return Err(Error::Rejected(crate::RejectionReason::DigestContinuation(
+                return Err(Error::rejected(crate::RejectionReason::DigestContinuation(
                     crate::DigestContinuationRejection::ExtensionDigestRequiresParameterOutputOwner,
                 )))
             }
@@ -204,7 +204,7 @@ impl DigestSelection {
             }
             Self::LegacySha256 => {
                 let digest = bytes.as_slice().try_into().map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+                    Error::rejected(crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::DigestOutputLength,
                     ))
                 })?;

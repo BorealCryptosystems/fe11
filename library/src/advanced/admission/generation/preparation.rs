@@ -35,7 +35,7 @@ fn sum(values: &[usize]) -> Result<usize> {
     values
         .iter()
         .try_fold(0usize, |total, value| total.checked_add(*value))
-        .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+        .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
             crate::KeyAdmissionRejection::GenerationRetainedMetadataSize,
         )))
 }
@@ -63,12 +63,12 @@ impl Plan {
             .and_then(|n| n.checked_add(size_of::<CK_MECHANISM>()))
             .and_then(|n| n.checked_add(count * size_of::<CK_OBJECT_HANDLE>()))
             .and_then(|n| n.checked_add(GenerationDiagnostics::allocation_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationRetainedMetadataSize,
             )))?;
         let permits = count
             .checked_mul(size_of::<crate::registry::WritePermit>())
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationCount,
             )))?;
         Ok(Self {
@@ -113,7 +113,7 @@ impl Plan {
     ) -> Result<Storage> {
         let (public, private) = policy.generation_templates_as::<Template>()?;
         if usize::from(private.is_some()) + 1 != self.count {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationTemplateArity,
             )));
         }
@@ -139,12 +139,12 @@ impl Plan {
                     .and_then(|m| m.checked_mul(size_of::<CK_MECHANISM>()))
                     .and_then(|m| n.checked_add(m))
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationRetainedMetadataSize,
             )))?;
         let mut objects = Vec::new();
         objects.try_reserve_exact(self.slots).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationAllocation,
             ))
         })?;
@@ -171,7 +171,7 @@ impl Plan {
                 .objects
                 .capacity()
                 .checked_mul(size_of::<crate::registry::WritePermit>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::OperationDestinationCount,
                 )))?,
         ])?;
@@ -223,7 +223,7 @@ impl Storage {
             self.objects
                 .capacity()
                 .checked_mul(size_of::<crate::registry::WritePermit>())
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectMutation(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::OperationDestinationCount,
                 )))?,
         ])
@@ -248,7 +248,7 @@ impl Prepared {
         reservation: &managed::Reservation,
     ) -> Result<()> {
         if self.ticket.is_some() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationTicketAlreadyPrepared,
             )));
         }
@@ -272,11 +272,11 @@ impl Prepared {
         let prepared =
             candidate
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::KeyAdmission(
+                .ok_or(Error::rejected(crate::RejectionReason::KeyAdmission(
                     crate::KeyAdmissionRejection::GenerationCandidateAbsent,
                 )))?;
         if prepared.ticket.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::GenerationTicketAbsent,
             )));
         }

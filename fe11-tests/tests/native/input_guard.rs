@@ -58,7 +58,7 @@ impl Case {
 
 fn refusal<T>(result: Result<T>, expected: RejectionReason) -> std::result::Result<(), Failure> {
     match result {
-        Err(Error::Rejected(reason)) if reason == expected => Ok(()),
+        Err(Error::Rejected(reason, _)) if reason == expected => Ok(()),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::Oracle("input_guard_expected_refusal")),
     }

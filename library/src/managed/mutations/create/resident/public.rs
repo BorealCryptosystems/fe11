@@ -73,7 +73,7 @@ pub(crate) fn create_public_with_publication<T>(
                 }
                 None => None,
                 _ => {
-                    return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::PublicDerPublicationPairing,
                     )))
                 }
@@ -113,7 +113,7 @@ pub(crate) fn create_public_prepared<T>(
     let fixed = Initial::fixed_bytes()?
         .checked_add(ObjectCreation::public_frame_bytes())
         .and_then(|bytes| bytes.checked_add(crate::error::PreparedCompletion::allocation_bytes()))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::PublicCreationStorageSize,
         )))?;
     let observations =
@@ -129,7 +129,7 @@ pub(crate) fn create_public_prepared<T>(
         .and_then(|bytes| bytes.checked_add(observations))
         .and_then(|bytes| bytes.checked_add(evidence_bytes))
         .and_then(|bytes| bytes.checked_add(publication_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
             crate::ObjectCreationRejection::PublicCreationStorageSize,
         )))?;
     let (((diagnostic, call, observations, registry, permit, prepaid), reservation), access) =
@@ -140,7 +140,7 @@ pub(crate) fn create_public_prepared<T>(
             progress,
             |overhead, current| loop {
                 context(session, Some(epoch), epoch)?;
-                let admitted = required.checked_add(overhead).ok_or(Error::Rejected(
+                let admitted = required.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -148,7 +148,7 @@ pub(crate) fn create_public_prepared<T>(
                 let group = references.managed_with_observation_storage(1, admitted, || {
                     context(session, Some(epoch), epoch)?;
                     if !current()? {
-                        return Err(Error::Busy(crate::BusyReason::ObjectCreation(
+                        return Err(Error::busy(crate::BusyReason::ObjectCreation(
                             crate::ObjectCreationBusy::PublicImportCreationPlanChanged,
                         )));
                     }
@@ -156,9 +156,12 @@ pub(crate) fn create_public_prepared<T>(
                 });
                 let (permit, mut prepaid) = match group {
                     Ok(group) => group,
-                    Err(Error::Busy(crate::BusyReason::ObjectCreation(
-                        crate::ObjectCreationBusy::PublicImportCreationPlanChanged,
-                    ))) => return Ok(None),
+                    Err(Error::Busy(
+                        crate::BusyReason::ObjectCreation(
+                            crate::ObjectCreationBusy::PublicImportCreationPlanChanged,
+                        ),
+                        _,
+                    )) => return Ok(None),
                     Err(error) => return Err(error),
                 };
                 let template = crate::attributes::OwnedTemplateStorage::allocate(template()?)?;
@@ -182,10 +185,10 @@ pub(crate) fn create_public_prepared<T>(
                     .checked_add(template.allocated_bytes()?)
                     .and_then(|bytes| bytes.checked_add(observation_bytes))
                     .and_then(|bytes| bytes.checked_add(public_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectCreation(
                         crate::ObjectCreationRejection::PublicCreationStorageSize,
                     )))?;
-                let actual = actual.checked_add(overhead).ok_or(Error::Rejected(
+                let actual = actual.checked_add(overhead).ok_or(Error::rejected(
                     crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                     ),
@@ -193,7 +196,7 @@ pub(crate) fn create_public_prepared<T>(
                 if actual > admitted {
                     drop((template, observations, public));
                     drop((prepaid, permit));
-                    required = actual.checked_sub(overhead).ok_or(Error::Rejected(
+                    required = actual.checked_sub(overhead).ok_or(Error::rejected(
                         crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::DestinationAggregateAccounting,
                         ),
@@ -213,7 +216,7 @@ pub(crate) fn create_public_prepared<T>(
                         match (public, publication.as_ref()) {
                             (Some(storage), Some(plan)) => Some(plan.bind(storage, &mut prepaid)?),
                             (None, None) => None,
-                            _ => return Err(Error::Rejected(crate::RejectionReason::KeyEncoding(
+                            _ => return Err(Error::rejected(crate::RejectionReason::KeyEncoding(
                                 crate::KeyEncodingRejection::PublicPublicationPreparationPairing,
                             ))),
                         };
@@ -265,7 +268,7 @@ pub(crate) fn create_public_prepared<T>(
                 publication,
             } = evidence
             else {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectCreation(
+                return Err(Error::rejected(crate::RejectionReason::ObjectCreation(
                     crate::ObjectCreationRejection::PublicImportMechanismReportAbsent,
                 )));
             };

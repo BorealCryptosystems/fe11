@@ -4,7 +4,6 @@ use super::*;
 use crate::{managed, Error, Result, Session};
 use fe11_sys::*;
 
-
 pub(super) fn templates_as<T: crate::attributes::TemplateSink>(
     spec: &KemKeySpec,
     protection: crate::CurrentKeyProtection,
@@ -55,8 +54,9 @@ impl Session {
         mechanisms: crate::MechanismObservationPlan,
         admission: crate::ObjectAdmission,
     ) -> Result<(KemDecapsulationKey, crate::ObjectObservationReport)> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let crate::PqcPrivateKeyAlgorithm::MlKem(parameter_set) = key.algorithm() else {
-            return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+            return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                 crate::KeyEncapsulationRejection::MlKemImportedKeyFamily,
             )));
         };
@@ -67,13 +67,13 @@ impl Session {
             &admission,
             &mechanisms,
             |state| {
-                let functions = state.native.kem.ok_or(Error::Rejected(
+                let functions = state.native.kem.ok_or(Error::rejected(
                     crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::MlKemRequiresSelected32Interface,
                     ),
                 ))?;
                 if functions.decapsulate.is_none() {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::CDecapsulateKeyUnavailable,
                     )));
                 }
@@ -84,6 +84,7 @@ impl Session {
                 let managed = key.admitted_alias(self, state)?;
                 Ok((
                     KemDecapsulationKey {
+                        evidence: crate::KeyEvidence::imported(true, true, false),
                         managed,
                         parameter_set,
                         allowed,
@@ -103,16 +104,17 @@ impl Session {
     pub fn find_kem_key_pair(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<KemKeyPair> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::kem::KemOwnerPlan::selected(
             id,
-            expected_spki,
+            parameter_spki,
             public_policy,
             private_policy,
             public_admission,
@@ -134,6 +136,7 @@ impl Session {
         protection: crate::CurrentKeyProtection,
         public_visibility: crate::ObjectVisibility,
     ) -> Result<crate::CreatedObjects<KemKeyPair>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::advanced::PollDiagnostics::default();
         let prepared = crate::crypto::kem::KemOwnerPlan::generating(
             spec,
@@ -154,6 +157,7 @@ impl Session {
         policy: crate::MechanismAttributes<'_>,
         options: crate::PublicKeyImportOptions,
     ) -> Result<crate::CreatedObjects<KemEncapsulationKey>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         policy.validate()?;
         let epoch = self.snapshot.authentication_stamp();
@@ -161,7 +165,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_CreateObject.ok_or(Error::Rejected(
+                state.native.table.C_CreateObject.ok_or(Error::rejected(
                     crate::RejectionReason::PublicVerification(
                         crate::PublicVerificationRejection::CCreateObjectUnavailable,
                     ),
@@ -209,11 +213,12 @@ impl Session {
                     credit: _credit,
                 }) = publication
                 else {
-                    return Err(Error::Rejected(crate::RejectionReason::KeyEncapsulation(
+                    return Err(Error::rejected(crate::RejectionReason::KeyEncapsulation(
                         crate::KeyEncapsulationRejection::KemPublicPublicationPairing,
                     )));
                 };
                 Ok(KemEncapsulationKey {
+                    evidence: crate::KeyEvidence::imported(true, false, false),
                     managed,
                     // This is the caller's key, copied during preparation. Native
                     // readback observes class/type/parameter and selected attributes;
@@ -225,7 +230,6 @@ impl Session {
         )
     }
 }
-
 
 // The same borrowed recipe measures and materializes native inputs. No native
 // access or allocation is needed when T is TemplateSize.
@@ -257,5 +261,3 @@ fn import_template<T: crate::attributes::TemplateSink>(
     policy.apply_borrowed(&mut template)?;
     Ok(template)
 }
-
-

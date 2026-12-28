@@ -19,7 +19,7 @@ impl<'a> RecoverySection<'a> {
     ) -> Result<Self> {
         let (kind, mut reader) = super::decode_with(bytes, limits, observer)?;
         if kind != Kind::GcmRecovery {
-            return Err(Error::Rejected(crate::RejectionReason::RecoveryRecord(
+            return Err(Error::rejected(crate::RejectionReason::RecoveryRecord(
                 crate::RecoveryRecordRejection::RecoveryRecordKind,
             )));
         }
@@ -50,5 +50,3 @@ impl<'a> RecoverySection<'a> {
         })
     }
 }
-
-

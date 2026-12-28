@@ -54,7 +54,7 @@ impl BatchStorage {
     pub(super) fn allocate(count: usize) -> Result<Self> {
         let mut entries = Vec::new();
         entries.try_reserve_exact(count).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::AttributeValues(
+            Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeMetadataAllocation,
             ))
         })?;
@@ -77,7 +77,7 @@ impl FlatAttributeBatch {
     pub(super) fn metadata_bytes(count: usize) -> Result<usize> {
         count
             .checked_mul(std::mem::size_of::<Option<FlatAttributeObservation>>())
-            .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+            .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeResultMetadataAccounting,
             )))
     }
@@ -102,7 +102,7 @@ impl FlatAttributeBatch {
 
     pub(super) fn finish(mut self, calls: AttributeBatchCalls) -> Result<Self> {
         if self.entries.iter().any(Option::is_none) {
-            return Err(Error::Rejected(crate::RejectionReason::AttributeValues(
+            return Err(Error::rejected(crate::RejectionReason::AttributeValues(
                 crate::AttributeValuesRejection::AttributeBatchHasUnfinishedResults,
             )));
         }
@@ -168,7 +168,7 @@ impl IntoIterator for FlatAttributeBatch {
 /// The final owner must likewise declare its Vec field before its Credit field.
 pub(super) fn reserve_entries<T>(budget: &Arc<Budget>, count: usize) -> Result<(Vec<T>, Credit)> {
     let width = std::mem::size_of::<T>();
-    let bytes = count.checked_mul(width).ok_or(Error::Rejected(
+    let bytes = count.checked_mul(width).ok_or(Error::rejected(
         crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataSize,
         ),
@@ -176,15 +176,21 @@ pub(super) fn reserve_entries<T>(budget: &Arc<Budget>, count: usize) -> Result<(
     let mut credit = budget.reserve(bytes)?;
     let mut entries = Vec::new();
     entries.try_reserve_exact(count).map_err(|_| {
-        Error::Rejected(crate::RejectionReason::AttributeValues(
+        Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataAllocation,
         ))
     })?;
     let additional = (entries.capacity() - count)
         .checked_mul(width)
-        .ok_or(Error::Rejected(crate::RejectionReason::AttributeValues(
+        .ok_or(Error::rejected(crate::RejectionReason::AttributeValues(
             crate::AttributeValuesRejection::AttributeMetadataCapacity,
         )))?;
     credit.cover_allocated(additional)?;
     Ok((entries, credit))
 }
+
+crate::owners::identify_by!(FlatAttributeBatch, _credit);
+
+crate::owners::identify_by!(FlatAttributeIntoIter, _credit);
+
+crate::owners::delivers!(FlatAttributeBatch, _credit);

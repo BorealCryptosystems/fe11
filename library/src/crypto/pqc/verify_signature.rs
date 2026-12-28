@@ -67,7 +67,7 @@ impl<'a> Input<'a> {
         match self {
             Self::Single(message) => Ok(Prepared::Single {
                 message,
-                verify: functions.single.ok_or(Error::Rejected(
+                verify: functions.single.ok_or(Error::rejected(
                     crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::CVerifySignatureUnavailable,
                     ),
@@ -75,12 +75,12 @@ impl<'a> Input<'a> {
             }),
             Self::Multipart(parts) => Ok(Prepared::Multipart {
                 parts,
-                update: functions.update.ok_or(Error::Rejected(
+                update: functions.update.ok_or(Error::rejected(
                     crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::CVerifySignatureUpdateUnavailable,
                     ),
                 ))?,
-                finish: functions.finish.ok_or(Error::Rejected(
+                finish: functions.finish.ok_or(Error::rejected(
                     crate::RejectionReason::PostQuantumKeys(
                         crate::PostQuantumKeysRejection::CVerifySignatureFinalUnavailable,
                     ),
@@ -105,6 +105,7 @@ impl Session {
         signature: &PqcSignature,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         self.verify_pqc_signature_input(
@@ -132,6 +133,7 @@ impl Session {
         signature: &PqcSignature,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<Verification> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits = crate::ResourceOverrides::input(resources, self.input_defaults());
         let mut diagnostic = None;
         self.verify_pqc_signature_input(
@@ -155,7 +157,7 @@ impl Session {
     ) -> Result<Verification> {
         input.validate(parameters, limits, self.inner.crypto_options.limits)?;
         if signature.algorithm() != key.algorithm {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcSignatureAlgorithmMismatch,
             )));
         }
@@ -196,7 +198,7 @@ impl Session {
         let init =
             functions
                 .init
-                .ok_or(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                .ok_or(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::CVerifySignatureInitUnavailable,
                 )))?;
         let prepared = input.prepare(functions)?;
@@ -232,7 +234,7 @@ impl Session {
                         if !call.unchanged(key.algorithm, parameters, &[])
                             || call.signature.as_slice() != signature.as_bytes()
                         {
-                            Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                            Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                 crate::PostQuantumKeysRejection::PqcVerifysignatureInputChanged,
                             )))
                         } else {
@@ -282,7 +284,7 @@ impl Session {
             || {
                 if !call.unchanged(key.algorithm, parameters, part)
                             || call.signature.as_slice() != signature.as_bytes() {
-                    Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                    Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                     crate::PostQuantumKeysRejection::PqcVerifysignatureInputChanged,
                                 )))
                 } else {
@@ -313,7 +315,7 @@ impl Session {
                         if !call.unchanged(key.algorithm, parameters, last)
                             || call.signature.as_slice() != signature.as_bytes()
                         {
-                            Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                            Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                 crate::PostQuantumKeysRejection::PqcVerifysignatureInputChanged,
                             )))
                         } else {
@@ -324,7 +326,7 @@ impl Session {
                 .check(false);
             if !sequence.termination_known() {
                 result?;
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcVerifysignatureCompletionUnproven,
                 )));
             }

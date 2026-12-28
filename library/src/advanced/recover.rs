@@ -40,7 +40,7 @@ impl RecoverMechanism {
             Self::Parameterless(value) => value,
         };
         value.try_into().map_err(|_| {
-            Error::Rejected(crate::RejectionReason::OperationRecovery(
+            Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryMechanismWidth,
             ))
         })
@@ -176,7 +176,7 @@ impl PreparedRecover {
             RecoverOutputPlan::LengthOnly => 0,
         };
         if capacity > maximum_output {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryOutputCeiling,
             )));
         }
@@ -186,7 +186,7 @@ impl PreparedRecover {
             .checked_mul(2)
             .and_then(|n| n.checked_add(capacity))
             .and_then(|n| n.checked_add(Self::metadata_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            .ok_or(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryFrameAccountingOverflow,
             )))
     }
@@ -269,18 +269,18 @@ impl RecoverOperation {
     }
     pub(super) fn output_preparation(&self, capacity: usize) -> Result<RecoveryBufferRequest> {
         let Stage::Waiting(request) = self.stage else {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryIsNotWaitingForStorage,
             )));
         };
         if capacity > self.maximum_output {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryOutputCeiling,
             )));
         }
         bounds::ck_length(capacity)?;
         if self.pending() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
                 ),
@@ -295,7 +295,7 @@ impl RecoverOperation {
     ) -> Result<Option<Buffer>> {
         self.output_preparation(capacity)?;
         if output.as_slice().len() != capacity {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryOutputCeiling,
             )));
         }
@@ -308,11 +308,11 @@ impl RecoverOperation {
         // Completed owned output remains evidence of that call, even if
         // the key or context was withdrawn before local publication.
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+            return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryResultIncomplete,
             )));
         }
-        let output = RecoveryOutput(self.output.take().ok_or(Error::Rejected(
+        let output = RecoveryOutput(self.output.take().ok_or(Error::rejected(
             crate::RejectionReason::OperationRecovery(
                 crate::OperationRecoveryRejection::RecoveryResultAlreadyPublished,
             ),
@@ -329,7 +329,7 @@ impl RecoverOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.pending() {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::AsynchronousExecution(
                     crate::AsynchronousExecutionRejection::SignatureRecoveryAsynchronousModeUnavailable,
                 ),
@@ -398,14 +398,14 @@ impl RecoverOperation {
                     || self.mechanism.ulParameterLen != 0
                     || self.input.as_slice() != self.expected.as_slice()
                 {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                    return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                         crate::OperationRecoveryRejection::RecoveryNativeInputIdentity,
                     )));
                 }
                 if let Stage::Output(RecoverOutputPlan::Buffer { capacity }) = stage {
                     if rv == CKR_OK {
                         bounds::final_length(*self.length, capacity).map_err(|_| {
-                            Error::Rejected(crate::RejectionReason::OperationRecovery(
+                            Error::rejected(crate::RejectionReason::OperationRecovery(
                                 crate::OperationRecoveryRejection::RecoveryOutputCapacity,
                             ))
                         })?;
@@ -453,7 +453,7 @@ impl RecoverOperation {
             if completion == Completion::Uncertain {
                 entry.poisoned.store(true, Ordering::Release);
                 self.stage = Stage::Failed;
-                return result.check(true).and(Err(Error::Rejected(
+                return result.check(true).and(Err(Error::rejected(
                     crate::RejectionReason::OperationRecovery(
                         crate::OperationRecoveryRejection::RecoveryOutcomeUncertain,
                     ),
@@ -475,7 +475,7 @@ impl RecoverOperation {
                         Ok(required) => required,
                         Err(_) => {
                             self.stage = Stage::Failed;
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::OperationRecovery(
                                     crate::OperationRecoveryRejection::RecoveryReportedLengthWidth,
                                 ),
@@ -502,7 +502,7 @@ impl RecoverOperation {
                         self.activity = NativeActivity::Active;
                         self.stage = Stage::Failed;
                         s.native.mark_uncertain();
-                        return Err(Error::Rejected(crate::RejectionReason::OperationRecovery(
+                        return Err(Error::rejected(crate::RejectionReason::OperationRecovery(
                             crate::OperationRecoveryRejection::RecoveryOutputCapacity,
                         )));
                     }
@@ -525,3 +525,7 @@ impl RecoverOperation {
 }
 
 mod resolved_call;
+
+crate::owners::identify_by!(RecoveryOutput, 0);
+
+crate::owners::delivers!(RecoveryOutput, 0);

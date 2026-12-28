@@ -16,7 +16,7 @@ impl Session {
             Ok(state) => state,
             // Only contention is optional. A permanent capacity/configuration
             // failure must propagate through the ordinary error branch.
-            Err(Error::Busy(_)) => return Ok(None),
+            Err(Error::Busy(_, _)) => return Ok(None),
             Err(error) => return Err(error),
         };
         Inner::validate(&state)?;
@@ -44,6 +44,7 @@ impl Session {
     /// borrowed Session and performs no C_CloseSession. Native failures retain
     /// credits and are never retried by Drop or reap.
     pub fn close(&self) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = None;
         close_entry(
             &self.inner,
@@ -72,7 +73,7 @@ pub(crate) fn reap_entries(
         match close_entry(inner, &entry, admission, diagnostics) {
             Ok(()) => closed += 1,
             // Do not hide a permanent ResourceLimitExceeded as deferred work.
-            Err(Error::Busy(_)) => {}
+            Err(Error::Busy(_, _)) => {}
             Err(error) => return Err(error),
         }
     }
@@ -132,27 +133,27 @@ pub(crate) fn close_entry(
             Some(ClosePhase::Returned { .. })
         )
     {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::NativeSessionHandleRetired,
         )));
     }
     if entry.snapshot.domain.has_pending_token_call() {
-        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
             crate::ModuleLifecycleBusy::NativeTokenCallPending,
         )));
     }
     if entry.recovery.has_pending_call() {
-        return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+        return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
             crate::ModuleLifecycleBusy::NativeSessionCallPending,
         )));
     }
     if entry.closed.load(Ordering::Acquire) && control.is_none() {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionClosed,
         )));
     }
     if entry.close_attempted.load(Ordering::Acquire) && control.is_none() {
-        return Err(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        return Err(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionCloseAlreadyAttempted,
         )));
     }
@@ -161,7 +162,7 @@ pub(crate) fn close_entry(
 
     let diagnostic = diagnostics
         .as_mut()
-        .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+        .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
             crate::SessionLifecycleRejection::SessionLifecycleDiagnosticAbsent,
         )))?
         .completion("C_CloseSession")?;
@@ -234,7 +235,7 @@ pub(crate) fn close_entry(
                 .native
                 .asynchronous
                 .and_then(|functions| functions.complete)
-                .ok_or(Error::Rejected(crate::RejectionReason::SessionLifecycle(
+                .ok_or(Error::rejected(crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CAsyncCompleteUnavailable,
                 )))?;
             s.native.record("C_AsyncComplete")?;
@@ -250,7 +251,7 @@ pub(crate) fn close_entry(
             // A Rust unwind is not proof of a native return. No second close or
             // speculative observation is admitted from this state.
             s.native.mark_uncertain();
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionCloseCompletionUnproven,
             )));
         }
@@ -424,6 +425,7 @@ impl Drop for Session {
         {
             return;
         }
+        let _origin = crate::owners::enter(self.owner_origin());
         // Drop performs only immediate local acquisition. This says nothing
         // about the duration of C_CloseSession if native dispatch is admitted.
         let mut diagnostics = None;
@@ -439,6 +441,7 @@ impl Drop for Session {
             // The ledger already owns this entry and its snapshot/possession.
             // No native wait, retry or credit release is hidden in this transfer.
             self.entry.deferred_close.store(true, Ordering::Release);
+            self.entry.credit.note_deferred();
         }
     }
 }

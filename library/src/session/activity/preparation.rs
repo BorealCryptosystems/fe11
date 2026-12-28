@@ -48,7 +48,7 @@ fn prepare_possession<'a, R, T, const N: usize>(
         });
         match attempt {
             Ok(access) => return Ok((candidate, access)),
-            Err(error @ Error::Busy(_)) => {
+            Err(error @ Error::Busy(_, _)) => {
                 // Every partial guard/permission has already left the failed
                 // attempt. Free the copied graph before waiting on availability.
                 drop(candidate);

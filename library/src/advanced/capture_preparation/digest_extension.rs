@@ -22,13 +22,13 @@ pub(super) fn prepare<'a>(
         let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
         let operation = held.lock().map_err(|_| Error::Poisoned)?;
         if operation.id != ticket.id {
-            return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+            return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                 crate::OperationOwnershipRejection::StaleOperationTicket,
             )));
         }
         Continuation::check_capture(&operation, &session.entry)?;
         if operation.capture_owner().is_some() {
-            return Err(Error::Busy(crate::BusyReason::CheckpointCapture(
+            return Err(Error::busy(crate::BusyReason::CheckpointCapture(
                 crate::CheckpointCaptureBusy::StateCaptureActive,
             )));
         }
@@ -53,7 +53,7 @@ pub(super) fn prepare<'a>(
             .checked_add(validation_bytes)
             .and_then(|n| n.checked_add(CaptureOwner::allocation_bytes()))
             .and_then(|n| n.checked_add(StateIo::allocation_bytes()))
-            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                 crate::CheckpointCaptureRejection::DigestExtensionCaptureAccounting,
             )))?;
         let mut waiter =
@@ -95,13 +95,13 @@ pub(super) fn prepare<'a>(
                     .unwrap_or(0);
                 let extra = overhead
                     .checked_add(validation_actual.saturating_sub(validation_bytes))
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestExtensionCaptureCapacity,
                     )))?;
                 if shape
                     .allocation_bytes()?
                     .checked_add(extra)
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestExtensionCaptureCapacity,
                     )))?
                     > frame_bytes
@@ -120,7 +120,7 @@ pub(super) fn prepare<'a>(
                 let held = access.operations.get_ticket(ticket.uid, ticket.id)?;
                 let operation = held.lock().map_err(|_| Error::Poisoned)?;
                 if operation.id != ticket.id {
-                    return Err(Error::Rejected(crate::RejectionReason::OperationOwnership(
+                    return Err(Error::rejected(crate::RejectionReason::OperationOwnership(
                         crate::OperationOwnershipRejection::StaleOperationTicket,
                     )));
                 }
@@ -131,12 +131,12 @@ pub(super) fn prepare<'a>(
                 }
                 Continuation::check_capture(&operation, &session.entry)?;
                 if operation.capture_owner().is_some() {
-                    return Err(Error::Busy(crate::BusyReason::CheckpointCapture(
+                    return Err(Error::busy(crate::BusyReason::CheckpointCapture(
                         crate::CheckpointCaptureBusy::StateCaptureActive,
                     )));
                 }
                 let OperationBody::Digest(source) = &operation.body else {
-                    return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestExtensionCaptureOwnerChanged,
                     )));
                 };
@@ -144,7 +144,7 @@ pub(super) fn prepare<'a>(
                 match (&mut validation, &operation.validation) {
                     (Some(target), Some(original)) => target.copy_snapshot_from(original)?,
                     (None, None) => {}
-                    _ => return Err(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    _ => return Err(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestExtensionValidationShapeChanged,
                     ))),
                 }
@@ -156,7 +156,7 @@ pub(super) fn prepare<'a>(
                 let frame_admitted = frame_bytes
                     .checked_add(validation_bytes)
                     .and_then(|n| n.checked_sub(validation_actual))
-                    .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                    .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                         crate::CheckpointCaptureRejection::DigestExtensionCaptureAccounting,
                     )))?;
                 let frame = match packet.materialize(&mut credit, frame_admitted)? {
@@ -164,7 +164,7 @@ pub(super) fn prepare<'a>(
                     Materialized::Retry(actual) => {
                         allocation_floor = actual
                             .checked_add(validation_actual.saturating_sub(validation_bytes))
-                            .ok_or(Error::Rejected(crate::RejectionReason::CheckpointCapture(
+                            .ok_or(Error::rejected(crate::RejectionReason::CheckpointCapture(
                                 crate::CheckpointCaptureRejection::DigestExtensionCaptureAccounting,
                             )))?;
                         waiter.succeed()?;

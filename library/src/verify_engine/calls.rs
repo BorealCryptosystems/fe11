@@ -9,26 +9,26 @@ pub(super) fn check_status(status: u32) -> Result<()> {
     match status {
         api::status::OK => Ok(()),
         api::status::INVALID_REQUEST => {
-            Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineInvalidRequest,
             )))
         }
         api::status::UNAVAILABLE => {
-            Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineCapabilityUnavailable,
             )))
         }
         api::status::ENGINE_FAILURE => {
-            Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineOperationFailed,
             )))
         }
         api::status::ALLOCATION_FAILURE => {
-            Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineAllocationFailed,
             )))
         }
-        _ => Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+        _ => Err(Error::rejected(crate::RejectionReason::VerificationEngine(
             crate::VerificationEngineRejection::VerificationEngineUnknownStatus,
         ))),
     }
@@ -56,7 +56,7 @@ impl Output<'_> {
             || expected_length > isize::MAX as usize
             || (expected_length != 0 && self.bytes.bytes.pointer.is_null())
         {
-            return Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            return Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineOutputShape,
             )));
         }
@@ -91,7 +91,7 @@ impl VerifyEngine {
     /// The request's pointer fields must remain immutable/readable until return.
     /// Construction of those descriptors stays inside typed verifier adapters.
     pub(crate) unsafe fn probe(&self, request: &api::VerificationRequest) -> Result<()> {
-        let function = self.lease.image.table.probe.ok_or(Error::Rejected(
+        let function = self.lease.image.table.probe.ok_or(Error::rejected(
             crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineProbeUnavailable,
             ),
@@ -108,12 +108,13 @@ impl VerifyEngine {
         message: &[u8],
         signature: &[u8],
     ) -> Result<bool> {
-        let function = self.lease.image.table.verify.ok_or(Error::Rejected(
+        let function = self.lease.image.table.verify.ok_or(Error::rejected(
             crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineVerificationUnavailable,
             ),
         ))?;
-        let mut verified = 0;
+        // A missing response is an engine error, not a negative signature verdict.
+        let mut verified = u32::MAX;
         // SAFETY: all data are borrowed through a synchronous call, the aligned
         // output is disjoint, and the component retains none of these pointers.
         check_status(unsafe {
@@ -128,7 +129,7 @@ impl VerifyEngine {
         match verified {
             0 => Ok(false),
             1 => Ok(true),
-            _ => Err(Error::Rejected(crate::RejectionReason::VerificationEngine(
+            _ => Err(Error::rejected(crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineVerificationResult,
             ))),
         }
@@ -153,12 +154,12 @@ impl VerifyEngine {
         message: &[u8],
     ) -> Result<Output<'_>> {
         let image = &self.lease.image;
-        let function = image.table.digest.ok_or(Error::Rejected(
+        let function = image.table.digest.ok_or(Error::rejected(
             crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineDigestUnavailable,
             ),
         ))?;
-        let release = image.table.release.ok_or(Error::Rejected(
+        let release = image.table.release.ok_or(Error::rejected(
             crate::RejectionReason::VerificationEngine(
                 crate::VerificationEngineRejection::VerificationEngineReleaseUnavailable,
             ),

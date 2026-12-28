@@ -53,7 +53,7 @@ impl<const N: usize> KeyReaders<N> {
                 None => session.try_advanced_access_progress(progress),
             }) {
                 Ok((access, readers)) => return Ok((candidate, access, readers)),
-                Err(error @ Error::Busy(_)) => {
+                Err(error @ Error::Busy(_, _)) => {
                     drop(candidate);
                     if matches!(resources, crate::ResourceAdmission::Immediate)
                         && matches!(session_policy, crate::ResourceAdmission::Immediate)
@@ -92,7 +92,7 @@ impl<const N: usize> KeyReaders<N> {
         authentication: u64,
         cause: Error,
     ) -> Result<()> {
-        if !matches!(cause, Error::Busy(_))
+        if !matches!(cause, Error::Busy(_, _))
             || (matches!(
                 crate::admission_wait::current(),
                 crate::ResourceAdmission::Immediate
@@ -143,7 +143,7 @@ impl<const N: usize> KeyReaders<N> {
                 || session.entry.slot != identity.slot
                 || session.snapshot.generation != identity.generation
             {
-                return Err(Error::Rejected(crate::RejectionReason::OperationKeys(
+                return Err(Error::rejected(crate::RejectionReason::OperationKeys(
                     crate::OperationKeysRejection::ForeignOrStaleMessageKey,
                 )));
             }

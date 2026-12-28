@@ -154,7 +154,7 @@ impl CipherStorage {
         let total = parts
             .iter()
             .try_fold(0usize, |n, part| n.checked_add(part.len()))
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherInputLengthOverflow,
             )))?;
         Self::for_shape(
@@ -183,14 +183,14 @@ impl CipherStorage {
             && !plain_parameters::block_cipher(mechanism)
             && !parameters::is_aead(mechanism)
         {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::StandaloneNativeCipherParametersRequired,
             )));
         }
         if matches!(selection, Selection::Extension(_))
             && matches!(plan, CipherOutputPlan::MechanismBound)
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::ExtensionCipherRequiresAnExplicitBufferOrLengthQuery),
             ));
         }
@@ -237,7 +237,7 @@ impl CipherStorage {
                     0
                 })
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherFrameAccountingOverflow,
             )))?;
         // Reserve the complete known graph once: waiting for a second grant
@@ -252,7 +252,7 @@ impl CipherStorage {
             .and_then(|n| {
                 n.checked_add(continuation::InputLayout::allocation_bytes(fragments).ok()?)
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherFrameAccountingOverflow,
             )))?;
         Ok(Self {
@@ -387,12 +387,12 @@ impl CipherOperation {
         // Completed owned output remains evidence of that call, even if
         // the key or context was withdrawn before local publication.
         if !self.complete() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherResultIncomplete,
             )));
         }
 
-        let output = self.frame.output.take().ok_or(Error::Rejected(
+        let output = self.frame.output.take().ok_or(Error::rejected(
             crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::CipherResultAlreadyPublished,
             ),
@@ -408,7 +408,7 @@ impl CipherOperation {
         remaining: &mut usize,
     ) -> Result<()> {
         if self.pending() {
-            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                 crate::CipherContinuationRejection::NativeCipherAsynchronousModeUnavailable,
             )));
         }
@@ -438,11 +438,11 @@ impl CipherOperation {
                 _ => self.frame.unchanged(),
             };
             if !input_unchanged {
-                return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherInputChangedBeforeDispatch,
                 )));
             }
-            let output = self.frame.output.as_mut().ok_or(Error::Rejected(
+            let output = self.frame.output.as_mut().ok_or(Error::rejected(
                 crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherOutputAbsent,
                 ),
@@ -450,7 +450,7 @@ impl CipherOperation {
             let available = output
                 .capacity()
                 .checked_sub(self.used)
-                .ok_or(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                .ok_or(Error::rejected(crate::RejectionReason::CipherContinuation(
                     crate::CipherContinuationRejection::CipherOutputOffset,
                 )))?;
             *self.frame.length = if query {
@@ -531,13 +531,13 @@ impl CipherOperation {
                     _ => self.frame.unchanged(),
                 };
                 if self.frame.parameters.validate_after_call().is_err() || !unchanged {
-                    return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    return Err(Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherNativeInputIdentity,
                     )));
                 }
                 if rv == CKR_OK && !query && !matches!(stage, Stage::Init(_)) {
                     bounds::final_length(*self.frame.length, available).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::CipherContinuation(
+                        Error::rejected(crate::RejectionReason::CipherContinuation(
                             crate::CipherContinuationRejection::CipherNativeOutputLength,
                         ))
                     })?;
@@ -587,7 +587,7 @@ impl CipherOperation {
             if completion == Completion::Uncertain {
                 self.stage = Stage::Failed;
                 entry.poisoned.store(true, Ordering::Release);
-                return result.check(true).and(Err(Error::Rejected(
+                return result.check(true).and(Err(Error::rejected(
                     crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherOutcomeUncertain,
                     ),
@@ -599,7 +599,7 @@ impl CipherOperation {
                 // Neither return consumes this input nor establishes termination.
                 // Preserve the native size exactly; allocation is a caller choice.
                 let required = usize::try_from(*self.frame.length).map_err(|_| {
-                    Error::Rejected(crate::RejectionReason::CipherContinuation(
+                    Error::rejected(crate::RejectionReason::CipherContinuation(
                         crate::CipherContinuationRejection::CipherRequiredLengthWidth,
                     ))
                 })?;
@@ -644,7 +644,7 @@ impl CipherOperation {
                             self.stage = Stage::Failed;
                             self.activity = NativeActivity::Active;
                             s.native.mark_uncertain();
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::CipherContinuation(
                                     crate::CipherContinuationRejection::CipherNativeOutputLength,
                                 ),
@@ -668,7 +668,7 @@ impl CipherOperation {
                             != Some(expected)
                         {
                             self.stage = Stage::Failed;
-                            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CkmNullChangedTheCurrentInput)));
+                            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CkmNullChangedTheCurrentInput)));
                         }
                     }
                     self.used += produced; // produced <= capacity - previous used.
@@ -678,7 +678,7 @@ impl CipherOperation {
                     }
                     if let Stage::Update { index, .. } = stage {
                         if index != 0 {
-                            return Err(Error::Rejected(
+                            return Err(Error::rejected(
                                 crate::RejectionReason::CipherContinuation(
                                     crate::CipherContinuationRejection::CipherQueuedInputCursor,
                                 ),
@@ -702,7 +702,7 @@ impl CipherOperation {
                     } else {
                         if completion != Completion::Terminated {
                             self.stage = Stage::Failed;
-                            return Err(Error::Rejected(crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CipherTerminalCompletionUnproven)));
+                            return Err(Error::rejected(crate::RejectionReason::CipherContinuation(crate::CipherContinuationRejection::CipherTerminalCompletionUnproven)));
                         }
                         let shape = self.frame.parameters.selection().and_then(|selection| {
                             selection.terminal_lengths(
@@ -714,7 +714,7 @@ impl CipherOperation {
                         });
                         let cause = match shape {
                             Ok(true) => None,
-                            Ok(false) => Some(Error::Rejected(
+                            Ok(false) => Some(Error::rejected(
                                 crate::RejectionReason::CipherContinuation(
                                     crate::CipherContinuationRejection::CipherResultLengthOutsideMechanismContract,
                                 ),

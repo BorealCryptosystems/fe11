@@ -11,7 +11,7 @@ pub(crate) struct Child<'a> {
     pub request: Option<&'a ExtensionRequest<'a>>,
 }
 fn invalid() -> Error {
-    Error::Rejected(crate::RejectionReason::MechanismExtensions(
+    Error::rejected(crate::RejectionReason::MechanismExtensions(
         crate::MechanismExtensionsRejection::NestedMechanismGraphAccounting,
     ))
 }
@@ -190,7 +190,7 @@ pub(crate) fn compose<T>(
     children: &[Child<'_>],
     consume: impl FnOnce(Request<'_>) -> Result<T>,
 ) -> Result<T> {
-    let root = parent.root.ok_or(Error::Rejected(
+    let root = parent.root.ok_or(Error::rejected(
         crate::RejectionReason::MechanismExtensions(
             crate::MechanismExtensionsRejection::NestedMechanismParentHasNoRoot,
         ),

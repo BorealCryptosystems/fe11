@@ -216,9 +216,10 @@ impl crate::Session {
         plan: TemplateAttributeReadPlan<'_>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<TemplateAttributeTree> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
-        native::observe(self, object, attribute.into(), plan, limits)
+        (native::observe(self, object, attribute.into(), plan, limits)).map(crate::owners::deliver)
     }
 }
 impl crate::AdvancedSession {
@@ -234,7 +235,13 @@ impl crate::AdvancedSession {
         plan: TemplateAttributeReadPlan<'_>,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<TemplateAttributeTree> {
-        self.session
-            .read_template_attribute(object, attribute, plan, resources)
+        (self
+            .session
+            .read_template_attribute(object, attribute, plan, resources))
+        .map(crate::owners::deliver)
     }
 }
+
+crate::owners::identify_by!(TemplateAttributeTree, _credit);
+
+crate::owners::delivers!(TemplateAttributeTree, _credit);

@@ -8,7 +8,7 @@ use crate::{
 use std::mem::size_of;
 
 fn accounting() -> Error {
-    Error::Rejected(crate::RejectionReason::ClassicalSignatures(
+    Error::rejected(crate::RejectionReason::ClassicalSignatures(
         crate::ClassicalSignaturesRejection::ClassicalPrehashStorageAccounting,
     ))
 }

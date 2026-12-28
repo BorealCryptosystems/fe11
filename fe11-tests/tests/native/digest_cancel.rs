@@ -59,12 +59,16 @@ pub fn execute<W: Write>(
         Ok(state) => {
             let result = (|| -> std::result::Result<(), Failure> {
                 match fixture.subject()?.cancel(CancellationFlags::DIGEST) {
-                    Err(Error::Rejected(RejectionReason::SessionLifecycle(
-                        SessionLifecycleRejection::SessionClosed,
-                    ))) if state == State::Closed => (),
-                    Err(Error::Rejected(RejectionReason::Cancellation(
-                        CancellationRejection::CSessionCancelUnavailable,
-                    ))) if state != State::Closed
+                    Err(Error::Rejected(
+                        RejectionReason::SessionLifecycle(SessionLifecycleRejection::SessionClosed),
+                        _,
+                    )) if state == State::Closed => (),
+                    Err(Error::Rejected(
+                        RejectionReason::Cancellation(
+                            CancellationRejection::CSessionCancelUnavailable,
+                        ),
+                        _,
+                    )) if state != State::Closed
                         && matches!(config.interface, InterfaceSelection::Legacy240) =>
                     {
                         ()

@@ -135,7 +135,7 @@ fn check<W: Write>(
         case.partition != Partition::Family,
     )?;
     let assertion = match attempted {
-        Err(error @ Error::Rejected(reason)) if reason == case.expected => {
+        Err(error @ Error::Rejected(reason, _)) if reason == case.expected => {
             outcome::record(report, Phase::Body, &Failure::Product(error))
                 .map_err(|_| Failure::Input("report_write"))?;
             Ok(())

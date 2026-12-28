@@ -406,7 +406,7 @@ fn check(
         },
     };
     match result {
-        Err(Error::Rejected(actual)) if actual == reason => (),
+        Err(Error::Rejected(actual, _)) if actual == reason => (),
         Err(error) => return Err(error.into()),
         Ok(()) => return Err(Failure::Oracle("symmetric_guard_missing_refusal")),
     }

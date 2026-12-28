@@ -157,7 +157,7 @@ pub(super) fn check<W: Write>(
         (Expected::Exact, Ok(value)) if value == v.expected => return Ok(()),
         (Expected::LocalLength, Err(Failure::Product(error)))
             if if v.encrypt {
-                matches!(&error, Error::Rejected(RejectionReason::SymmetricParameters(actual)) if *actual == length_reason)
+                matches!(&error, Error::Rejected(RejectionReason::SymmetricParameters(actual), _) if *actual == length_reason)
             } else {
                 matches!(&error, Error::InvalidCiphertext)
             } =>

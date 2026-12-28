@@ -6,18 +6,26 @@ use fe11::*;
 fn kem_key_width_mlkem512_0() {
     let input = Vec::<u8>::new();
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem512, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_key_width_mlkem512_799() {
     let input = vec![0x00; 799];
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem512, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
@@ -35,27 +43,39 @@ fn kem_key_width_mlkem512_800() {
 fn kem_key_width_mlkem512_801() {
     let input = vec![0x00; 801];
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem512, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_cipher_width_mlkem512_0() {
     let input = Vec::<u8>::new();
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem512, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_cipher_width_mlkem512_767() {
     let input = vec![0x00; 767];
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem512, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
@@ -73,27 +93,39 @@ fn kem_cipher_width_mlkem512_768() {
 fn kem_cipher_width_mlkem512_769() {
     let input = vec![0x00; 769];
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem512, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_key_width_mlkem768_0() {
     let input = Vec::<u8>::new();
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem768, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_key_width_mlkem768_1183() {
     let input = vec![0x00; 1183];
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem768, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
@@ -111,27 +143,39 @@ fn kem_key_width_mlkem768_1184() {
 fn kem_key_width_mlkem768_1185() {
     let input = vec![0x00; 1185];
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem768, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_cipher_width_mlkem768_0() {
     let input = Vec::<u8>::new();
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem768, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_cipher_width_mlkem768_1087() {
     let input = vec![0x00; 1087];
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem768, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
@@ -149,27 +193,39 @@ fn kem_cipher_width_mlkem768_1088() {
 fn kem_cipher_width_mlkem768_1089() {
     let input = vec![0x00; 1089];
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem768, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_key_width_mlkem1024_0() {
     let input = Vec::<u8>::new();
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem1024, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_key_width_mlkem1024_1567() {
     let input = vec![0x00; 1567];
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem1024, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
@@ -187,27 +243,39 @@ fn kem_key_width_mlkem1024_1568() {
 fn kem_key_width_mlkem1024_1569() {
     let input = vec![0x00; 1569];
     let actual = KemPublicKey::from_raw(MlKemParameterSet::MlKem1024, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemPublicKeyLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemPublicKeyLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_cipher_width_mlkem1024_0() {
     let input = Vec::<u8>::new();
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem1024, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
 fn kem_cipher_width_mlkem1024_1567() {
     let input = vec![0x00; 1567];
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem1024, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }
 
 #[test]
@@ -225,7 +293,11 @@ fn kem_cipher_width_mlkem1024_1568() {
 fn kem_cipher_width_mlkem1024_1569() {
     let input = vec![0x00; 1569];
     let actual = KemCiphertext::from_bytes(MlKemParameterSet::MlKem1024, &input);
-    assert!(matches!(actual, Err(Error::Rejected(RejectionReason::KeyEncapsulation(
-        KeyEncapsulationRejection::MlKemCiphertextLength
-    )))));
+    assert!(matches!(
+        actual,
+        Err(Error::Rejected(
+            RejectionReason::KeyEncapsulation(KeyEncapsulationRejection::MlKemCiphertextLength),
+            _
+        ))
+    ));
 }

@@ -1,8 +1,8 @@
-# fe11-verify-engine 0.2.0
+# fe11-verify-engine 0.3.0
 
-Version **0.2.0**, minimum Rust **1.81**.
+Minimum supported compiler: **Rust 1.87**.
 
-Fe11's optional software component performs **public-key signature verification and hashing** using a private, statically linked OpenSSL installation. It is distributed as a separately built dynamic library (`cdylib`) and selected explicitly by the application. It is licensed under Apache-2.0, maintained by Boreal Cryptosystems and requires Rust 1.81.
+Fe11's optional software component performs **public-key signature verification and hashing** using a private, statically linked OpenSSL installation. It is distributed as a separately built dynamic library (`cdylib`) and selected explicitly by the application. It is licensed under Apache-2.0, maintained by Boreal Cryptosystems and requires Rust 1.87.
 
 ## What the engine provides
 
@@ -76,7 +76,7 @@ For verification, `OK` with verdict 1 means a valid signature; `OK` with verdict
 
 ## Build
 
-Supported targets are Linux x86_64 GNU and Windows x86_64 MSVC. Supply a private static OpenSSL 3.5+ installation within major version 3, configured with `no-shared`, `no-engine`, `no-autoload-config` and PIC on Linux. Headers, libcrypto and libssl archives must come from that installation.
+Supported targets are Linux x86_64 GNU and Windows x86_64 MSVC. Supply a private static OpenSSL 3.5.10+ installation within major version 3, configured with `no-shared`, `no-engine`, `no-autoload-config` and PIC on Linux. Headers, libcrypto and libssl archives must come from that installation.
 
 Set:
 
@@ -97,6 +97,6 @@ From the unpacked crate, use `cargo build --release`. The build script checks th
 
 ## API reference
 
-The public C contract is declared by `fe11-verify-engine-api`. Its ABI version is **2**, independently of package version 0.2.0. Discovery uses `Fe11_VerifyEngine_GetInterface`, which fills the caller's exact-size table for the requested version.
+The public C contract is declared by `fe11-verify-engine-api`. Its ABI version is **2**, independently of package version 0.3.0. Discovery uses `Fe11_VerifyEngine_GetInterface`, which fills the caller's exact-size table for the requested version.
 
 Generate this component's Rustdoc with `cargo doc -p fe11-verify-engine --no-deps` after configuring its build prerequisites. The companion ABI crate documents request structures, table fields, callbacks, status constants and pointer-lifetime requirements.

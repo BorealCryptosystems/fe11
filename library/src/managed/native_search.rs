@@ -102,7 +102,7 @@ impl CompleteSearchRetirement<'_> {
                 Ok(())
             }
             SearchRetirement::Pending => {
-                Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::NativeSearchStillPending,
                 )))
             }
@@ -153,7 +153,7 @@ impl NativeSearchOwner {
                 (matches.published, identity, &mut matches.permit)
             }
             Selection::AllPending => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchPublicationNotPrepared,
                 )))
             }
@@ -225,7 +225,7 @@ impl NativeSearchOwner {
                 };
                 Ok(PreparedSearchResult::All { matches, count })
             }
-            Selection::AllPending => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            Selection::AllPending => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchPublicationNotPrepared,
             ))),
         }
@@ -257,7 +257,7 @@ fn publish_selected(
                 Ok(()) => {
                     let owner = payload
                         .as_mut()
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                             crate::ObjectSearchRejection::NativeSearchOwnerAbsent,
                         )))?
                         .native_search_mut()?;
@@ -266,7 +266,7 @@ fn publish_selected(
                             owner
                                 .search
                                 .selected(matches.published)?
-                                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                                     crate::ObjectSearchRejection::SearchPublicationIndexAbsent,
                                 )))?;
                         NativeIdentity::publish_discovered(
@@ -289,7 +289,7 @@ fn publish_selected(
                         }
                         return payload
                             .as_mut()
-                            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                                 crate::ObjectSearchRejection::NativeSearchOwnerAbsent,
                             )))?
                             .native_search_mut()?
@@ -297,13 +297,13 @@ fn publish_selected(
                     }
                     return payload
                         .as_mut()
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                             crate::ObjectSearchRejection::NativeSearchOwnerAbsent,
                         )))?
                         .native_search_mut()?
                         .result(session, &access, permits);
                 }
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(payload);
                     drop(slot);
                     drop(access);
@@ -329,6 +329,7 @@ impl Session {
         index: usize,
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectSelection> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let search = crate::ResourceOverrides::search(resources, self.resource_defaults().search);
@@ -340,7 +341,7 @@ impl Session {
             SelectionRequest::Index(index),
         )? {
             SearchResult::Index(selected) => Ok(selected),
-            SearchResult::All(_) => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            SearchResult::All(_) => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchResultKindMismatch,
             ))),
         }
@@ -363,15 +364,17 @@ impl Session {
         template: &'a [AttributeInput<'a>],
         resources: Option<&crate::ResourceOverrides>,
     ) -> Result<NativeObjectMatches> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let limits =
             crate::ResourceOverrides::templates(resources, self.resource_defaults().templates);
         let search = crate::ResourceOverrides::search(resources, self.resource_defaults().search);
-        match find(self, template, limits, search, SelectionRequest::All)? {
+        (match find(self, template, limits, search, SelectionRequest::All)? {
             SearchResult::All(matches) => Ok(matches),
-            SearchResult::Index(_) => Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            SearchResult::Index(_) => Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::SearchResultKindMismatch,
             ))),
-        }
+        })
+        .map(crate::owners::deliver)
     }
 }
 
@@ -422,12 +425,12 @@ fn find<'a>(
         .and_then(|n| n.checked_add(crate::error::PreparedCleanupDiagnostic::allocation_bytes()))
         .and_then(|n| n.checked_add(identity_bytes))
         .and_then(|n| n.checked_add(inventory_bytes))
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::NativeSearchStorageAccounting,
         )))?;
     let mut required = NativeStorage::requested(template.prepared_allocation_bytes()?, plan)?
         .checked_add(fixed)
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
             crate::ObjectSearchRejection::NativeSearchStorageAccounting,
         )))?;
     let (mut search_cleanup, mut retirement_cleanup, coordination, first_access) = loop {
@@ -450,7 +453,7 @@ fn find<'a>(
                         Ok(true)
                     },
                 )?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchPreparationUnexpectedlyInvalidated,
                 )))?;
                 (None, credit)
@@ -463,7 +466,7 @@ fn find<'a>(
             .allocated_bytes()?
             .checked_add(storage.allocated_bytes()?)
             .and_then(|n| n.checked_add(fixed))
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchStorageAccounting,
             )))?;
         if actual > required {
@@ -490,7 +493,7 @@ fn find<'a>(
             },
             (SelectionRequest::All, None) => Selection::AllPending,
             _ => {
-                return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::SearchPreparationKindMismatch,
                 )))
             }
@@ -504,7 +507,7 @@ fn find<'a>(
         let owner_credit = credit.split(std::mem::size_of::<NativeSearchOwner>())?;
         let access = match session.try_operation_access_progress(false, progress) {
             Ok(access) => access,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop((search_cleanup, retirement_cleanup));
                 drop((
                     search,
@@ -527,7 +530,7 @@ fn find<'a>(
         // finalize or retire the earlier search.
         let protection = match inventory.publish_retained(session) {
             Ok(inventory) => inventory,
-            Err(Error::Busy(_)) => {
+            Err(Error::Busy(_, _)) => {
                 drop(access);
                 drop((search_cleanup, retirement_cleanup));
                 drop((
@@ -580,7 +583,7 @@ fn find<'a>(
         waiter.check()?;
         let held = access
             .take()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchPossessionAbsent,
             )))?;
         let slot = session
@@ -591,7 +594,7 @@ fn find<'a>(
         let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
         let owner = payload
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                 crate::ObjectSearchRejection::NativeSearchOwnerAbsent,
             )))?
             .native_search_mut()?;
@@ -618,7 +621,7 @@ fn find<'a>(
                     let resumed =
                         match session.try_operation_access_progress(false, reference.progress()) {
                             Ok(access) => access,
-                            Err(Error::Busy(_)) => {
+                            Err(Error::Busy(_, _)) => {
                                 drop(matches);
                                 drop(session.access_progress(reference.progress())?);
                                 continue;
@@ -635,14 +638,14 @@ fn find<'a>(
                     let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
                     let owner = payload
                         .as_mut()
-                        .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                        .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                             crate::ObjectSearchRejection::NativeSearchOwnerAbsent,
                         )))?
                         .native_search_mut()?;
                     if !matches!(owner.selection, Selection::AllPending)
                         || owner.search.completed_len()? != count
                     {
-                        return Err(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                        return Err(Error::rejected(crate::RejectionReason::ObjectSearch(
                             crate::ObjectSearchRejection::SearchPublicationChanged,
                         )));
                     }
@@ -670,7 +673,7 @@ fn find<'a>(
             owner
                 .search
                 .need()?
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::NativeSearchResourceNeedAbsent,
                 )))?;
         drop(payload);
@@ -686,7 +689,7 @@ fn find<'a>(
             };
             let resumed = match session.try_operation_access_progress(false, reference.progress()) {
                 Ok(access) => access,
-                Err(Error::Busy(_)) => {
+                Err(Error::Busy(_, _)) => {
                     drop(candidate);
                     drop(session.access_progress(reference.progress())?);
                     continue;
@@ -702,7 +705,7 @@ fn find<'a>(
             let mut payload = slot.owner.lock().map_err(|_| Error::Poisoned)?;
             payload
                 .as_mut()
-                .ok_or(Error::Rejected(crate::RejectionReason::ObjectSearch(
+                .ok_or(Error::rejected(crate::RejectionReason::ObjectSearch(
                     crate::ObjectSearchRejection::NativeSearchOwnerAbsent,
                 )))?
                 .native_search_mut()?
@@ -742,3 +745,7 @@ fn find<'a>(
         (Ok(value), Ok(())) => Ok(value),
     }
 }
+
+crate::owners::identify_by!(NativeObjectMatches, _credit);
+
+crate::owners::delivers!(NativeObjectMatches, _credit);

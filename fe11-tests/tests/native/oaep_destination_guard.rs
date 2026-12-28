@@ -70,9 +70,12 @@ pub fn execute<W: Write>(
             },
         );
         match result {
-            Err(Error::Rejected(RejectionReason::KeyDerivation(
-                KeyDerivationRejection::OaepRequiresASecretKeyDestination,
-            ))) => (),
+            Err(Error::Rejected(
+                RejectionReason::KeyDerivation(
+                    KeyDerivationRejection::OaepRequiresASecretKeyDestination,
+                ),
+                _,
+            )) => (),
             Err(error) => return Err(error.into()),
             Ok(created) => {
                 unexpected = Some(created.objects);

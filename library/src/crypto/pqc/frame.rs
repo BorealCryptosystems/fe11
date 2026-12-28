@@ -113,31 +113,31 @@ impl Session {
         diagnostic: &crate::error::CompletionCell,
     ) -> Result<PqcSignature> {
         if !multipart && parts.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::SinglePartPqcSignatureRequiresOneInput,
             )));
         }
         let handle = self.entry(state)?.handle;
-        let init = state.native.table.C_SignInit.ok_or(Error::Rejected(
+        let init = state.native.table.C_SignInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CSignInitUnavailable,
             ),
         ))?;
         let dispatch = if multipart {
             SignDispatch::Multipart {
-                update: state.native.table.C_SignUpdate.ok_or(Error::Rejected(
+                update: state.native.table.C_SignUpdate.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CSignUpdateUnavailable,
                     ),
                 ))?,
-                finish: state.native.table.C_SignFinal.ok_or(Error::Rejected(
+                finish: state.native.table.C_SignFinal.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CSignFinalUnavailable,
                     ),
                 ))?,
             }
         } else {
-            SignDispatch::Single(state.native.table.C_Sign.ok_or(Error::Rejected(
+            SignDispatch::Single(state.native.table.C_Sign.ok_or(Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CSignUnavailable,
                 ),
@@ -165,7 +165,7 @@ impl Session {
                     crate::native_return::protocol::SequencePhase::Initialize,
                     || {
                         if !call.buffers.unchanged(algorithm, parameters, &[]) {
-                            Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                            Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                 crate::PostQuantumKeysRejection::PqcSignatureParametersChanged,
                             )))
                         } else {
@@ -207,7 +207,7 @@ impl Session {
                             ),
                             || {
                                 if !call.buffers.unchanged(algorithm, parameters, part) {
-                                    Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                                    Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                         crate::PostQuantumKeysRejection::PqcSignatureInputChanged,
                                     )))
                                 } else {
@@ -255,7 +255,7 @@ impl Session {
                     || call.length,
                     || {
                         if !call.buffers.unchanged(algorithm, parameters, last) {
-                            Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                            Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                 crate::PostQuantumKeysRejection::PqcSignatureInputChanged,
                             )))
                         } else {
@@ -265,7 +265,7 @@ impl Session {
                                     call.buffers.signature.capacity(),
                                 )
                                 .map_err(|_| {
-                                    Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                                    Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                         crate::PostQuantumKeysRejection::PqcNativeSignatureLength,
                                     ))
                                 })?;
@@ -277,7 +277,7 @@ impl Session {
                 .check(false);
             if !sequence.termination_known() {
                 result?;
-                return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                     crate::PostQuantumKeysRejection::PqcSignatureCompletionUnproven,
                 )));
             }
@@ -317,31 +317,31 @@ impl Session {
         diagnostic: &crate::error::CompletionCell,
     ) -> Result<Verification> {
         if !multipart && parts.len() != 1 {
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::SinglePartPqcVerificationRequiresOneInput,
             )));
         }
         let handle = self.entry(state)?.handle;
-        let init = state.native.table.C_VerifyInit.ok_or(Error::Rejected(
+        let init = state.native.table.C_VerifyInit.ok_or(Error::rejected(
             crate::RejectionReason::SessionLifecycle(
                 crate::SessionLifecycleRejection::CVerifyInitUnavailable,
             ),
         ))?;
         let dispatch = if multipart {
             VerifyDispatch::Multipart {
-                update: state.native.table.C_VerifyUpdate.ok_or(Error::Rejected(
+                update: state.native.table.C_VerifyUpdate.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CVerifyUpdateUnavailable,
                     ),
                 ))?,
-                finish: state.native.table.C_VerifyFinal.ok_or(Error::Rejected(
+                finish: state.native.table.C_VerifyFinal.ok_or(Error::rejected(
                     crate::RejectionReason::ClassicalSignatures(
                         crate::ClassicalSignaturesRejection::CVerifyFinalUnavailable,
                     ),
                 ))?,
             }
         } else {
-            VerifyDispatch::Single(state.native.table.C_Verify.ok_or(Error::Rejected(
+            VerifyDispatch::Single(state.native.table.C_Verify.ok_or(Error::rejected(
                 crate::RejectionReason::SessionLifecycle(
                     crate::SessionLifecycleRejection::CVerifyUnavailable,
                 ),
@@ -369,7 +369,7 @@ impl Session {
                 crate::native_return::protocol::SequencePhase::Initialize,
                 || {
                     if !call.unchanged(algorithm, parameters, &[]) {
-                        Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                        Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                             crate::PostQuantumKeysRejection::PqcVerificationParametersChanged,
                         )))
                     } else {
@@ -397,7 +397,7 @@ impl Session {
                         ),
                         || {
                             if !call.unchanged(algorithm, parameters, part) {
-                                Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                                Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                                     crate::PostQuantumKeysRejection::PqcVerificationInputChanged,
                                 )))
                             } else {
@@ -447,7 +447,7 @@ impl Session {
                     if !call.unchanged(algorithm, parameters, last)
                         || call.signature.as_slice() != signature
                     {
-                        Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+                        Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                             crate::PostQuantumKeysRejection::PqcVerificationInputChanged,
                         )))
                     } else {
@@ -458,7 +458,7 @@ impl Session {
             .check(false);
         if !sequence.termination_known() {
             result?;
-            return Err(Error::Rejected(crate::RejectionReason::PostQuantumKeys(
+            return Err(Error::rejected(crate::RejectionReason::PostQuantumKeys(
                 crate::PostQuantumKeysRejection::PqcVerificationCompletionUnproven,
             )));
         }

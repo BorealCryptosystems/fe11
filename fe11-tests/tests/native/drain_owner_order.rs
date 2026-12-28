@@ -26,9 +26,12 @@ fn usage(module: &Module, count: usize) -> std::result::Result<(), Failure> {
 fn not_finalizable(module: &Module, drain: &ModuleDrain) -> std::result::Result<(), Failure> {
     let before = module.call_counts()?;
     match drain.close() {
-        Err(Error::Busy(BusyReason::ModuleLifecycle(
-            ModuleLifecycleBusy::UsableSessionPreventsRecoveryFinalization,
-        ))) => (),
+        Err(Error::Busy(
+            BusyReason::ModuleLifecycle(
+                ModuleLifecycleBusy::UsableSessionPreventsRecoveryFinalization,
+            ),
+            _,
+        )) => (),
         Err(error) => return Err(error.into()),
         Ok(()) => return Err(Failure::Oracle("drain_finalized_live_owner")),
     }

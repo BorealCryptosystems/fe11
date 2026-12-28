@@ -22,7 +22,7 @@ fn bytes(keys: usize, activities: usize, writers: usize) -> Result<usize> {
                 .checked_mul(std::mem::size_of::<WritePermit>())
                 .and_then(|v| n.checked_add(v))
         })
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectCleanup(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectCleanup(
             crate::ObjectCleanupRejection::CoordinationVectorStorageAccounting,
         )))
 }
@@ -45,7 +45,7 @@ impl Reservation {
     pub(super) fn allocate_retention(&self) -> Result<RetentionStorage> {
         let mut keys = Vec::new();
         keys.try_reserve_exact(self.keys.len()).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectMutation(
+            Error::rejected(crate::RejectionReason::ObjectMutation(
                 crate::ObjectMutationRejection::OperationDestinationAllocation,
             ))
         })?;
@@ -53,7 +53,7 @@ impl Reservation {
         activities
             .try_reserve_exact(self.activities.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::OperationActivityAllocation,
                 ))
             })?;
@@ -61,7 +61,7 @@ impl Reservation {
         writers
             .try_reserve_exact(self.activities.len())
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ObjectMutation(
+                Error::rejected(crate::RejectionReason::ObjectMutation(
                     crate::ObjectMutationRejection::OperationActivityAllocation,
                 ))
             })?;

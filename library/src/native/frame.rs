@@ -4,9 +4,9 @@ use crate::{allocation::native::NativeAllocation, error::check, Error, Result};
 
 mod logout;
 mod replacement;
-pub(crate) use replacement::{AcceptedInitTransfer, ClassicInit};
 use fe11_sys::{CKR_GENERAL_ERROR, CKR_PENDING, CK_RV};
 pub(crate) use logout::LogoutFrame;
+pub(crate) use replacement::{AcceptedInitTransfer, ClassicInit};
 use std::{
     cell::Cell,
     ops::{Deref, DerefMut},
@@ -58,7 +58,11 @@ impl<T, G> SessionFrame<'_, T, G> {
     /// Only an already disarmed frame can reach this consuming path. Keep its
     /// returned payload alive while releasing possession and recovery metadata.
     pub(crate) fn retire_after_access(self) -> T {
-        let Self { data, access, recovery } = self;
+        let Self {
+            data,
+            access,
+            recovery,
+        } = self;
         drop(access);
         drop(recovery);
         data.into_inner()
@@ -83,7 +87,7 @@ impl<T> CallData<T> {
     fn new(data: T) -> Result<Self> {
         let mut values = Vec::new();
         values.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeDataAllocation,
             ))
         })?;
@@ -282,13 +286,13 @@ impl<'a, T: Send + 'static, G> NativeFrame<SessionFrame<'a, T, G>> {
         let recovery = access.recovery_ticket()?;
         let mut values = Vec::new();
         values.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeDataAllocation,
             ))
         })?;
         let mut body = Vec::new();
         body.try_reserve_exact(1).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeFrameAllocation,
             ))
         })?;
@@ -337,7 +341,11 @@ impl<T> NativeFrame<T> {
         assert!(self.disposition.get() == Disposition::Owned);
         // SAFETY: Owned permits access to the single initialized element.
         let body = unsafe {
-            &mut self.body.as_mut().expect("native frame still owned").as_mut()[0]
+            &mut self
+                .body
+                .as_mut()
+                .expect("native frame still owned")
+                .as_mut()[0]
         };
         (
             FrameReturn {
@@ -353,7 +361,7 @@ impl<T> NativeFrame<T> {
         // One exact stable payload, without a temporary Vec whose allocator
         // capacity could exceed the single element charged by its owner.
         let body: Box<[T]> = crate::allocation::boxed([value]).map_err(|_| {
-            Error::Rejected(crate::RejectionReason::NativeExecution(
+            Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeFrameAllocation,
             ))
         })?;
@@ -419,19 +427,22 @@ impl<T> NativeFrame<T> {
     /// Transfer a completed frame's value to its next Rust owner.
     pub(crate) fn into_inner(mut self) -> Result<T> {
         if self.disposition.get() != Disposition::Owned {
-            return Err(Error::Rejected(crate::RejectionReason::NativeExecution(
+            return Err(Error::rejected(crate::RejectionReason::NativeExecution(
                 crate::NativeExecutionRejection::NativeFrameCompletionUnproven,
             )));
         }
         let body =
             self.body
                 .take()
-                .ok_or(Error::Rejected(crate::RejectionReason::NativeExecution(
+                .ok_or(Error::rejected(crate::RejectionReason::NativeExecution(
                     crate::NativeExecutionRejection::NativeFrameCompletionUnproven,
                 )))?;
         // SAFETY: Owned establishes restitution of this allocation. For
         // initialization, only the unaddressed envelope moves; args stay raw.
-        Ok(unsafe { body.into_box() }.into_vec().pop().expect("one native frame value"))
+        Ok(unsafe { body.into_box() }
+            .into_vec()
+            .pop()
+            .expect("one native frame value"))
     }
 
     /// Retain after an uncompleted call whose image lease is owned separately.
@@ -471,7 +482,13 @@ impl<T> Deref for NativeFrame<T> {
     fn deref(&self) -> &T {
         assert!(self.disposition.get() == Disposition::Owned);
         // SAFETY: the Owned check permits a shared borrow of this frame.
-        unsafe { &self.body.as_ref().expect("native frame still owned").as_ref()[0] }
+        unsafe {
+            &self
+                .body
+                .as_ref()
+                .expect("native frame still owned")
+                .as_ref()[0]
+        }
     }
 }
 
@@ -479,6 +496,12 @@ impl<T> DerefMut for NativeFrame<T> {
     fn deref_mut(&mut self) -> &mut T {
         assert!(self.disposition.get() == Disposition::Owned);
         // SAFETY: the Owned check permits exclusive access to this frame.
-        unsafe { &mut self.body.as_mut().expect("native frame still owned").as_mut()[0] }
+        unsafe {
+            &mut self
+                .body
+                .as_mut()
+                .expect("native frame still owned")
+                .as_mut()[0]
+        }
     }
 }

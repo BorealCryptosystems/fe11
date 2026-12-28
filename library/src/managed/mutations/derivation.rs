@@ -34,6 +34,7 @@ impl Session {
         parameters: NativeKeyDerivation<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeObjectView>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.derive_native_key_with_source(base, parameters, request, [None; 4], &mut diagnostics)
             .map(|outcome| outcome.map(|result| result.object))
@@ -48,6 +49,7 @@ impl Session {
         parameters: NativeKeyDerivation<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeDerivedObject>> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.derive_native_key_with_source(base, parameters, request, [None; 4], &mut diagnostics)
     }
@@ -110,7 +112,7 @@ impl Session {
             let slot = secondary_keys
                 .iter_mut()
                 .find(|slot| slot.is_none())
-                .ok_or(Error::Rejected(
+                .ok_or(Error::rejected(
                     crate::RejectionReason::DerivedObjectCreation(
                         crate::DerivedObjectCreationRejection::InternalDerivationSourceComposition,
                     ),
@@ -124,7 +126,7 @@ impl Session {
             .prepared_allocation_bytes()?
             .checked_add(parameters.allocation_bytes()?)
             .and_then(|n| n.checked_add(observation_bytes))
-            .ok_or(Error::Rejected(
+            .ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting,
                 ),
@@ -133,7 +135,7 @@ impl Session {
             crate::session::ReferenceMode::Synchronous,
             epoch,
             |state| {
-                state.native.table.C_DeriveKey.ok_or(Error::Rejected(
+                state.native.table.C_DeriveKey.ok_or(Error::rejected(
                     crate::RejectionReason::NativeDerivation(
                         crate::NativeDerivationRejection::CDeriveKeyUnavailable,
                     ),
@@ -209,7 +211,7 @@ impl Session {
                     let admitted = required
                         .checked_add(overhead)
                         .and_then(|n| n.checked_add(revocation_bytes))
-                        .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting)))?;
                     self.snapshot.check_authentication_unchanged(epoch)?;
                     let group =
                         reference_admission.managed_with_observation_storage(1, admitted, || {
@@ -219,7 +221,7 @@ impl Session {
                                 epoch,
                             )?;
                             if !current()? {
-                                return Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
+                                return Err(Error::busy(crate::BusyReason::DerivedObjectCreation(
                                     crate::DerivedObjectCreationBusy::DerivationCreationPlanChanged,
                                 )));
                             }
@@ -228,9 +230,12 @@ impl Session {
                     let (permits, mut prepaid) = match group {
                         Ok(group) => group,
                         // Replan outside the wait, with no private owners.
-                        Err(Error::Busy(crate::BusyReason::DerivedObjectCreation(
-                            crate::DerivedObjectCreationBusy::DerivationCreationPlanChanged,
-                        ))) => return Ok(None),
+                        Err(Error::Busy(
+                            crate::BusyReason::DerivedObjectCreation(
+                                crate::DerivedObjectCreationBusy::DerivationCreationPlanChanged,
+                            ),
+                            _,
+                        )) => return Ok(None),
                         Err(error) => return Err(error),
                     };
                     let revocations = shapes.allocate()?;
@@ -245,7 +250,7 @@ impl Session {
                         .and_then(|n| n.checked_add(observation_bytes))
                         .and_then(|bytes| bytes.checked_add(overhead))
                         .and_then(|bytes| bytes.checked_add(revocation_actual))
-                        .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting)))?;
+                        .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting)))?;
                     if actual > admitted {
                         drop(revocations);
                         drop(observations);
@@ -255,7 +260,7 @@ impl Session {
                         required = actual
                             .checked_sub(overhead)
                             .and_then(|n| n.checked_sub(revocation_bytes))
-                            .ok_or(Error::Rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting)))?;
+                            .ok_or(Error::rejected(crate::RejectionReason::DerivedObjectCreation(crate::DerivedObjectCreationRejection::DerivationRequestStorageAccounting)))?;
                         continue;
                     }
                     prepaid.release(admitted - actual);
@@ -324,7 +329,7 @@ impl Session {
         for (index, key) in secondary_keys.iter().enumerate() {
             let Some(key) = key else { continue };
             let handle = self.native_object_handle(&state, key)?;
-            targets[index + 1].as_ref().ok_or(Error::Rejected(
+            targets[index + 1].as_ref().ok_or(Error::rejected(
                 crate::RejectionReason::DerivedObjectCreation(
                     crate::DerivedObjectCreationRejection::SecondaryDerivationSnapshotAbsent,
                 ),
@@ -332,11 +337,11 @@ impl Session {
             secondary_handles[index] = Some(handle);
         }
         if state.native.table.C_DeriveKey.is_none() {
-            return Err(Error::Rejected(crate::RejectionReason::NativeDerivation(
+            return Err(Error::rejected(crate::RejectionReason::NativeDerivation(
                 crate::NativeDerivationRejection::CDeriveKeyUnavailable,
             )));
         }
-        targets[0].as_ref().ok_or(Error::Rejected(
+        targets[0].as_ref().ok_or(Error::rejected(
             crate::RejectionReason::DerivedObjectCreation(
                 crate::DerivedObjectCreationRejection::BaseDerivationSnapshotAbsent,
             ),
@@ -383,7 +388,7 @@ impl Session {
             |access, owner, _cleanup| {
                 let object = owner
                     .take_reference(self, access, 0)?
-                    .ok_or(Error::Rejected(crate::RejectionReason::KeyDerivation(
+                    .ok_or(Error::rejected(crate::RejectionReason::KeyDerivation(
                         crate::KeyDerivationRejection::DerivedObjectAbsent,
                     )))?;
                 base.identity.access().check(&self.snapshot)?;
@@ -392,7 +397,7 @@ impl Session {
                 }
                 object.identity.access().result(self, access, Ok(()))?;
                 let outputs::Output::Derived { value: output, .. } = owner.take_output()? else {
-                    return Err(Error::Rejected(
+                    return Err(Error::rejected(
                         crate::RejectionReason::DerivedObjectCreation(
                             crate::DerivedObjectCreationRejection::DerivedOutputKind,
                         ),
@@ -416,6 +421,7 @@ impl crate::AdvancedSession {
         parameters: NativeKeyDerivation<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeObjectView>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session
             .derive_native_key_with_source(base, parameters, request, [None; 4], &mut diagnostics)
@@ -428,6 +434,7 @@ impl crate::AdvancedSession {
         parameters: NativeKeyDerivation<'_>,
         request: GenerationTemplate<'_>,
     ) -> Result<crate::CreatedObjects<crate::NativeDerivedObject>> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let mut diagnostics = crate::error::PreparedCreationDiagnostics::default();
         self.session.derive_native_key_with_source(
             base,

@@ -13,6 +13,7 @@ impl AdvancedSession {
         &self,
         spec: crate::AesKeyEncryptionSpec,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_key_admission(
             input::Input::Symmetric(Some(input::SymmetricInput::aes_kek(spec)?)),
             true,
@@ -25,6 +26,7 @@ impl AdvancedSession {
         &self,
         spec: crate::AesKeyEncryptionSpec,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_key_admission(
             input::Input::Symmetric(Some(input::SymmetricInput::aes_kek(spec)?)),
             false,
@@ -39,6 +41,7 @@ impl AdvancedSession {
         &self,
         spec: crate::SymmetricIntroductionSpec,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_key_admission(
             input::Input::Symmetric(Some(input::SymmetricInput::introduced_symmetric(spec)?)),
             true,
@@ -51,6 +54,7 @@ impl AdvancedSession {
         &self,
         spec: crate::SymmetricIntroductionSpec,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_key_admission(
             input::Input::Symmetric(Some(input::SymmetricInput::introduced_symmetric(spec)?)),
             false,
@@ -66,13 +70,14 @@ impl AdvancedSession {
     /// Admit an existing AES key against the explicitly requested mechanisms.
     /// The key's protections and permissions are observed without alteration.
     pub fn find_aes_key(&self, spec: SymmetricKeySpec) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         if !matches!(
             spec.algorithm,
             crate::SymmetricAlgorithm::Aes128
                 | crate::SymmetricAlgorithm::Aes192
                 | crate::SymmetricAlgorithm::Aes256
         ) {
-            return Err(Error::Rejected(crate::RejectionReason::KeyAdmission(
+            return Err(Error::rejected(crate::RejectionReason::KeyAdmission(
                 crate::KeyAdmissionRejection::AesKeyRequired,
             )));
         }
@@ -93,15 +98,16 @@ impl AdvancedSession {
     pub fn find_classical_verification_key(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         profiles: &[crate::VerificationProfile],
         mechanisms: crate::MechanismObservationPlan,
         object_admission: crate::ObjectAdmission,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         // Borrowed validation precedes the common resource preparation.
         let prepared = crate::crypto::VerificationPlan::selected(
             id,
-            expected_spki,
+            declared_spki,
             profiles,
             mechanisms,
             object_admission,
@@ -110,14 +116,14 @@ impl AdvancedSession {
         self.start_key_admission(input::Input::Verification(Some(prepared)), false)
     }
 
-    /// Admit an existing RSA, ECDSA or pure Edwards pair against its canonical SPKI.
-    /// Poll for `ClassicalKeyPair` after the caller-selected observations complete.
+    /// Select RSA, ECDSA or Edwards objects with a caller-declared SPKI.
+    /// Poll for `DescribedClassicalKeyPair` after the caller-selected observations complete.
     /// Observations match `Session::find_classical_key_pair`; no signature,
     /// hashing route or proof of possession is performed by this admission.
     pub fn find_classical_key_pair(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        declared_spki: &[u8],
         profiles: &[crate::SignatureProfile],
 
         mechanisms: crate::MechanismObservationPlan,
@@ -125,9 +131,10 @@ impl AdvancedSession {
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::ClassicalPairPlan::selected(
             id,
-            expected_spki,
+            declared_spki,
             profiles,
             mechanisms,
             public_mechanisms,
@@ -148,6 +155,7 @@ impl AdvancedSession {
 
         public_mechanisms: crate::MechanismObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::ClassicalPairPlan::generating(
             spec,
             public_mechanisms,
@@ -166,6 +174,7 @@ impl AdvancedSession {
         public_mechanisms: crate::MechanismObservationPlan,
         private_mechanisms: crate::MechanismObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::ClassicalPairPlan::generating_rsa_transport(
             spec,
             public_mechanisms,
@@ -185,6 +194,7 @@ impl AdvancedSession {
 
         public_mechanisms: crate::MechanismObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::ClassicalPairPlan::generating_transport(
             spec,
             public_mechanisms,
@@ -206,6 +216,7 @@ impl AdvancedSession {
         protection: crate::CurrentKeyProtection,
         public_visibility: crate::ObjectVisibility,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::kem::KemOwnerPlan::generating(
             spec,
             public_policy,
@@ -225,15 +236,16 @@ impl AdvancedSession {
     pub fn find_kem_key_pair(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::kem::KemOwnerPlan::selected(
             id,
-            expected_spki,
+            parameter_spki,
             public_policy,
             private_policy,
             public_admission,
@@ -242,23 +254,26 @@ impl AdvancedSession {
         self.start_key_admission(input::Input::Kem(Some(prepared)), false)
     }
 
-    /// Select existing PQC objects and retain the supplied public declaration.
+    /// Select PQC objects using the parameter set of the supplied SPKI.
+    /// The returned public bytes come from CKA_VALUE, without comparing them
+    /// with the caller's public bytes.
     /// No private/public comparison, challenge signature or proof is performed.
     /// Requested native observations remain independent. Poll for the pair result;
     /// a refusal never destroys the existing objects.
     pub fn find_pqc_key_pair(
         &self,
         id: &[u8],
-        expected_spki: &[u8],
+        parameter_spki: &[u8],
 
         public_policy: crate::MechanismObservationPlan,
         private_policy: crate::MechanismObservationPlan,
         public_admission: crate::ObjectAdmission,
         private_admission: crate::ObjectAdmission,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::pqc::PqcOwnerPlan::selected(
             id,
-            expected_spki,
+            parameter_spki,
             public_policy,
             private_policy,
             public_admission,
@@ -280,6 +295,7 @@ impl AdvancedSession {
         protection: crate::CurrentKeyProtection,
         public_visibility: crate::ObjectVisibility,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::pqc::PqcOwnerPlan::generating(
             spec,
             public_policy,
@@ -298,6 +314,7 @@ impl AdvancedSession {
         current: crate::CurrentKeyProtection,
         admission: crate::HistoryObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_agreement_pair(
             crate::crypto::derivation::AgreementRequest::Weierstrass(spec),
             current,
@@ -315,6 +332,7 @@ impl AdvancedSession {
         current: crate::CurrentKeyProtection,
         admission: crate::HistoryObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_agreement_pair(
             crate::crypto::derivation::AgreementRequest::Montgomery(spec),
             current,
@@ -328,6 +346,7 @@ impl AdvancedSession {
         &self,
         spec: crate::AgreementIntroductionSpec,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::derivation::AgreementPairPlan::transport(spec)?;
         self.start_key_admission(input::Input::Agreement(Some(prepared)), true)
     }
@@ -349,6 +368,7 @@ impl AdvancedSession {
         spec: crate::AgreementKeySpec,
         admission: crate::HistoryObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_derivation_base(
             crate::crypto::derivation::DerivationBaseRequest::Agreement(spec),
             None,
@@ -362,6 +382,7 @@ impl AdvancedSession {
         spec: crate::MontgomeryKeySpec,
         admission: crate::HistoryObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_derivation_base(
             crate::crypto::derivation::DerivationBaseRequest::Montgomery(spec),
             None,
@@ -375,6 +396,7 @@ impl AdvancedSession {
         spec: crate::HkdfKeySpec,
         admission: crate::HistoryObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_derivation_base(
             crate::crypto::derivation::DerivationBaseRequest::Hkdf(spec),
             None,
@@ -389,6 +411,7 @@ impl AdvancedSession {
         current: crate::CurrentKeyProtection,
         admission: crate::HistoryObservationPlan,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         self.start_derivation_base(
             crate::crypto::derivation::DerivationBaseRequest::Hkdf(spec),
             Some(current),
@@ -402,6 +425,7 @@ impl AdvancedSession {
         &self,
         spec: crate::AgreementIntroductionSpec,
     ) -> Result<OperationTicket> {
+        let _origin = crate::owners::enter(self.session.owner_origin());
         let prepared = crate::crypto::derivation::DerivationBasePlan::introduced_agreement(spec)?;
         self.start_key_admission(input::Input::Base(Some(prepared)), false)
     }

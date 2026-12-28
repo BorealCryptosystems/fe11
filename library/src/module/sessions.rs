@@ -8,6 +8,7 @@ impl TokenContext {
     /// Token ceilings calculated from the caller's selection and this context's
     /// snapshot. Module-wide ceilings also apply; no native query is performed.
     pub fn effective_session_limits(&self) -> crate::SessionLimit {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.inner.session_policy.effective(self.capabilities())
     }
 
@@ -18,6 +19,7 @@ impl TokenContext {
     /// For shared runtimes, obtain the administrative context from
     /// RuntimeOwner::module; ordinary client contexts have no collective authority.
     pub fn begin_drain(&self) -> Result<TokenDrain> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.lifecycle_access.require_owner()?;
         self.inner.check_lifecycle_reentry()?;
         let state = self.inner.read()?;
@@ -28,7 +30,7 @@ impl TokenContext {
             .iter()
             .any(|t| Arc::ptr_eq(t, &self.snapshot))
         {
-            return Err(Error::Rejected(
+            return Err(Error::rejected(
                 crate::RejectionReason::TokenAdministration(
                     crate::TokenAdministrationRejection::TokenContextReplaced,
                 ),
@@ -44,7 +46,7 @@ impl TokenContext {
             .draining
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .map_err(|_| {
-                Error::Busy(crate::BusyReason::ModuleLifecycle(
+                Error::busy(crate::BusyReason::ModuleLifecycle(
                     crate::ModuleLifecycleBusy::TokenDraining,
                 ))
             })?;
@@ -52,6 +54,13 @@ impl TokenContext {
         self.inner.session_ledger.notify_admission();
         self.snapshot.notify_admission();
         Ok(TokenDrain {
+            diagnostic: crate::owners::scope::watch(
+                &self.inner.symmetric_budget.index,
+                crate::OwnerCategory::Runtime,
+                crate::OwnerState::Closing,
+                None,
+                false,
+            ),
             context: TokenContext {
                 inner: self.inner.clone(),
                 snapshot: self.snapshot.clone(),
@@ -68,6 +77,7 @@ impl TokenContext {
     /// Open a serial session with explicit read/write permission.
     /// Returns Busy without dispatch while this token is being administered.
     pub fn open_session(&self, read_write: bool) -> Result<crate::Session> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.open_session_mode(read_write, crate::AdvancedSessionMode::Synchronous)
     }
 
@@ -80,6 +90,7 @@ impl TokenContext {
         read_write: bool,
         behavior: crate::SessionDropBehavior,
     ) -> Result<crate::Session> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut session = self.open_session(read_write)?;
         session.set_drop_behavior(behavior);
         Ok(session)
@@ -92,6 +103,7 @@ impl TokenContext {
         read_write: bool,
         notify: crate::NotifyHandler,
     ) -> Result<crate::Session> {
+        let _origin = crate::owners::enter(self.owner_origin());
         self.open_session_mode_with_notify(
             read_write,
             crate::AdvancedSessionMode::Synchronous,
@@ -121,7 +133,7 @@ impl TokenContext {
                 && ((s.native.table.version.major, s.native.table.version.minor) != (3, 2)
                     || s.native.asynchronous.is_none())
             {
-                return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::AsynchronousSessionCapability,
                 )));
             }
@@ -158,7 +170,7 @@ impl TokenContext {
             } else {
                 0
             })
-            .ok_or(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::SessionOpeningStorageAccounting,
             )))?;
         let (lifecycle_diagnostics, mut prepared_notification) = loop {
@@ -292,6 +304,7 @@ impl TokenContext {
             creation_attempted: AtomicBool::new(false),
             credit,
             operation: crate::admission_wait::ResourceGate::new(
+                self.inner.symmetric_budget.index.clone(),
                 crate::BusyReason::ModuleLifecycle(crate::ModuleLifecycleBusy::SessionActivity),
             ),
             snapshot: self.snapshot.clone(),
@@ -366,7 +379,7 @@ impl TokenContext {
         }
         if *handle == CK_INVALID_HANDLE as fe11_sys::CK_ULONG {
             s.native.mark_uncertain();
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::InvalidOrDuplicateProviderSession,
             )));
         }
@@ -390,7 +403,7 @@ impl TokenContext {
         // The native resource already exists and is ledger-owned. A concurrent
         // withdrawal must withhold publication without discarding its credit.
         let publication = if s.native.is_uncertain() {
-            Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::NativeStateUncertain,
             )))
         } else {
@@ -415,6 +428,7 @@ impl TokenContext {
     /// quarantine its storage; no erasure is promised then. Already logged in
     /// is never PIN verification.
     pub fn login(&self, pin: impl Into<crate::PinRequest>) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.login_admitted(LoginRole::User, pin.into(), None, false, &mut diagnostic)
     }
@@ -424,6 +438,7 @@ impl TokenContext {
     /// PKCS#11 permits successful login to terminate existing operations.
     /// A poisoned or incoherent operation owner retains its explicit error.
     pub fn login_as(&self, role: LoginRole, pin: impl Into<crate::PinRequest>) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.login_admitted(role, pin.into(), None, false, &mut diagnostic)
     }
@@ -438,6 +453,7 @@ impl TokenContext {
         pin: impl Into<crate::PinRequest>,
         user_name: Vec<u8>,
     ) -> Result<()> {
+        let _origin = crate::owners::enter(self.owner_origin());
         let mut diagnostic = None;
         self.login_admitted(role, pin.into(), Some(user_name), false, &mut diagnostic)
     }
@@ -550,7 +566,7 @@ impl TokenContext {
                 &s.native,
             )
         } else {
-            let native = s.native.table.C_Login.ok_or(Error::Rejected(
+            let native = s.native.table.C_Login.ok_or(Error::rejected(
                 crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::CLoginUnavailable,
                 ),
@@ -579,7 +595,7 @@ impl TokenContext {
             returned.quarantine(&s.native);
             return Err(diagnostic.take()?.boundary_failure(
                 rv,
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::NativeAuthenticationInputChanged,
                 )),
             ));
@@ -641,14 +657,14 @@ impl TokenContext {
         };
         let slot = self.capabilities().identity.slot as CK_SLOT_ID;
         let handle = entry.handle;
-        let native = access.native.table.C_Logout.ok_or(Error::Rejected(
+        let native = access.native.table.C_Logout.ok_or(Error::rejected(
             crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::CLogoutUnavailable,
             ),
         ))?;
         let (diagnostic, secondary) = diagnostics
             .as_mut()
-            .ok_or(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            .ok_or(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::LogoutDiagnosticAbsent,
             )))?
             .completions("C_Logout")?;

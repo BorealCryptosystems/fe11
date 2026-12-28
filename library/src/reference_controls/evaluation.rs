@@ -36,7 +36,7 @@ pub(super) fn bound_requested_bytes(
                 std::mem::size_of::<(IdentityAttribute, AttributeValue)>()
                     .checked_add(bytes.map_or(0, <[u8]>::len))
                     .and_then(|value| total.checked_add(value))
-                    .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+                    .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                         crate::ObjectReferencesRejection::ReferenceMetadataSize,
                     )))
             })?;
@@ -52,7 +52,7 @@ pub(super) fn bound_allocated_bytes(
     let base = bound
         .capacity()
         .checked_mul(std::mem::size_of::<(IdentityAttribute, AttributeValue)>())
-        .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+        .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
             crate::ObjectReferencesRejection::ReferenceMetadataSize,
         )))?;
     bound.iter().try_fold(base, |total, (_, value)| {
@@ -62,7 +62,7 @@ pub(super) fn bound_allocated_bytes(
         };
         total
             .checked_add(bytes)
-            .ok_or(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            .ok_or(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceMetadataSize,
             )))
     })
@@ -77,7 +77,7 @@ pub(super) fn bound(
     bound
         .try_reserve_exact(DOMAIN.iter().filter(|key| requested(**key)).count())
         .map_err(|_| {
-            Error::Rejected(crate::RejectionReason::ObjectReferences(
+            Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceMetadataAllocation,
             ))
         })?;
@@ -154,7 +154,7 @@ pub(super) fn template<S: TemplateSink>(
                 IdentityAttribute::Class | IdentityAttribute::KeyType => sink.integer(
                     key.attribute().raw(),
                     CK_ULONG::from_ne_bytes(bytes.try_into().map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::AttributePreparation(
+                        Error::rejected(crate::RejectionReason::AttributePreparation(
                             crate::AttributePreparationRejection::ReferenceTemplateIntegerWidth,
                         ))
                     })?),
@@ -184,7 +184,7 @@ impl SearchEvidence {
             ReferenceSearchPlan::Observe { .. } => match found {
                 Some(found) => (
                     Observation::Observed(u64::try_from(found.len()).map_err(|_| {
-                        Error::Rejected(crate::RejectionReason::ObjectReferences(
+                        Error::rejected(crate::RejectionReason::ObjectReferences(
                             crate::ObjectReferencesRejection::ReferenceCardinalityWidth,
                         ))
                     })?),
@@ -212,7 +212,7 @@ impl CurrentEvidence {
         observed: crate::attributes::owned::resident::AttributeSnapshot,
     ) -> Result<Self> {
         if observed.len() != selection.attributes.len() {
-            return Err(Error::Rejected(crate::RejectionReason::ObjectReferences(
+            return Err(Error::rejected(crate::RejectionReason::ObjectReferences(
                 crate::ObjectReferencesRejection::ReferenceSnapshotLength,
             )));
         }

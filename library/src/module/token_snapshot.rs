@@ -7,7 +7,7 @@ use super::*;
 impl TokenSnapshot {
     pub(crate) fn check_drain(&self, permit: bool) -> Result<()> {
         if self.domain.draining.load(Ordering::Acquire) != permit {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::TokenDraining,
             )));
         }
@@ -88,7 +88,7 @@ impl TokenSnapshot {
         };
         self.check_drain(permit)?;
         if self.domain.closing_active.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionClosePending,
             )));
         }
@@ -111,7 +111,7 @@ impl TokenSnapshot {
             },
         )?;
         if self.domain.closing_active.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionClosePending,
             )));
         }
@@ -125,7 +125,7 @@ impl TokenSnapshot {
             .close_epoch
             .update_checked(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
             .map_err(|_| {
-                Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                Error::rejected(crate::RejectionReason::ModuleLifecycle(
                     crate::ModuleLifecycleRejection::SessionCloseEpochExhausted,
                 ))
             })?;
@@ -143,7 +143,7 @@ impl TokenSnapshot {
             self.check_drain(permit)?;
         }
         let guard = self.domain.activity.try_write().map_err(|e| match e {
-            std::sync::TryLockError::WouldBlock => Error::Busy(crate::BusyReason::ModuleLifecycle(
+            std::sync::TryLockError::WouldBlock => Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::TokenActivityDuringSessionClose,
             )),
             _ => Error::Poisoned,
@@ -212,7 +212,7 @@ impl TokenSnapshot {
         self.check_drain(false)?;
         self.check()?;
         if self.domain.closing_active.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionClosePending,
             )));
         }
@@ -236,7 +236,7 @@ impl TokenSnapshot {
         // Memory ownership alone does not exclude this shared physical writer.
         self.check_drain(permit)?;
         if self.domain.advanced_count_invalid.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -246,7 +246,7 @@ impl TokenSnapshot {
             || {
                 self.check_drain(permit)?;
                 if self.domain.advanced_count_invalid.load(Ordering::Acquire) {
-                    return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+                    return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                         crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
                     )));
                 }
@@ -259,12 +259,12 @@ impl TokenSnapshot {
             },
         )?;
         if self.domain.advanced_count_invalid.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
         if self.domain.closing_active.load(Ordering::Acquire) != 0 {
-            return Err(Error::Busy(crate::BusyReason::ModuleLifecycle(
+            return Err(Error::busy(crate::BusyReason::ModuleLifecycle(
                 crate::ModuleLifecycleBusy::SessionClosePending,
             )));
         }
@@ -277,7 +277,7 @@ impl TokenSnapshot {
     pub(super) fn recovery_population(&self) -> Result<(usize, usize)> {
         self.check_drain(true)?;
         if self.domain.advanced_count_invalid.load(Ordering::Acquire) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::RecoveryOwnerMismatch,
             )));
         }
@@ -375,7 +375,7 @@ impl TokenSnapshot {
 
     pub fn replacement(&self, capabilities: Capabilities, generation: u64) -> Result<Self> {
         if capabilities.identity.slot != self.capabilities.identity.slot {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::ReplacementSlotMismatch,
             )));
         }
@@ -392,6 +392,7 @@ impl TokenSnapshot {
         domain: Arc<SlotDomain>,
     ) -> Self {
         Self {
+            owner_context: crate::OwnerId::new(),
             unknown_close: crate::managed::CloseResident::new(&domain, true),
             capabilities,
             generation,
@@ -409,7 +410,7 @@ impl TokenSnapshot {
     ) -> Result<()> {
         let registered = self.domain.admission.get_or_init(|| Arc::downgrade(wake));
         if !registered.ptr_eq(&Arc::downgrade(wake)) {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::TokenAdmissionOwnerMismatch,
             )));
         }
@@ -429,7 +430,7 @@ impl TokenSnapshot {
 
     pub fn check(&self) -> Result<()> {
         if !self.admission_available() {
-            return Err(Error::Rejected(crate::RejectionReason::ModuleLifecycle(
+            return Err(Error::rejected(crate::RejectionReason::ModuleLifecycle(
                 crate::ModuleLifecycleRejection::TokenContextStale,
             )));
         }
