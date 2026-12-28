@@ -3,28 +3,28 @@
   "state": "sealed-candidate",
   "source_commits": {
     "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
-    "fe11": "d0d5d5b584cc890d5f4ae98994df3a693eaf019e"
+    "fe11": "6b3b1083c6a63039625d062764ce5f2397f1ac05"
   },
-  "archive_source_commit": "4884a44319f2c580ee956bda1e568300194f703b",
+  "archive_source_commit": "02c04392005fca00e775eb187622eb99c53ee317",
   "repository_files": {
     "Cargo.lock": "97c863a8b6dc23df2008afe0773a3159dacaca48ca129ae60bd462a2b2a5b88f",
     "SBOM.json": "8e1db52e2e269ced5f43c21a48a61602c6d792beb248e7d30875747a34eca27e",
-    "ci/candidate/composition.json": "3a5c4e8be43f8c4db34f443f4ea5795f1ad7dccc8b7545786c070c395282258a",
-    "docs/site-manifest.json": "aa81b357aa6821c3b01b87f5ad84006f34c842b34f269036987749471c640136",
+    "ci/candidate/composition.json": "52e33e932511aada941de9502c404d8a4e01656a4d4a552f2b971af704d860d8",
+    "docs/site-manifest.json": "94d043542e70c15ce6ccdcaf145d77522626e48e19feede5cdb4cc1266b61826",
     "distribution/0.3.0/README.md": "db7c8bcb500b4900ba0fca48acb660b5e1697e041cc854752a13360d4e0870b9",
-    "distribution/0.3.0/ASSET-SHA256SUMS": "0f4d4eff0f881cf1f097abf58cf6a1218b52cc7c581e8e4d3df1abf53df6d847",
+    "distribution/0.3.0/ASSET-SHA256SUMS": "174afd7a3c7cc6b35c0f60506a70b8d5c2199850dca84a3800f4918d2c37ad12",
     "ci/candidate/fe11-0.3.0.crate": "aeea47afbad32723d8557ddb028b7aeefe786ef23d43c8742f966f0bb7871059",
     "ci/candidate/fe11-sys-0.3.0.crate": "53d72e57fd49dbd3b169c108d8bd51ab3b2039e5ec5260f046833b99d1f1234c",
-    "ci/candidate/fe11-tests-0.3.0.crate": "30e36dc6e8d7d36fb0ccbe19d85df3dd42260125d81ff4d262c2b8f7d92e0932",
+    "ci/candidate/fe11-tests-0.3.0.crate": "f700400a4fd045dd94f79378683d26090cfb378e328e0034bbea101aadfac234",
     "ci/candidate/fe11-verify-engine-0.3.0.crate": "d79673ec9054ab9c970fd8c33740548b31e288af8d4637b493ba5db52c256195",
     "ci/candidate/fe11-verify-engine-api-0.3.0.crate": "83df0c0dc53eefc336264355cb74d29c279850e5fa3aa81e7989202d067b3375"
   },
   "assets": {
     "fe11-0.3.0-sources.zip": {
-      "sha256": "63425b2b0c1a20b3b208f9b7bade395a31efd48401ccd15a5faafaee7df0597f",
-      "bytes": 45605446,
-      "source_commit": "4884a44319f2c580ee956bda1e568300194f703b",
-      "members": 14875
+      "sha256": "34ae28d4a16c563f3e43ac77483014ff83595f99c5bb37b47c1327d289bb3905",
+      "bytes": 45610720,
+      "source_commit": "02c04392005fca00e775eb187622eb99c53ee317",
+      "members": 14877
     },
     "fe11-sys-0.3.0-sources.zip": {
       "sha256": "fc35c21e52166b004ccf081332e2068a76d7d44fba666462110809c1e17fb50a",
@@ -33,9 +33,9 @@
       "members": 41
     },
     "fe11-0.3.0-docs-site.zip": {
-      "sha256": "cdaae2a346216ea4fb5c63ebebb8646138a6b07108ecaa72d1f5b0d8fe579172",
-      "bytes": 75937187,
-      "members": 27755
+      "sha256": "d5c83f64a472a56114f4c107a89f98f7c4990f9dacec49c76323d8930c9b3283",
+      "bytes": 75941500,
+      "members": 27756
     }
   }
 }
