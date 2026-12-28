@@ -7,6 +7,42 @@ GNU and Windows x86_64 MSVC. The native reference matrix uses 1.87.0 and
 1.100.0 with file and database storage, each with two interface profiles.
 The exact package inputs are listed in [the composition](ci/candidate/composition.json).
 
+### Acceptance of the sealed packages
+
+[GitHub Actions run 52198307748](https://github.com/BorealCryptosystems/fe11/actions/runs/52198307748) tested
+`91810ebb4130947a4985c225e38ac1805c365aef`. Its
+[composition](https://github.com/BorealCryptosystems/fe11/blob/91810ebb4130947a4985c225e38ac1805c365aef/ci/candidate/composition.json)
+has SHA-256 `3a5c4e8be43f8c4db34f443f4ea5795f1ad7dccc8b7545786c070c395282258a`.
+The package source revisions were Fe11 `d0d5d5b584cc890d5f4ae98994df3a693eaf019e`
+and Fe11-sys `cadb837f1366a6c9c1e2aabbc8fa427ed453c6da`.
+
+All six compiler jobs and all 256 Linux SoftHSM partitions passed their
+acceptance checks. The separate Rust 1.101 token job ran all eleven named
+contracts once each and confirmed cleanup of all eleven temporary tokens.
+The native matrix recorded 99,671 observations, with 99,575
+scenario bodies entered. Missing prerequisites excluded 120
+coordinates before execution. Qualification remains partial.
+
+| Raw outcome | CI classification | Observations |
+|---|---|---:|
+| FAIL | DOCUMENTED_DIVERGENCE | 7,480 |
+| FAIL | DOCUMENTED_PREREQUISITE | 96 |
+| FAIL | NOT_QUALIFIED | 7 |
+| PASS | NOT_QUALIFIED | 305 |
+| PASS | PASS | 91,783 |
+
+The domain inventory identifies 360 unqualified coordinates.
+Counts for unqualified domains and missing prerequisites can overlap.
+The reference test observed a distinct admission of the same key as
+`Different` and invalidation after logout as `SameRetired`. A busy or
+unavailable ledger gives `Unobservable`. The test did not force that state,
+a physical token removal or reuse of a native handle. The owner tests
+checked historical presence after release against a fresh inventory. They
+did not force every possible interleaving of competing observers.
+
+The report and its distribution checksums were added after the run.
+The five package archives retain the exact bytes exercised by CI.
+
 ### How to read the 0.3.0 results
 
 The six compiler jobs and the 256 Linux native partitions have different
