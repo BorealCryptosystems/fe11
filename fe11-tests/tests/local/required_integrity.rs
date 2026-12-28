@@ -24,12 +24,15 @@ impl TestImage {
 
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir();
-        let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let builder = {
             use std::os::unix::fs::DirBuilderExt;
+            let mut builder = std::fs::DirBuilder::new();
             builder.mode(0o700);
-        }
+            builder
+        };
+        #[cfg(not(unix))]
+        let builder = std::fs::DirBuilder::new();
         let dir = loop {
             let id = NEXT.fetch_add(1, Ordering::Relaxed);
             let dir = root.join(format!("fe11-integrity-{}-{id}", std::process::id()));
