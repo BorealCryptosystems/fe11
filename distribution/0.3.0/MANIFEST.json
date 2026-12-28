@@ -5,14 +5,14 @@
     "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
     "fe11": "6b3b1083c6a63039625d062764ce5f2397f1ac05"
   },
-  "archive_source_commit": "9b7aa43214397e87e4bb5266517e33cc18901977",
+  "archive_source_commit": "d81f448422f9a322d4c045947726d7faa33f3c53",
   "repository_files": {
     "Cargo.lock": "97c863a8b6dc23df2008afe0773a3159dacaca48ca129ae60bd462a2b2a5b88f",
     "SBOM.json": "8e1db52e2e269ced5f43c21a48a61602c6d792beb248e7d30875747a34eca27e",
     "ci/candidate/composition.json": "52e33e932511aada941de9502c404d8a4e01656a4d4a552f2b971af704d860d8",
-    "docs/site-manifest.json": "08544bb47814a8494fb32ac02d74ebd56dbf7cad64db44c0d9ee21487033cf43",
+    "docs/site-manifest.json": "7bab963c6fa4f819ceae202ff6334b893a220454572287184ab91430114df38a",
     "distribution/0.3.0/README.md": "db7c8bcb500b4900ba0fca48acb660b5e1697e041cc854752a13360d4e0870b9",
-    "distribution/0.3.0/ASSET-SHA256SUMS": "bebc1ded82ba54979851125156d0a25c6006766eb464e3e2f0829f0aceb68216",
+    "distribution/0.3.0/ASSET-SHA256SUMS": "fdf5d18f74e07e09adf0c2b68c2219086dbc13b082a3caa0a38de1b550c8e9ef",
     "ci/candidate/fe11-0.3.0.crate": "aeea47afbad32723d8557ddb028b7aeefe786ef23d43c8742f966f0bb7871059",
     "ci/candidate/fe11-sys-0.3.0.crate": "53d72e57fd49dbd3b169c108d8bd51ab3b2039e5ec5260f046833b99d1f1234c",
     "ci/candidate/fe11-tests-0.3.0.crate": "f700400a4fd045dd94f79378683d26090cfb378e328e0034bbea101aadfac234",
@@ -21,9 +21,9 @@
   },
   "assets": {
     "fe11-0.3.0-sources.zip": {
-      "sha256": "cf0e0e88206f663a0d1f05977a9b561f141e8217913af96e6288fcbce1745c29",
-      "bytes": 45611541,
-      "source_commit": "9b7aa43214397e87e4bb5266517e33cc18901977",
+      "sha256": "56cead11af998ecef0e86e7086705f67d08f9923795fc294f838ea1d3fef56c0",
+      "bytes": 45611737,
+      "source_commit": "d81f448422f9a322d4c045947726d7faa33f3c53",
       "members": 14877
     },
     "fe11-sys-0.3.0-sources.zip": {
@@ -33,8 +33,8 @@
       "members": 41
     },
     "fe11-0.3.0-docs-site.zip": {
-      "sha256": "f479f9fb8ac8d258be839b33f165d5999df8e7d30b7756acf4bd59d6a67a7406",
-      "bytes": 75941968,
+      "sha256": "8ee736e942eeb2b852e94216ef7f7f120fc629700d60edb6921f907297819693",
+      "bytes": 75942170,
       "members": 27756
     }
   }
