@@ -95,6 +95,7 @@ before sealing the packages. Check the sealed composition with the workflow's
 `build_only` input on the final commit. Documentation-only changes require these
 package checks; the native validation record retains its own exact source identity.
 
+At merge time, change the root README workflow badge to `branch=main`.
 Merge the reviewed sources into `main` before publishing to crates.io: relative
 README links there resolve against the repository default branch. Create matching
 `v0.3.0` tags in the Fe11 and Fe11-sys repositories. Attach all three ZIPs

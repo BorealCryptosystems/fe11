@@ -72,7 +72,7 @@ An independent run on a Primus test token exercised ML-DSA-44 and
 SLH-DSA-SHA2-128f. Each used pure, SHA-256 prehashed and combined SHA-256
 modes with empty and nonempty context. All twelve combinations verified
 the expected SPKI, rejected another key of the same profile as a mismatch,
-and stopped malformed DER before signing. This evidence covers those profiles
+and rejected an empty SPKI input before signing. This evidence covers those profiles
 on that Linux configuration. The SoftHSM matrix supplies no PQC binding credit.
 
 The registry lock was checked against RustSec advisory-db revision
