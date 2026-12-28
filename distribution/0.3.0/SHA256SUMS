@@ -6,7 +6,7 @@ aeea47afbad32723d8557ddb028b7aeefe786ef23d43c8742f966f0bb7871059  ci/candidate/f
 30e36dc6e8d7d36fb0ccbe19d85df3dd42260125d81ff4d262c2b8f7d92e0932  ci/candidate/fe11-tests-0.3.0.crate
 d79673ec9054ab9c970fd8c33740548b31e288af8d4637b493ba5db52c256195  ci/candidate/fe11-verify-engine-0.3.0.crate
 83df0c0dc53eefc336264355cb74d29c279850e5fa3aa81e7989202d067b3375  ci/candidate/fe11-verify-engine-api-0.3.0.crate
-d19a489c55bf3465ae469ec31f954db63e5a49cb2c7b750dbb20a0ef28315b79  distribution/0.3.0/ASSET-SHA256SUMS
-63ef1738fd62a72dc91e72b48c42dd2536993ec9e17c49cbc687e0245ac3e43f  distribution/0.3.0/MANIFEST.json
+d5ae08841971cd66e57d9f7ef275ef553dcf8b5c4cbac7bbf852451884b798be  distribution/0.3.0/ASSET-SHA256SUMS
+aa3faf0412bef6db729a925f83a9fb07548062c59cb24792f569955ef56c68ad  distribution/0.3.0/MANIFEST.json
 db7c8bcb500b4900ba0fca48acb660b5e1697e041cc854752a13360d4e0870b9  distribution/0.3.0/README.md
-c638e5accc43060d645232bf34f846690736f8ef7ce1e0915cd2905d59d894cb  docs/site-manifest.json
+a2dd952b4f6a0d1967d1b1f394bf56441532abb51569c82c49e7498dc6baf0d7  docs/site-manifest.json
