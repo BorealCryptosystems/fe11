@@ -5,9 +5,9 @@
 All five packages target Rust 1.87.0, 1.100.0 and 1.101.0 on Linux x86_64
 GNU and Windows x86_64 MSVC. The native reference matrix uses 1.87.0 and
 1.100.0 with file and database storage, each with two interface profiles.
-The exact package inputs are listed in [the composition](ci/candidate/composition.json).
+The [current composition](ci/candidate/composition.json) records the five package inputs.
 
-### Acceptance of the sealed packages
+### Native acceptance and package scope
 
 [GitHub Actions run 52198307748](https://github.com/BorealCryptosystems/fe11/actions/runs/52198307748) tested
 `91810ebb4130947a4985c225e38ac1805c365aef`. Its
@@ -31,8 +31,13 @@ coordinates before execution. Qualification remains partial.
 | PASS | NOT_QUALIFIED | 305 |
 | PASS | PASS | 91,783 |
 
-The domain inventory identifies 360 unqualified coordinates.
-Counts for unqualified domains and missing prerequisites can overlap.
+All 360 unqualified coordinates entered their scenario bodies. Of these,
+305 passed and 55 failed at the native level. The CI classified 48 of the
+failures as documented divergences and the other seven as `NOT_QUALIFIED`.
+The 120 coordinates excluded before execution form a separate set in this run.
+This leaves 99,215 scenario bodies in scope for qualification, including
+documented divergences.
+
 The reference test observed a distinct admission of the same key as
 `Different` and invalidation after logout as `SameRetired`. A busy or
 unavailable ledger gives `Unobservable`. The test did not force that state,
@@ -40,8 +45,13 @@ a physical token removal or reuse of a native handle. The owner tests
 checked historical presence after release against a fresh inventory. They
 did not force every possible interleaving of competing observers.
 
-The report and its distribution checksums were added after the run.
-The five package archives retain the exact bytes exercised by CI.
+The four library and engine packages retain the exact bytes exercised by
+this run. The [new test source](https://github.com/BorealCryptosystems/fe11/tree/6b3b1083c6a63039625d062764ce5f2397f1ac05/fe11-tests)
+changes only the local integrity fixture in `fe11-tests`. Three tests now create their own input instead of reading the build
+machine’s Cargo manifest. The native worker sources, inputs and scenario
+definitions are unchanged. The native counts above belong to the linked run
+and its original test archive. The separate `build_only` check covers the
+updated local harness and package composition.
 
 ### How to read the 0.3.0 results
 
@@ -67,6 +77,10 @@ controlled refusal, including native call counts and session closure. A
 separate fault-injection build exercised a verifier unavailable at preparation
 (zero signing calls) and a verifier error after a real signature (one Init,
 one Sign, `Verification` and `Completed`). This checks error handling only.
+
+The [external test record](ci/EXTERNAL-VALIDATION.md) identifies the binaries,
+procedures, counter checks and limits for the following results and the
+separate fault-injection build.
 
 An independent run on a Primus test token exercised ML-DSA-44 and
 SLH-DSA-SHA2-128f. Each used pure, SHA-256 prehashed and combined SHA-256
@@ -183,7 +197,7 @@ raw observations into successful cryptographic operations.
 ## Package and documentation checks
 
 The manual `build_only` option in the [public validation workflow](https://github.com/BorealCryptosystems/fe11/actions/workflows/ci.yml)
-verifies the sealed composition and runs the four Windows/Linux compiler jobs.
+verifies the sealed composition and runs all six Windows/Linux compiler jobs.
 These jobs compile the packages and public examples, check Rustdoc and Markdown
 examples, run the local API contracts and retain Clippy reports. They do not run
 SoftHSM scenarios. Each report records the exact checkout and package digests;
@@ -191,12 +205,14 @@ their result supplements, rather than replaces, the native campaign above.
 
 ## Public validation matrix
 
-The current source compiler matrix targets Rust 1.87.0 and 1.100.0 on x86_64-unknown-linux-gnu and
-x86_64-pc-windows-msvc. The library, raw bindings, verification ABI and optional
+The 0.3.0 build matrix uses Rust 1.87.0, 1.100.0 and 1.101.0 on both
+`x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`. The Linux native
+matrix uses 1.87.0 and 1.100.0. Its separate token job uses 1.101.0.
+The library, raw bindings, verification ABI and optional
 verification engine are compiled; public examples and documentation are checked.
 The current engine recipe selects static OpenSSL 3.5.10 with native symbol
-inspection. The 0.2.1 campaign above validates these dependency changes on
-the stated configurations; the historical 0.2.0 results remain separate.
+inspection. The earlier 0.2.1 and 0.2.0 results apply to their recorded
+compositions and compiler versions.
 
 The `fe11-tests` package selects the matching Fe11 version. Its local tests
 exercise Rust API contracts. On Linux, its native worker exercises PKCS#11

@@ -35,6 +35,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
           python3 -B ci/scripts/candidate_inputs.py
+          python3 -B ci/scripts/test_compare_packages.py -v
           python3 -B fe11-tests/tests/driver/fixture_archive.py check
           python3 -B ci/scripts/candidate_matrix.py
           test -z "$(git status --porcelain)"

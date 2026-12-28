@@ -4,7 +4,7 @@
   "mode": "candidate",
   "source_commits": {
     "fe11-sys": "cadb837f1366a6c9c1e2aabbc8fa427ed453c6da",
-    "fe11": "d0d5d5b584cc890d5f4ae98994df3a693eaf019e"
+    "fe11": "6b3b1083c6a63039625d062764ce5f2397f1ac05"
   },
   "packages": {
     "fe11": {
@@ -1066,7 +1066,7 @@
       }
     },
     "fe11-tests": {
-      "sha256": "30e36dc6e8d7d36fb0ccbe19d85df3dd42260125d81ff4d262c2b8f7d92e0932",
+      "sha256": "f700400a4fd045dd94f79378683d26090cfb378e328e0034bbea101aadfac234",
       "files": {
         "COPYRIGHT": "aa8a0f5d4e7eaf7d6cca82ef6b686f32b57c4275c7a5310bfb102807f6e88d34",
         "Cargo.lock": "55c25465343c8f474e6be8b0368bc2b4e912db0b3062d6747f9646c0cf879f3f",
@@ -1341,7 +1341,7 @@
         "tests/local/public_encoding_boundaries.rs": "0cb32f7df793338cb9b594ac2a5178903318cb7d7d9ff95ab8489e87ad5fe455",
         "tests/local/public_widths.rs": "e7b70ab7608aa4a03770351a6604a7df2a372610c178062097bd1afe07d3cf2c",
         "tests/local/representation_guards.rs": "ecde689020cfea381e2386979d6588a0eadd71b91de01844628152cc750e5e98",
-        "tests/local/required_integrity.rs": "29497569c4a723601aa638c93a1aab609dff924635d8d2b02b21b83aa4bbf5b0",
+        "tests/local/required_integrity.rs": "fea6acb74e840383a316ff8d42496a4b03415a3f9570ca09937baeac640c2cbb",
         "tests/local/resource_owners.rs": "bb2a265171290b6c62666a9e0efe754602b8dd1f058ae06185415c8815e3cac6",
         "tests/local/scalar_records.rs": "25200c9f187c9dc640d02fe5e1570d9773b97ac5afc1a2b280932eca47e00525",
         "tests/local/selector_contracts.rs": "1c0f964a27a217c21d7dc542ac5e43df38b32b78345f25e897769a3ed0721afc",

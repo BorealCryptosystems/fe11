@@ -130,21 +130,45 @@ verify both source commits. A changed source cannot reuse an earlier seal.
 
 ## Verify publication bytes
 
-Keep the isolated staging tree free of Git metadata. Recreate it from the
-two recorded commits and the same three manifest projections. Use Cargo
-1.100.0 and the same lock and registry snapshot. In a new empty target
-directory run the workspace packaging command above. Compare all five
-archives with `python ci/scripts/compare_packages.py PATH_TO_TARGET/package`
-from the Fe11 checkout. Repeat with the output of the workspace
-`cargo publish --workspace --dry-run --locked --allow-dirty --no-verify --registry crates-io`
-from that staging tree. Confirm the command actually ran a dry run and
-produced fresh archives before comparing. A failed dry run, a missing file
-or any byte difference stops the upload.
+Use Cargo 1.100.0 with the lock and registry snapshot used to seal the
+packages. Assemble the staging workspace from the recorded commits and the
+three manifest projections above. Keep its source tree free of Git metadata.
+Run the following in that workspace. Set `FE11_CHECKOUT` to the absolute
+path of the repository containing the sealed composition.
 
-Cargo reconstructs each upload. Keep the same staging tree and toolchain
-throughout publication. Before each upload repeat the dry run for that member
-and compare it with `--member NAME`. A changed registry resolution requires
-a new seal and qualification of the affected dependency chain. After each
-upload verify the registry checksum against the seal before uploading its
-dependants. Retain the candidate composition as evidence before checking
-the published resolution with `--locked`.
+```sh
+set -eu
+compare="$FE11_CHECKOUT/ci/scripts/compare_packages.py"
+pack_target=$(mktemp -d)
+dry_target=$(mktemp -d)
+
+CARGO_TARGET_DIR="$pack_target" cargo +1.100.0 package --workspace \
+  --no-verify --allow-dirty --locked --registry crates-io
+python3 -B "$compare" --source package "$pack_target"
+
+CARGO_TARGET_DIR="$dry_target" cargo +1.100.0 publish --workspace --dry-run \
+  --no-verify --allow-dirty --locked --registry crates-io
+python3 -B "$compare" --source publish-dry-run "$dry_target"
+```
+
+Pass the target root to the comparator. The required source selects exactly
+one directory under it.
+
+| Source | Directory relative to the target |
+|---|---|
+| `package` | `package/` |
+| `publish-dry-run` | `package/tmp-crate/` |
+
+Each command needs its own new, empty target outside the staging tree.
+Keep the command status, target path and all five digest lines for each
+comparison. The comparator checks identity. Freshness depends on using a new
+target and checking that Cargo succeeded. Stop on any error, missing file or
+changed digest. Remove the temporary targets after retaining the evidence.
+
+Cargo reconstructs each upload. Before sending a single member, run its
+`cargo publish -p NAME --dry-run` with the same options in another new target.
+Use `--source publish-dry-run --member NAME` with that target. After each
+upload verify the registry checksum against the sealed archive before
+publishing a dependent. A changed resolution requires a new seal and
+qualification of the affected dependency chain. Preserve the candidate
+composition before checking the published resolution with `--locked`.
